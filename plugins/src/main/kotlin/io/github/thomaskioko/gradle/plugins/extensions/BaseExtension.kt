@@ -32,6 +32,7 @@ import io.github.thomaskioko.gradle.plugins.utils.kotlin
 import io.github.thomaskioko.gradle.plugins.utils.kotlinMultiplatform
 import org.gradle.api.Project
 import org.gradle.api.plugins.ExtensionAware
+import org.jetbrains.kotlin.gradle.plugin.getKotlinPluginVersion
 import org.jetbrains.kotlin.gradle.plugin.mpp.DisableCacheInKotlinVersion
 import org.jetbrains.kotlin.gradle.plugin.mpp.Framework
 import org.jetbrains.kotlin.gradle.plugin.mpp.KotlinNativeCacheApi
@@ -479,11 +480,18 @@ public abstract class BaseExtension(private val project: Project) : ExtensionAwa
                     baseName = frameworkName
                     isStatic = true
 
-                    disableNativeCache(
-                        version = DisableCacheInKotlinVersion.`2_4_21`,
-                        reason = "Kotlin/Native cache bug causes double runtime injection when linking multiple frameworks. See KT-42254.",
-                        issueUrl = URI("https://youtrack.jetbrains.com/issue/KT-42254"),
-                    )
+                    val cacheVersion = project.nativeCacheVersion()
+                    if (cacheVersion != null) {
+                        disableNativeCache(
+                            version = cacheVersion,
+                            reason = "Kotlin/Native cache bug causes double runtime injection when linking multiple frameworks. See KT-42254.",
+                            issueUrl = URI("https://youtrack.jetbrains.com/issue/KT-42254"),
+                        )
+                    } else {
+                        project.logger.warn(
+                            "Kotlin ${project.getKotlinPluginVersion()} has no DisableCacheInKotlinVersion constant. The Kotlin/Native cache stays enabled for $frameworkName.",
+                        )
+                    }
 
                     xcFramework.add(this)
                     it.configure(this)
@@ -491,4 +499,13 @@ public abstract class BaseExtension(private val project: Project) : ExtensionAwa
             }
         }
     }
+}
+
+@OptIn(KotlinNativeCacheApi::class)
+private fun Project.nativeCacheVersion(): DisableCacheInKotlinVersion? {
+    val constantName = getKotlinPluginVersion().substringBefore('-').replace('.', '_')
+    val baseClass = DisableCacheInKotlinVersion::class.java
+    return runCatching {
+        baseClass.classLoader.loadClass("${baseClass.name}\$$constantName").getField("INSTANCE").get(null) as DisableCacheInKotlinVersion
+    }.getOrNull()
 }
