@@ -92,7 +92,7 @@ public class NoManualNavBindingRule :
         if (returnTypeShortName !in FORBIDDEN_RETURN_TYPES) return
 
         val functionName = ktFunction.name ?: "<unnamed>"
-        emit(node.startOffset, errorMessage(returnTypeShortName, functionName), false)
+        val _ = emit(node.startOffset, errorMessage(returnTypeShortName, functionName), false)
     }
 
     private fun KtTypeReference.shortName(): String? {

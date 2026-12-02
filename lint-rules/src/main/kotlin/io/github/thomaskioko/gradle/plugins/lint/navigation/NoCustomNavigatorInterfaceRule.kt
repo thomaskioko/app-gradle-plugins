@@ -73,7 +73,7 @@ public class NoCustomNavigatorInterfaceRule :
         if (!name.endsWith(NAVIGATOR_SUFFIX)) return
         if (name in CANONICAL_NAVIGATORS) return
 
-        emit(node.startOffset, errorMessage(name), false)
+        val _ = emit(node.startOffset, errorMessage(name), false)
     }
 
     internal companion object {
