@@ -111,7 +111,7 @@ public class NoStyleWrapperInPreviewRule :
 
         val enclosingFun = node.psi.findEnclosingPreviewFunction() ?: return
 
-        emit(node.startOffset, errorMessage(callName, enclosingFun.name ?: "<anonymous>"), false)
+        val _ = emit(node.startOffset, errorMessage(callName, enclosingFun.name ?: "<anonymous>"), false)
     }
 
     private fun String.matchesWrapper(node: ASTNode): Boolean {

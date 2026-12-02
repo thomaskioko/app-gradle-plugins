@@ -71,7 +71,7 @@ public class TestNameFormatRule :
         val name = function.name ?: return
         if (name.matchesTestNameFormat()) return
 
-        emit(node.startOffset, errorMessage(name), false)
+        val _ = emit(node.startOffset, errorMessage(name), false)
     }
 
     private fun KtNamedFunction.hasTestAnnotation(): Boolean =

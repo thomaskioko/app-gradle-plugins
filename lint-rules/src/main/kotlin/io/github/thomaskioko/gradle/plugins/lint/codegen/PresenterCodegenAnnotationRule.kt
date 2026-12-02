@@ -107,7 +107,7 @@ public class PresenterCodegenAnnotationRule :
         if (BINDING_OPT_OUT_ANNOTATIONS.any { it in annotationNames }) return
         if (CODEGEN_ANNOTATIONS.any { it in annotationNames }) return
 
-        emit(node.startOffset, errorMessage(name), false)
+        val _ = emit(node.startOffset, errorMessage(name), false)
     }
 
     internal companion object {

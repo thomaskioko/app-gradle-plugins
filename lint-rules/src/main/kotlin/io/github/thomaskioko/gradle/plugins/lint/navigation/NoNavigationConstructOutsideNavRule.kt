@@ -87,7 +87,7 @@ public class NoNavigationConstructOutsideNavRule :
         val ktFile = node.psi.containingFile as? KtFile ?: return
         if (ktFile.virtualFilePath.isInNavigationModule(navigationModulePaths)) return
 
-        emit(node.startOffset, errorMessage(name), false)
+        val _ = emit(node.startOffset, errorMessage(name), false)
     }
 
     internal companion object {
