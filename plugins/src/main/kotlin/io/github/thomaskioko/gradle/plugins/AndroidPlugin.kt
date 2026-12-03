@@ -20,9 +20,9 @@ import com.android.build.api.dsl.CompileOptions
 import com.android.build.api.variant.HasAndroidTestBuilder
 import io.github.thomaskioko.gradle.plugins.extensions.AndroidExtension
 import io.github.thomaskioko.gradle.plugins.setup.configureCommonAndroid
+import io.github.thomaskioko.gradle.plugins.setup.configureCoreLibraryDesugaring
 import io.github.thomaskioko.gradle.plugins.setup.configureTestOptions
 import io.github.thomaskioko.gradle.plugins.setup.setupTests
-import io.github.thomaskioko.gradle.plugins.utils.addIfNotNull
 import io.github.thomaskioko.gradle.plugins.utils.android
 import io.github.thomaskioko.gradle.plugins.utils.androidApp
 import io.github.thomaskioko.gradle.plugins.utils.androidComponents
@@ -30,7 +30,6 @@ import io.github.thomaskioko.gradle.plugins.utils.androidLibrary
 import io.github.thomaskioko.gradle.plugins.utils.baseExtension
 import io.github.thomaskioko.gradle.plugins.utils.capitalizeFirst
 import io.github.thomaskioko.gradle.plugins.utils.disableAndroidLibraryTasks
-import io.github.thomaskioko.gradle.plugins.utils.getDependencyOrNull
 import io.github.thomaskioko.gradle.plugins.utils.getVersion
 import io.github.thomaskioko.gradle.plugins.utils.javaTargetVersion
 import org.gradle.api.Plugin
@@ -124,7 +123,6 @@ public abstract class AndroidPlugin : Plugin<Project> {
 
 private fun Project.androidSetup() {
     val isLibrary = plugins.hasPlugin("com.android.library")
-    val desugarLibrary = getDependencyOrNull("android-desugarJdkLibs")
 
     configureCommonAndroid()
 
@@ -135,7 +133,7 @@ private fun Project.androidSetup() {
     }
 
     val configureCompileOptions: CompileOptions.() -> Unit = {
-        isCoreLibraryDesugaringEnabled = desugarLibrary != null
+        configureCoreLibraryDesugaring(this)
         sourceCompatibility = javaTargetVersion.get()
         targetCompatibility = javaTargetVersion.get()
     }
@@ -154,6 +152,4 @@ private fun Project.androidSetup() {
             compileOptions(configureCompileOptions)
         }
     }
-
-    dependencies.addIfNotNull("coreLibraryDesugaring", desugarLibrary)
 }
