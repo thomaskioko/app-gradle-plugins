@@ -25,7 +25,7 @@ class BaselineProfilePluginFunctionalTest {
     val tempFolder = TemporaryFolder()
 
     @Test
-    fun `applying baseline profile plugin turns on core library desugaring`() {
+    fun `should turn on core library desugaring given the catalog declares the desugar library in a full build`() {
         val output = printBenchmarkSettings(debugOnly = false)
 
         assertTrue(output, output.contains("desugaringEnabled=true"))
@@ -33,7 +33,7 @@ class BaselineProfilePluginFunctionalTest {
     }
 
     @Test
-    fun `applying baseline profile plugin turns on core library desugaring in debug only mode`() {
+    fun `should turn on core library desugaring given the catalog declares the desugar library in a debug only build`() {
         val output = printBenchmarkSettings(debugOnly = true)
 
         assertTrue(output, output.contains("desugaringEnabled=true"))
@@ -41,21 +41,34 @@ class BaselineProfilePluginFunctionalTest {
     }
 
     @Test
-    fun `applying baseline profile plugin suppresses emulator errors`() {
+    fun `should leave core library desugaring off given the catalog has no desugar library`() {
+        val output = printBenchmarkSettings(debugOnly = false, catalogHasDesugarLibrary = false)
+
+        assertTrue(output, output.contains("desugaringEnabled=false"))
+        assertTrue(output, output.contains("desugarDependencies=[]"))
+    }
+
+    @Test
+    fun `should suppress the emulator errors of the benchmark given a full build`() {
         val output = printBenchmarkSettings(debugOnly = false)
 
         assertTrue(output, output.contains("suppressErrors=EMULATOR"))
     }
 
     @Test
-    fun `applying baseline profile plugin suppresses emulator errors in debug only mode`() {
+    fun `should suppress the emulator errors of the benchmark given a debug only build`() {
         val output = printBenchmarkSettings(debugOnly = true)
 
         assertTrue(output, output.contains("suppressErrors=EMULATOR"))
     }
 
-    private fun printBenchmarkSettings(debugOnly: Boolean): String {
+    private fun printBenchmarkSettings(debugOnly: Boolean, catalogHasDesugarLibrary: Boolean = true): String {
         val project = Fixtures.extract("benchmark-module", tempFolder.newFolder("project"))
+
+        if (!catalogHasDesugarLibrary) {
+            val catalog = project.rootDir.resolve("gradle/libs.versions.toml")
+            catalog.writeText(catalog.readLines().filterNot { it.startsWith("android-desugarJdkLibs") }.joinToString("\n"))
+        }
 
         return project.runner(":benchmark:printBenchmarkSettings", "-Papp.debugOnly=$debugOnly").build().output
     }

@@ -24,6 +24,8 @@ import org.gradle.api.Project
  * Turns on core library desugaring in [compileOptions] and adds the `android-desugarJdkLibs` library
  * of the version catalog to `coreLibraryDesugaring`. Leaves desugaring off when the catalog has no
  * such library.
+ *
+ * @param compileOptions The `compileOptions` block of the Android extension to change.
  */
 internal fun Project.configureCoreLibraryDesugaring(compileOptions: CompileOptions) {
     val desugarLibrary = getDependencyOrNull("android-desugarJdkLibs")
