@@ -20,6 +20,7 @@ import com.android.build.api.dsl.TestExtension
 import com.android.build.api.variant.TestAndroidComponentsExtension
 import io.github.thomaskioko.gradle.plugins.extensions.AndroidExtension
 import io.github.thomaskioko.gradle.plugins.setup.configureCommonAndroid
+import io.github.thomaskioko.gradle.plugins.setup.configureCoreLibraryDesugaring
 import io.github.thomaskioko.gradle.plugins.utils.baseExtension
 import io.github.thomaskioko.gradle.plugins.utils.isDebugOnlyBuild
 import org.gradle.api.Plugin
@@ -34,6 +35,11 @@ import org.gradle.api.Project
  * `scaffold {}`. It points the test module at the app module via `targetProjectPath = ":app"`,
  * sets `androidx.test.runner.AndroidJUnitRunner` as the instrumentation runner, and applies the
  * project's common Android settings.
+ *
+ * In every mode the plugin also turns on core library desugaring and adds the `android-desugarJdkLibs`
+ * library of the version catalog to `coreLibraryDesugaring`, when the catalog declares it. It sets the
+ * instrumentation runner argument `androidx.benchmark.suppressErrors` to `EMULATOR`, so Macrobenchmark
+ * runs on the managed emulator.
  *
  * On non-debug builds the plugin also applies `androidx.baselineprofile`, configures the producer
  * extension to run on the registered Pixel 6 managed device, disables connected devices, and
@@ -71,6 +77,8 @@ public class BaselineProfilePlugin : Plugin<Project> {
         extensions.configure(TestExtension::class.java) { extension ->
             extension.defaultConfig.testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
             extension.targetProjectPath = ":app"
+            extension.compileOptions { configureCoreLibraryDesugaring(this) }
+            extension.defaultConfig.testInstrumentationRunnerArguments["androidx.benchmark.suppressErrors"] = "EMULATOR"
         }
     }
 

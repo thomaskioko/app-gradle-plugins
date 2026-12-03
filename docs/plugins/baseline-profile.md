@@ -17,13 +17,18 @@ The identifier is `baseline.profile` with a dot, not a hyphen.
 
 - Applies the Android test plugin and Base
 - Points the test module at the application module and sets the instrumentation runner
+- Turns on core library desugaring and adds the `android-desugarJdkLibs` library of your version
+  catalog to `coreLibraryDesugaring`, when the catalog declares it
+- Sets the instrumentation runner argument `androidx.benchmark.suppressErrors` to `EMULATOR`, so
+  Macrobenchmark runs on the managed emulator
 - Adds a `benchmark {}` block inside `scaffold {}`, with the same options as the
   [Android](android.md) page
 - On builds other than debug, applies the AndroidX baseline profile producer. It runs on the
   registered managed device, not a connected one. It also passes the target application
   identifier through, so the profile is produced for the right package
 
-In debug-only mode we skip the profile setup entirely, so local builds stay fast.
+In debug-only mode we skip the profile setup entirely, so local builds stay fast. The desugaring
+and the `suppressErrors` argument still apply.
 
 ## Consuming the profile
 
