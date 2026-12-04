@@ -56,9 +56,9 @@ android-min = "26"
 android-target = "36"
 
 # The plugins the suite applies on your behalf, see the next section
-agp = "9.3.1"
-kotlin = "2.4.10"
-spotless = "8.9.0"
+agp = "9.5.3"
+kotlin = "2.5.0"
+spotless = "8.12.0"
 
 [plugins]
 app-root = { id = "io.github.thomaskioko.gradle.plugins.root", version.ref = "app-gradle-plugins" }

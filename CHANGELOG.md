@@ -1,6 +1,14 @@
 Change Log
 ==========
 
+## 0.9.0 *(2026-12-04)*
+
+- Download the Robolectric `android-all` jars from Google's mirror of Maven Central, `https://maven-central.storage-download.googleapis.com/maven2`. Every test task the plugins configure now sets `robolectric.dependency.repo.url`. Robolectric downloaded the jars from Maven Central, which answered CI builds with 429 Too Many Requests.
+- Run the unit tests of application modules through the test setup of library modules. They now also get its `--add-opens` arguments, its report folder and its number of parallel test JVMs. A build that passed these arguments to the tests of its app module itself can remove them.
+- Turn on core library desugaring in benchmark modules when the version catalog declares `android-desugarJdkLibs`, and set the `androidx.benchmark.suppressErrors` runner argument to `EMULATOR`, so Macrobenchmark runs on the managed emulator. A benchmark module no longer needs an `android {}` block for either.
+- Build against Kotlin 2.5.0. The plugins put the Kotlin Gradle plugin on the build classpath, so a project that applies them compiles with Kotlin 2.5.0, and its compiler plugins must support that version. Metro supports it from 1.6.0.
+- Dependency updates.
+
 ## 0.8.9 *(2026-11-18)*
 
 - Update KSP to 2.3.14, which fixes KSP sometimes writing no output for a module when many KSP tasks run in parallel ([google/ksp#3286](https://github.com/google/ksp/issues/3286)).
