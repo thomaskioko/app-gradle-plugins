@@ -71,4 +71,22 @@ class JvmPluginFunctionalTest {
 
         assertTrue(result.output.contains("--add-opens=java.base/java.io=ALL-UNNAMED"))
     }
+
+    @Test
+    fun `applying jvm plugin sets the robolectric download server on test tasks`() {
+        val project = Fixtures.extract("jvm-library", tempFolder.newFolder("project"))
+        File(project.rootDir, "build.gradle.kts").appendText(
+            """
+
+            tasks.register("printRobolectricServer") {
+                val server = tasks.named<Test>("test").map { it.systemProperties["robolectric.dependency.repo.url"] }
+                doLast { println("robolectricServer=" + server.get()) }
+            }
+            """.trimIndent(),
+        )
+
+        val output = project.runner("printRobolectricServer").build().output
+
+        assertTrue(output.contains("robolectricServer=https://maven-central.storage-download.googleapis.com/maven2"))
+    }
 }
