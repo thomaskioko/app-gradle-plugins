@@ -1,7 +1,7 @@
 Change Log
 ==========
 
-## 0.9.0 *(2026-12-04)*
+## 0.8.10 *(2026-12-04)*
 
 - Download the Robolectric `android-all` jars from Google's mirror of Maven Central, `https://maven-central.storage-download.googleapis.com/maven2`. Every test task the plugins configure now sets `robolectric.dependency.repo.url`. Robolectric downloaded the jars from Maven Central, which answered CI builds with 429 Too Many Requests.
 - Run the unit tests of application modules through the test setup of library modules. They now also get its `--add-opens` arguments, its report folder and its number of parallel test JVMs. A build that passed these arguments to the tests of its app module itself can remove them.
