@@ -69,6 +69,13 @@ class AppPluginFunctionalTest {
     @Test
     fun `applying app plugin sets the robolectric download server on unit test tasks`() {
         val project = Fixtures.extract("app-only", tempFolder.newFolder("project"))
+        val versionCatalog = File(project.rootDir, "gradle/libs.versions.toml")
+        versionCatalog.writeText(
+            versionCatalog.readText().replace(
+                "java-toolchain = \"25\"",
+                "java-toolchain = \"${Runtime.version().feature()}\"",
+            ),
+        )
         File(project.rootDir, "app/build.gradle.kts").appendText(
             """
 
@@ -79,7 +86,10 @@ class AppPluginFunctionalTest {
             """.trimIndent(),
         )
 
-        val output = project.runner(":app:printRobolectricServer").build().output
+        val output = project
+            .runner(":app:printRobolectricServer", "-Dorg.gradle.java.installations.auto-detect=false")
+            .build()
+            .output
 
         assertTrue(output.contains("robolectricServer=https://maven-central.storage-download.googleapis.com/maven2"))
     }
