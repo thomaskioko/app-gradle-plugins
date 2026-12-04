@@ -21,6 +21,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
+import java.io.File
 
 class AppPluginFunctionalTest {
     @get:Rule
@@ -63,5 +64,23 @@ class AppPluginFunctionalTest {
         val result = project.runner("help", "--task", "ciTest").build()
 
         assertEquals(TaskOutcome.SUCCESS, result.task(":help")?.outcome)
+    }
+
+    @Test
+    fun `applying app plugin sets the robolectric download server on unit test tasks`() {
+        val project = Fixtures.extract("app-only", tempFolder.newFolder("project"))
+        File(project.rootDir, "app/build.gradle.kts").appendText(
+            """
+
+            tasks.register("printRobolectricServer") {
+                val server = tasks.named<Test>("testDebugUnitTest").map { it.systemProperties["robolectric.dependency.repo.url"] }
+                doLast { println("robolectricServer=" + server.get()) }
+            }
+            """.trimIndent(),
+        )
+
+        val output = project.runner(":app:printRobolectricServer").build().output
+
+        assertTrue(output.contains("robolectricServer=https://maven-central.storage-download.googleapis.com/maven2"))
     }
 }

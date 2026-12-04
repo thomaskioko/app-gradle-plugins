@@ -88,14 +88,7 @@ public abstract class AndroidPlugin : Plugin<Project> {
     private fun Project.configureUnitTests() {
         configureTestOptions {
             unitTests.isIncludeAndroidResources = true
-        }
-
-        if (plugins.hasPlugin("com.android.library")) {
-            androidLibrary {
-                testOptions {
-                    unitTests.all(Test::setupTests)
-                }
-            }
+            unitTests.all(Test::setupTests)
         }
 
         androidComponents {
