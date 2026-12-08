@@ -4,7 +4,8 @@
 
 This plugin turns the metric series of a `metrics` branch into the JSON files of a metrics site.
 The `collectMetrics` task reads one JSON file for each series and writes one JSON file for each
-section of the site. A page then reads the section file and draws the charts.
+section of the site. The task also reads the job times of one GitHub Actions workflow and writes them to `ci.json`. A
+page then reads the section file and draws the charts.
 
 Apply it on the root project only. Applying it on a module fails with a message that names the
 root project.
@@ -21,7 +22,8 @@ metrics {
 ```
 
 This block is `metrics {}` at the top level. It isn't part of `scaffold {}`. Both folders have the
-values shown above when you leave them out.
+values shown above when you leave them out. The `ci {}` block is described in
+[CI job times](#ci-job-times).
 
 ## Options
 
@@ -29,6 +31,7 @@ values shown above when you leave them out.
 |---|---|
 | `seriesDir` | The folder that holds the series files, usually a checkout of the `metrics` branch. A folder or file that is missing gives an empty series |
 | `outputDir` | The folder that receives the section files |
+| `ci` | The workflow whose job times go to `ci.json`. See [CI job times](#ci-job-times) |
 
 ## Series files
 
@@ -77,6 +80,73 @@ does above. The task doesn't fail, so a page can hide a section that has no data
 
 In `overview.json`, each metric lists the latest point and the first point within 52 weeks of it.
 A metric with one point in that window lists it once.
+
+## CI job times
+
+The `ci {}` block selects the workflow. The task reads its runs on one branch from the GitHub
+Actions API, and the jobs of each run attempt.
+
+```kotlin
+metrics {
+    ci {
+        repository.set("thomaskioko/tv-maniac")
+        workflow.set("ci.yml")
+        branch.set("main")
+        days.set(365)
+        cacheDir.set(layout.projectDirectory.dir(".metrics-cache/ci"))
+    }
+}
+```
+
+| Option | What it does | Default |
+|---|---|---|
+| `repository` | The repository, as `owner/name` | None |
+| `workflow` | The file name of the workflow | `ci.yml` |
+| `branch` | The branch whose runs the task reads | `main` |
+| `days` | How many days back the task reads runs | `365` |
+| `cacheDir` | The folder that keeps one file for each finished run attempt | `.metrics-cache/ci` in the root project |
+
+The task reads the token from the `GITHUB_TOKEN` environment variable. It never writes the token to
+a log or to a file. The task reads the API address from `GITHUB_API_URL`, which GitHub Actions sets,
+and uses `https://api.github.com` when the variable is not set.
+
+With no token, or with no `repository`, the task writes `ci.json` with an empty `jobs` list and logs
+one warning. A local build works without a token.
+
+The task writes each finished run attempt to `cacheDir/{run id}-{attempt}.json` and reads that file
+on the next build instead of asking the API again. A run that is not finished is read each time
+and is never cached. Keep `cacheDir` between builds, for example with `actions/cache`, to save
+requests.
+
+The task follows the `Link` header of each response to the next page. On HTTP 403 and 429 it fails
+with the status and the time in the `x-ratelimit-reset` header, and writes no file.
+
+`ci.json` has one entry for each job name, and one entry for each run attempt of that job, oldest
+first. `queuedSeconds` is the time between the creation of the job and its start. `durationSeconds`
+is the time between its start and its end. Both are `null` when the job has not reached that point.
+
+```json
+{
+  "generated": "2026-12-08T10:00:00Z",
+  "jobs": [
+    {
+      "name": "spotless",
+      "attempts": [
+        {
+          "date": "2026-12-01",
+          "runId": 7,
+          "attempt": 1,
+          "conclusion": "success",
+          "startedAt": "2026-12-01T10:00:30Z",
+          "completedAt": "2026-12-01T10:02:00Z",
+          "queuedSeconds": 30,
+          "durationSeconds": 90
+        }
+      ]
+    }
+  ]
+}
+```
 
 Full detail in the
 [API reference](../api/plugins/plugins/io.github.thomaskioko.gradle.plugins.extensions/-metrics-extension/index.html).
