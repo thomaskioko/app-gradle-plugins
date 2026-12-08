@@ -42,7 +42,7 @@ internal class CiCollector(
                 val attempts = entries
                     .sortedWith(
                         compareBy(
-                            { (it["createdAt"] ?: it["date"]) as String },
+                            { it["createdAt"] as String },
                             { (it["runId"] as Number).toLong() },
                             { (it["attempt"] as Number).toInt() },
                         ),

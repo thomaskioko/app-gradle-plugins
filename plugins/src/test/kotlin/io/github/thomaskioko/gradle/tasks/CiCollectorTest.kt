@@ -255,6 +255,18 @@ class CiCollectorTest {
     }
 
     @Test
+    fun `should fail naming the attempt address given a response without the list of jobs`() {
+        FakeGitHub().use { github ->
+            github.runsPage(page = 1, next = false, run(101))
+            github.respond("/repos/octo/app/actions/runs/101/attempts/1/jobs", "[]")
+
+            assertFailsWith("/runs/101/attempts/1/jobs", "jobs") { collect(github) }
+
+            assertEquals(emptyList<String>(), outputDir.list().orEmpty().toList())
+        }
+    }
+
+    @Test
     fun `should fail with the status and the reset time and write no ci file given the rate limit is reached`() {
         listOf(429, 403).forEach { status ->
             FakeGitHub().use { github ->
@@ -371,12 +383,23 @@ class CiCollectorTest {
         fun requestsTo(part: String): List<String> = requests.filter { it.contains(part) }
 
         fun runsPage(page: Int, next: Boolean, vararg runs: String, total: Int? = null) =
-            paged(RUNS_PATH, "workflow_runs", page, next, runs.asList(), total)
+            paged(path = RUNS_PATH, key = "workflow_runs", page = page, next = next, items = runs.asList(), total = total)
 
         fun jobsPage(runId: Int, attempt: Int, page: Int, next: Boolean, vararg jobs: String) =
-            paged("/repos/octo/app/actions/runs/$runId/attempts/$attempt/jobs", "jobs", page, next, jobs.asList(), null)
+            paged(
+                path = "/repos/octo/app/actions/runs/$runId/attempts/$attempt/jobs",
+                key = "jobs",
+                page = page,
+                next = next,
+                items = jobs.asList(),
+                total = null,
+            )
 
         fun jobs(runId: Int, attempt: Int, vararg jobs: String) = jobsPage(runId, attempt, page = 1, next = false, *jobs)
+
+        fun respond(path: String, body: String) {
+            routes[path] = { Reply(200, emptyMap(), body) }
+        }
 
         fun fail(pathPart: String, status: Int, headers: Map<String, String>) {
             routes[pathPart] = { Reply(status, headers, """{ "message": "rejected" }""") }
