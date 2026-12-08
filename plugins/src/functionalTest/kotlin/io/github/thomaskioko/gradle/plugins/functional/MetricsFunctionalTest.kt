@@ -41,7 +41,7 @@ class MetricsFunctionalTest {
     }
 
     @Test
-    fun `should list the values of a series file and leave a missing series file empty`() {
+    fun `should list the values of a series file and leave a missing series file empty given a folder with some of the series`() {
         val project = Fixtures.extract("metrics", tempFolder.newFolder("project"))
 
         project.runner("collectMetrics").build()
@@ -67,6 +67,26 @@ class MetricsFunctionalTest {
 
         assertEquals(TaskOutcome.SUCCESS, result.task(":collectMetrics")?.outcome)
         assertEquals(emptyMap<String, Any?>(), project.series("size.json").getValue("size/ios-framework.json"))
+    }
+
+    @Test
+    fun `should read the series from the default folder given no seriesDir is set`() {
+        val project = Fixtures.extract("metrics", tempFolder.newFolder("project"))
+        project.rootDir.resolve("build.gradle.kts").writeText(
+            """
+            plugins {
+                id("io.github.thomaskioko.gradle.plugins.metrics")
+            }
+            """.trimIndent(),
+        )
+        project.rootDir.resolve("metrics-branch").copyRecursively(project.rootDir.resolve("build/metrics-branch"))
+
+        project.runner("collectMetrics").build()
+
+        assertEquals(
+            listOf(mapOf("date" to "2026-12-08", "commit" to "bbb", "value" to 41000000)),
+            project.series("size.json").getValue("size/ios-framework.json").getValue("bytes"),
+        )
     }
 
     @Test

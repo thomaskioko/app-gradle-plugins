@@ -25,6 +25,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import java.io.File
+import java.time.Instant
 
 class CollectMetricsTaskTest {
     @get:Rule
@@ -43,6 +44,16 @@ class CollectMetricsTaskTest {
 
     private fun writeSeries(path: String, json: String) {
         File(seriesDir, path).apply { parentFile.mkdirs() }.writeText(json)
+    }
+
+    private fun assertFailsNamingFile(path: String) {
+        try {
+            collect()
+            fail("Expected the task to fail")
+        } catch (expected: GradleException) {
+            val file = File(seriesDir, path).path
+            assertTrue(expected.message, expected.message.orEmpty().contains(file))
+        }
     }
 
     @Suppress("UNCHECKED_CAST")
@@ -105,28 +116,61 @@ class CollectMetricsTaskTest {
 
     @Test
     fun `should fail with the path of the file given a file that is not a list of entries`() {
-        writeSeries("size/ios-framework.json", """{ "date": "2026-12-08" }""")
+        writeSeries("size/ios-modules.json", """{ "date": "2026-12-08" }""")
 
-        try {
-            collect()
-            fail("Expected the task to fail")
-        } catch (expected: GradleException) {
-            val path = File(seriesDir, "size/ios-framework.json").path
-            assertTrue(expected.message, expected.message.orEmpty().contains(path))
-        }
+        assertFailsNamingFile("size/ios-modules.json")
+    }
+
+    @Test
+    fun `should fail with the path of the file given a list element that is not an object`() {
+        writeSeries("size/ios-modules.json", """[1, 2]""")
+
+        assertFailsNamingFile("size/ios-modules.json")
+    }
+
+    @Test
+    fun `should fail with the path of the file given a file that is not valid JSON`() {
+        writeSeries("size/ios-modules.json", """[ { "date": """)
+
+        assertFailsNamingFile("size/ios-modules.json")
     }
 
     @Test
     fun `should fail with the path of the file given an entry without values`() {
         writeSeries("size/ios-modules.json", """[ { "date": "2026-12-08", "commit": "aaa", "event": "push" } ]""")
 
-        try {
-            collect()
-            fail("Expected the task to fail")
-        } catch (expected: GradleException) {
-            val path = File(seriesDir, "size/ios-modules.json").path
-            assertTrue(expected.message, expected.message.orEmpty().contains(path))
-        }
+        assertFailsNamingFile("size/ios-modules.json")
+    }
+
+    @Test
+    fun `should fail with the path of the file given an entry without a date`() {
+        writeSeries("size/ios-modules.json", """[ { "commit": "aaa", "event": "push", "values": { "bytes": 1 } } ]""")
+
+        assertFailsNamingFile("size/ios-modules.json")
+    }
+
+    @Test
+    fun `should fail with the path of the file given an entry with a date that is not a date`() {
+        writeSeries("size/ios-modules.json", """[ { "date": "last week", "commit": "aaa", "event": "push", "values": { "bytes": 1 } } ]""")
+
+        assertFailsNamingFile("size/ios-modules.json")
+    }
+
+    @Test
+    fun `should fail with the path of the file given an entry without a commit`() {
+        writeSeries("size/ios-modules.json", """[ { "date": "2026-12-08", "event": "push", "values": { "bytes": 1 } } ]""")
+
+        assertFailsNamingFile("size/ios-modules.json")
+    }
+
+    @Test
+    fun `should write no section file given a series file that is not valid`() {
+        writeSeries("performance/benchmarks.json", """[ { "date": "2026-12-08", "commit": "aaa", "event": "push", "values": { "ms": 1 } } ]""")
+        writeSeries("size/ios-modules.json", "[1]")
+
+        assertFailsNamingFile("size/ios-modules.json")
+
+        assertEquals(emptyList<String>(), outputDir.list().orEmpty().toList())
     }
 
     @Test
@@ -170,12 +214,15 @@ class CollectMetricsTaskTest {
     }
 
     @Test
-    fun `should stamp each file with the time it was generated`() {
+    fun `should stamp each file with the time of the run given any series folder`() {
+        val before = Instant.now()
+
         collect()
 
+        val after = Instant.now()
         listOf("overview.json", "benchmarks.json", "size.json", "build-times.json").forEach { section ->
-            val generated = read(section)["generated"] as String
-            java.time.Instant.parse(generated)
+            val generated = Instant.parse(read(section)["generated"] as String)
+            assertTrue("$section: $generated", !generated.isBefore(before) && !generated.isAfter(after))
         }
     }
 }

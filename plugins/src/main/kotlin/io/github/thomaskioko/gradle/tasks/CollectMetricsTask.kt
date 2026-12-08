@@ -37,13 +37,13 @@ internal abstract class CollectMetricsTask : DefaultTask() {
     @get:InputFiles
     @get:Optional
     @get:PathSensitive(PathSensitivity.RELATIVE)
-    abstract val seriesDir: DirectoryProperty
+    internal abstract val seriesDir: DirectoryProperty
 
     @get:OutputDirectory
-    abstract val outputDir: DirectoryProperty
+    internal abstract val outputDir: DirectoryProperty
 
     @TaskAction
-    fun collect() {
+    internal fun collect() {
         val root = seriesDir.asFile.orNull
         val generated = Instant.now().toString()
         val series = SECTIONS.values.flatten().associateWith { readSeries(root, it) }
@@ -60,16 +60,31 @@ internal abstract class CollectMetricsTask : DefaultTask() {
 
     private fun readSeries(root: File?, path: String): Map<String, List<Map<String, Any?>>> {
         val file = root?.resolve(path)?.takeIf(File::isFile) ?: return emptyMap()
-        val entries = (JsonSlurper().parse(file) as? List<*>)?.map { it as? Map<*, *> ?: notAList(file) } ?: notAList(file)
+        val entries = readEntries(file)
         val metrics = linkedMapOf<String, MutableList<Map<String, Any?>>>()
         entries.sortedBy { it["date"].toString() }.forEach { entry ->
-            val values = entry["values"] as? Map<*, *> ?: notAList(file)
-            values.forEach { (metric, value) ->
+            (entry["values"] as Map<*, *>).forEach { (metric, value) ->
                 metrics.getOrPut(metric.toString(), ::mutableListOf)
                     .add(mapOf("date" to entry["date"], "commit" to entry["commit"], "value" to value))
             }
         }
         return metrics
+    }
+
+    private fun readEntries(file: File): List<Map<*, *>> {
+        val parsed = try {
+            JsonSlurper().parse(file)
+        } catch (e: Exception) {
+            throw GradleException("${file.path} is not valid JSON", e)
+        }
+        return (parsed as? List<*>)?.map { entry ->
+            val isEntry = entry is Map<*, *> &&
+                (entry["date"] as? String)?.let { runCatching { toDay(it) }.isSuccess } == true &&
+                entry["commit"] is String &&
+                entry["values"] is Map<*, *>
+            if (!isEntry) notAList(file)
+            entry
+        } ?: notAList(file)
     }
 
     private fun firstOfLastYearAndLatest(points: List<Map<String, Any?>>): List<Map<String, Any?>> {
@@ -78,7 +93,9 @@ internal abstract class CollectMetricsTask : DefaultTask() {
         return listOf(points.first { !day(it).isBefore(windowStart) }, latest).distinct()
     }
 
-    private fun day(point: Map<String, Any?>): LocalDate = LocalDate.parse(point["date"].toString().take(DATE_LENGTH))
+    private fun day(point: Map<String, Any?>): LocalDate = toDay(point["date"].toString())
+
+    private fun toDay(date: String): LocalDate = LocalDate.parse(date.take(DATE_LENGTH))
 
     private fun write(section: String, generated: String, series: Map<String, Any?>) {
         val json = JsonOutput.prettyPrint(JsonOutput.toJson(mapOf("generated" to generated, "series" to series)))
