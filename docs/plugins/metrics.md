@@ -42,7 +42,8 @@ a map of metric names to values.
 ]
 ```
 
-The task fails and names the file when a file is not a list of such entries.
+The task fails and names the file when a file is not valid JSON, is not a list of entries, or has
+an entry without a date, a commit or values. It writes no section file in that case.
 
 ## Section files
 
