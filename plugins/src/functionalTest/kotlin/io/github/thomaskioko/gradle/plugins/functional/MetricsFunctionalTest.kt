@@ -15,14 +15,18 @@
  */
 package io.github.thomaskioko.gradle.plugins.functional
 
+import com.sun.net.httpserver.HttpServer
 import groovy.json.JsonSlurper
 import org.gradle.testkit.runner.TaskOutcome
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import java.io.File
+import java.net.InetAddress
+import java.net.InetSocketAddress
 
 class MetricsFunctionalTest {
     @get:Rule
@@ -119,10 +123,83 @@ class MetricsFunctionalTest {
         assertTrue(result.output, result.output.contains("applies to the root project only"))
     }
 
+    @Test
+    fun `should write ci json with no jobs and one warning given no token`() {
+        val project = Fixtures.extract("metrics", tempFolder.newFolder("project"))
+        project.useCi()
+
+        val result = project.runnerWithEnvironment(NO_TOKEN, "collectMetrics").build()
+
+        assertEquals(TaskOutcome.SUCCESS, result.task(":collectMetrics")?.outcome)
+        assertEquals(emptyList<Any?>(), project.ciJobs())
+        assertEquals(1, result.output.split(NO_TOKEN_WARNING).size - 1)
+    }
+
+    @Test
+    fun `should write the jobs and keep the token out of the output given a token`() {
+        val project = Fixtures.extract("metrics", tempFolder.newFolder("project"))
+        project.useCi()
+        val authorizations = mutableSetOf<String>()
+        val server = HttpServer.create(InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0)
+        server.createContext("/") { exchange ->
+            exchange.requestHeaders.getFirst("Authorization")?.let(authorizations::add)
+            val body = if (exchange.requestURI.path.endsWith("/jobs")) JOBS else RUNS
+            val bytes = body.toByteArray()
+            exchange.sendResponseHeaders(200, bytes.size.toLong())
+            exchange.responseBody.use { it.write(bytes) }
+        }
+        server.start()
+
+        val result = try {
+            project.runnerWithEnvironment(
+                mapOf("GITHUB_TOKEN" to TOKEN, "GITHUB_API_URL" to "http://127.0.0.1:${server.address.port}"),
+                "collectMetrics",
+                "--info",
+            ).build()
+        } finally {
+            server.stop(0)
+        }
+
+        assertEquals(setOf("Bearer $TOKEN"), authorizations)
+        assertEquals(listOf("spotless"), project.ciJobs().map { it["name"] })
+        assertFalse(result.output, result.output.contains(TOKEN))
+        val written = project.rootDir.resolve("build/metrics-site/data").walkTopDown() +
+            project.rootDir.resolve(".metrics-cache").walkTopDown()
+        written.filter(File::isFile).forEach { file ->
+            assertFalse(file.path, file.readText().contains(TOKEN))
+        }
+    }
+
+    private fun FixtureProject.useCi() {
+        rootDir.resolve("build.gradle.kts").appendText(
+            """
+
+            metrics {
+                ci {
+                    repository.set("octo/app")
+                }
+            }
+            """.trimIndent(),
+        )
+    }
+
+    @Suppress("UNCHECKED_CAST")
+    private fun FixtureProject.ciJobs(): List<Map<String, Any?>> =
+        (JsonSlurper().parse(section("ci.json")) as Map<String, Any?>).getValue("jobs") as List<Map<String, Any?>>
+
     private fun FixtureProject.section(name: String): File = rootDir.resolve("build/metrics-site/data/$name")
 
     @Suppress("UNCHECKED_CAST")
     private fun FixtureProject.series(name: String): Map<String, Map<String, List<Map<String, Any?>>>> =
         (JsonSlurper().parse(section(name)) as Map<String, Any?>).getValue("series")
             as Map<String, Map<String, List<Map<String, Any?>>>>
+
+    private companion object {
+        const val TOKEN = "ghp_fake_token_for_the_functional_test"
+        const val NO_TOKEN_WARNING = "The GITHUB_TOKEN environment variable is not set"
+        val NO_TOKEN = mapOf<String, String?>("GITHUB_TOKEN" to null, "GITHUB_API_URL" to null)
+        const val RUNS = """{ "workflow_runs": [ { "id": 7, "run_attempt": 1, "status": "completed", "conclusion": "success" } ] }"""
+        const val JOBS = """{ "jobs": [ { "name": "spotless", "conclusion": "success", "created_at": "2026-12-01T10:00:00Z",
+            "started_at": "2026-12-01T10:00:30Z", "completed_at": "2026-12-01T10:02:00Z" } ] }"""
+    }
 }

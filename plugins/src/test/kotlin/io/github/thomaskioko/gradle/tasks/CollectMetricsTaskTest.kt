@@ -35,7 +35,7 @@ class CollectMetricsTaskTest {
     private val outputDir by lazy { tempFolder.newFolder("output") }
 
     private fun collect(seriesDirectory: File = seriesDir) {
-        val project = ProjectBuilder.builder().withProjectDir(tempFolder.newFolder("project")).build()
+        val project = ProjectBuilder.builder().withProjectDir(tempFolder.newFolder()).build()
         val task = project.tasks.register("collectMetrics", CollectMetricsTask::class.java).get()
         task.seriesDir.set(seriesDirectory)
         task.outputDir.set(outputDir)
@@ -178,7 +178,11 @@ class CollectMetricsTaskTest {
         writeSeries("performance/benchmarks.json", """[ { "date": "2026-12-08", "commit": "aaa", "event": "push", "values": { "ms": 1 } } ] []""")
 
         assertFailsNamingFile("performance/benchmarks.json")
+        assertEquals(emptyList<String>(), outputDir.list().orEmpty().toList())
 
+        writeSeries("performance/benchmarks.json", "[]\u000c")
+
+        assertFailsNamingFile("performance/benchmarks.json")
         assertEquals(emptyList<String>(), outputDir.list().orEmpty().toList())
     }
 
@@ -196,7 +200,13 @@ class CollectMetricsTaskTest {
 
         collect()
 
-        assertEquals(2, seriesOf("overview.json").getValue("size/ios-modules.json").getValue("bytes").size)
+        assertEquals(
+            listOf(
+                mapOf("date" to "2026-12-08T10:00:00Z", "commit" to "a", "value" to 1),
+                mapOf("date" to "2026-12-09T10:00:00+01:00", "commit" to "b", "value" to 2),
+            ),
+            seriesOf("overview.json").getValue("size/ios-modules.json").getValue("bytes"),
+        )
     }
 
     @Test

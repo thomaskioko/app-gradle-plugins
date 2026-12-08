@@ -149,6 +149,15 @@ public abstract class io/github/thomaskioko/gradle/plugins/extensions/BuildConfi
 	public final fun stringField (Ljava/lang/String;Ljava/lang/String;)V
 }
 
+public abstract class io/github/thomaskioko/gradle/plugins/extensions/CiExtension {
+	public fun <init> ()V
+	public abstract fun getBranch ()Lorg/gradle/api/provider/Property;
+	public abstract fun getCacheDir ()Lorg/gradle/api/file/DirectoryProperty;
+	public abstract fun getDays ()Lorg/gradle/api/provider/Property;
+	public abstract fun getRepository ()Lorg/gradle/api/provider/Property;
+	public abstract fun getWorkflow ()Lorg/gradle/api/provider/Property;
+}
+
 public abstract class io/github/thomaskioko/gradle/plugins/extensions/JvmExtension {
 	public fun <init> (Lorg/gradle/api/Project;)V
 	public final fun useAndroidLint ()V
@@ -156,6 +165,8 @@ public abstract class io/github/thomaskioko/gradle/plugins/extensions/JvmExtensi
 
 public abstract class io/github/thomaskioko/gradle/plugins/extensions/MetricsExtension {
 	public fun <init> ()V
+	public final fun ci (Lorg/gradle/api/Action;)V
+	public abstract fun getCi ()Lio/github/thomaskioko/gradle/plugins/extensions/CiExtension;
 	public abstract fun getOutputDir ()Lorg/gradle/api/file/DirectoryProperty;
 	public abstract fun getSeriesDir ()Lorg/gradle/api/file/DirectoryProperty;
 }

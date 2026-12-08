@@ -1,0 +1,345 @@
+/*
+ * Copyright 2026 Thomas Kioko
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     https://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package io.github.thomaskioko.gradle.tasks
+
+import com.sun.net.httpserver.HttpServer
+import groovy.json.JsonSlurper
+import org.gradle.api.GradleException
+import org.gradle.testfixtures.ProjectBuilder
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import java.io.File
+import java.net.InetAddress
+import java.net.InetSocketAddress
+import java.net.URLDecoder
+import java.time.LocalDate
+import java.time.ZoneOffset
+import java.util.Collections
+
+class CiCollectorTest {
+    @get:Rule
+    val tempFolder = TemporaryFolder()
+
+    private val outputDir by lazy { tempFolder.newFolder("output") }
+    private val cacheDir by lazy { tempFolder.newFolder("cache") }
+
+    private fun collect(server: FakeGitHub?, token: String? = TOKEN, repository: String? = "octo/app", days: Int = 30) {
+        val project = ProjectBuilder.builder().withProjectDir(tempFolder.newFolder()).build()
+        val task = project.tasks.register("collectMetrics", CollectMetricsTask::class.java).get()
+        task.seriesDir.set(tempFolder.newFolder())
+        task.outputDir.set(outputDir)
+        task.cacheDir.set(cacheDir)
+        task.repository.set(repository)
+        task.workflow.set("ci.yml")
+        task.branch.set("main")
+        task.days.set(days)
+        task.githubToken.set(token)
+        task.apiUrl.set(server?.url ?: "http://127.0.0.1:1")
+        task.collect()
+    }
+
+    @Suppress("UNCHECKED_CAST")
+    private fun jobs(): List<Map<String, Any?>> =
+        (JsonSlurper().parse(File(outputDir, "ci.json")) as Map<String, Any?>).getValue("jobs") as List<Map<String, Any?>>
+
+    private fun attemptsOf(name: String): List<Map<String, Any?>> {
+        @Suppress("UNCHECKED_CAST")
+        return jobs().first { it["name"] == name }["attempts"] as List<Map<String, Any?>>
+    }
+
+    private fun assertFailsWith(vararg parts: String, block: () -> Unit) {
+        try {
+            block()
+            fail("Expected the task to fail")
+        } catch (expected: GradleException) {
+            parts.forEach { assertTrue("${expected.message} should contain $it", expected.message.orEmpty().contains(it)) }
+        }
+    }
+
+    @Test
+    fun `should list the jobs of every run given two pages of runs`() {
+        FakeGitHub().use { github ->
+            github.runsPage(page = 1, next = true, run(101))
+            github.runsPage(page = 2, next = false, run(102))
+            github.jobs(101, 1, job("spotless", "2026-12-01T10:00:00Z", "2026-12-01T10:00:30Z", "2026-12-01T10:02:00Z"))
+            github.jobs(102, 1, job("spotless", "2026-12-02T10:00:00Z", "2026-12-02T10:00:10Z", "2026-12-02T10:01:10Z"))
+
+            collect(github)
+
+            assertEquals(
+                listOf(
+                    mapOf(
+                        "date" to "2026-12-01",
+                        "runId" to 101,
+                        "attempt" to 1,
+                        "conclusion" to "success",
+                        "startedAt" to "2026-12-01T10:00:30Z",
+                        "completedAt" to "2026-12-01T10:02:00Z",
+                        "queuedSeconds" to 30,
+                        "durationSeconds" to 90,
+                    ),
+                    mapOf(
+                        "date" to "2026-12-02",
+                        "runId" to 102,
+                        "attempt" to 1,
+                        "conclusion" to "success",
+                        "startedAt" to "2026-12-02T10:00:10Z",
+                        "completedAt" to "2026-12-02T10:01:10Z",
+                        "queuedSeconds" to 10,
+                        "durationSeconds" to 60,
+                    ),
+                ),
+                attemptsOf("spotless"),
+            )
+            assertEquals(2, github.requestsTo("/workflows/").size)
+        }
+    }
+
+    @Test
+    fun `should send the token and ask for the runs of the branch within the days given a run list request`() {
+        FakeGitHub().use { github ->
+            github.runsPage(page = 1, next = false)
+
+            val before = LocalDate.now(ZoneOffset.UTC)
+            collect(github, days = 30)
+            val after = LocalDate.now(ZoneOffset.UTC)
+
+            val query = github.requestsTo("/workflows/").single()
+            assertTrue(query, query.contains("branch=main"))
+            assertTrue(
+                query,
+                listOf(before, after).any { query.contains("created=>=${it.minusDays(30)}") },
+            )
+            assertEquals(setOf("Bearer $TOKEN"), github.authorizations)
+        }
+    }
+
+    @Test
+    fun `should make no job request for a finished run given the run is cached`() {
+        FakeGitHub().use { github ->
+            github.runsPage(page = 1, next = false, run(101))
+            github.jobs(101, 1, job("spotless", "2026-12-01T10:00:00Z", "2026-12-01T10:00:30Z", "2026-12-01T10:02:00Z"))
+            collect(github)
+            val firstRun = attemptsOf("spotless")
+            assertEquals(1, github.requestsTo("/attempts/").size)
+            assertTrue(File(cacheDir, "101-1.json").isFile)
+
+            collect(github)
+
+            assertEquals(1, github.requestsTo("/attempts/").size)
+            assertEquals(firstRun, attemptsOf("spotless"))
+        }
+    }
+
+    @Test
+    fun `should read the jobs again and write no cache file given a run that is not finished`() {
+        FakeGitHub().use { github ->
+            github.runsPage(page = 1, next = false, run(103, status = "in_progress", conclusion = null))
+            github.jobs(103, 1, job("spotless", "2026-12-01T10:00:00Z", "2026-12-01T10:00:30Z", null, status = "in_progress", conclusion = null))
+
+            collect(github)
+            collect(github)
+
+            assertEquals(2, github.requestsTo("/attempts/").size)
+            assertEquals(emptyList<String>(), cacheDir.list().orEmpty().toList())
+            assertEquals(
+                mapOf("conclusion" to null, "completedAt" to null, "queuedSeconds" to 30, "durationSeconds" to null),
+                attemptsOf("spotless").single().filterKeys { it in setOf("conclusion", "completedAt", "queuedSeconds", "durationSeconds") },
+            )
+        }
+    }
+
+    @Test
+    fun `should list one entry for each attempt given a run that was run again`() {
+        FakeGitHub().use { github ->
+            github.runsPage(page = 1, next = false, run(104, attempt = 2))
+            github.jobs(104, 1, job("lint", "2026-12-01T10:00:00Z", "2026-12-01T10:00:05Z", "2026-12-01T10:01:05Z", conclusion = "failure"))
+            github.jobs(104, 2, job("lint", "2026-12-01T11:00:00Z", "2026-12-01T11:00:05Z", "2026-12-01T11:01:05Z"))
+
+            collect(github)
+
+            assertEquals(listOf(1, 2), attemptsOf("lint").map { it["attempt"] })
+            assertEquals(listOf("failure", "success"), attemptsOf("lint").map { it["conclusion"] })
+            assertTrue(File(cacheDir, "104-1.json").isFile)
+            assertTrue(File(cacheDir, "104-2.json").isFile)
+        }
+    }
+
+    @Test
+    fun `should list one entry for each job sorted by name given a run with two jobs`() {
+        FakeGitHub().use { github ->
+            github.runsPage(page = 1, next = false, run(105))
+            github.jobs(
+                105,
+                1,
+                job("spotless", "2026-12-01T10:00:00Z", "2026-12-01T10:00:30Z", "2026-12-01T10:02:00Z"),
+                job("lint", "2026-12-01T10:00:00Z", "2026-12-01T10:00:05Z", "2026-12-01T10:01:05Z"),
+            )
+
+            collect(github)
+
+            assertEquals(listOf("lint", "spotless"), jobs().map { it["name"] })
+        }
+    }
+
+    @Test
+    fun `should fail with the status and the reset time and write no ci file given the rate limit is reached`() {
+        listOf(429, 403).forEach { status ->
+            FakeGitHub().use { github ->
+                github.fail("/runs", status, mapOf("x-ratelimit-reset" to "1796000000"))
+
+                assertFailsWith("$status", "2026-11-30T00:53:20Z") { collect(github) }
+
+                assertEquals(emptyList<String>(), outputDir.list().orEmpty().toList())
+            }
+        }
+    }
+
+    @Test
+    fun `should fail with the status given the jobs of a run are rejected`() {
+        FakeGitHub().use { github ->
+            github.runsPage(page = 1, next = false, run(101))
+            github.fail("/jobs", 429, mapOf("x-ratelimit-reset" to "1796000000"))
+
+            assertFailsWith("429", "2026-11-30T00:53:20Z") { collect(github) }
+
+            assertEquals(emptyList<String>(), outputDir.list().orEmpty().toList())
+            assertEquals(emptyList<String>(), cacheDir.list().orEmpty().toList())
+        }
+    }
+
+    @Test
+    fun `should fail with the status given the token is rejected`() {
+        FakeGitHub().use { github ->
+            github.fail("/runs", 401, emptyMap())
+
+            assertFailsWith("401") { collect(github) }
+
+            assertFalse(File(outputDir, "ci.json").exists())
+        }
+    }
+
+    @Test
+    fun `should fail with the path of the file given a cache file that is not valid`() {
+        FakeGitHub().use { github ->
+            github.runsPage(page = 1, next = false, run(101))
+            File(cacheDir, "101-1.json").writeText("[ {")
+
+            assertFailsWith(File(cacheDir, "101-1.json").path) { collect(github) }
+
+            assertFalse(File(outputDir, "ci.json").exists())
+        }
+    }
+
+    @Test
+    fun `should write an empty jobs list and make no request given no token`() {
+        FakeGitHub().use { github ->
+            collect(github, token = null)
+
+            assertEquals(emptyList<Any?>(), jobs())
+            assertEquals(emptyList<String>(), github.requests.toList())
+        }
+    }
+
+    @Test
+    fun `should write an empty jobs list and make no request given no repository`() {
+        FakeGitHub().use { github ->
+            collect(github, repository = null)
+
+            assertEquals(emptyList<Any?>(), jobs())
+            assertEquals(emptyList<String>(), github.requests.toList())
+        }
+    }
+
+    private fun run(id: Int, attempt: Int = 1, status: String = "completed", conclusion: String? = "success") =
+        """{ "id": $id, "run_attempt": $attempt, "status": "$status", "conclusion": ${conclusion.quoted()} }"""
+
+    private fun job(
+        name: String,
+        createdAt: String,
+        startedAt: String?,
+        completedAt: String?,
+        status: String = "completed",
+        conclusion: String? = "success",
+    ) = """
+        { "id": 1, "name": "$name", "status": "$status", "conclusion": ${conclusion.quoted()},
+          "created_at": "$createdAt", "started_at": ${startedAt.quoted()}, "completed_at": ${completedAt.quoted()} }
+    """.trimIndent()
+
+    private fun String?.quoted() = this?.let { "\"$it\"" } ?: "null"
+
+    private class FakeGitHub : AutoCloseable {
+        private val server = HttpServer.create(InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0)
+        private val routes = Collections.synchronizedMap(linkedMapOf<String, (Map<String, String>) -> Reply>())
+
+        val requests: MutableList<String> = Collections.synchronizedList(mutableListOf())
+        val authorizations: MutableSet<String> = Collections.synchronizedSet(linkedSetOf())
+        val url: String get() = "http://127.0.0.1:${server.address.port}"
+
+        init {
+            server.createContext("/") { exchange ->
+                val query = exchange.requestURI.rawQuery.orEmpty()
+                val path = exchange.requestURI.path
+                requests += path + if (query.isEmpty()) "" else "?" + URLDecoder.decode(query, Charsets.UTF_8)
+                exchange.requestHeaders.getFirst("Authorization")?.let(authorizations::add)
+                val params = query.split("&").filter(String::isNotEmpty).associate {
+                    URLDecoder.decode(it.substringBefore("="), Charsets.UTF_8) to URLDecoder.decode(it.substringAfter("=", ""), Charsets.UTF_8)
+                }
+                val reply = routes.entries.firstOrNull { path.endsWith(it.key) }?.value?.invoke(params) ?: Reply(404, emptyMap(), "{}")
+                reply.headers.forEach { (name, value) -> exchange.responseHeaders.add(name, value) }
+                val bytes = reply.body.toByteArray()
+                exchange.sendResponseHeaders(reply.status, bytes.size.toLong())
+                exchange.responseBody.use { it.write(bytes) }
+            }
+            server.start()
+        }
+
+        fun requestsTo(part: String): List<String> = requests.filter { it.contains(part) }
+
+        fun runsPage(page: Int, next: Boolean, vararg runs: String) {
+            val previous = routes["/runs"]
+            routes["/runs"] = { params ->
+                if ((params["page"] ?: "1").toInt() == page) {
+                    val link = if (next) mapOf("Link" to "<$url/repos/octo/app/actions/workflows/ci.yml/runs?page=${page + 1}>; rel=\"next\"") else emptyMap()
+                    Reply(200, link, """{ "workflow_runs": [ ${runs.joinToString(",")} ] }""")
+                } else {
+                    previous?.invoke(params) ?: Reply(404, emptyMap(), "{}")
+                }
+            }
+        }
+
+        fun jobs(runId: Int, attempt: Int, vararg jobs: String) {
+            routes["/runs/$runId/attempts/$attempt/jobs"] = { Reply(200, emptyMap(), """{ "jobs": [ ${jobs.joinToString(",")} ] }""") }
+        }
+
+        fun fail(pathPart: String, status: Int, headers: Map<String, String>) {
+            routes[pathPart] = { Reply(status, headers, """{ "message": "rejected" }""") }
+        }
+
+        override fun close() = server.stop(0)
+    }
+
+    private class Reply(val status: Int, val headers: Map<String, String>, val body: String)
+
+    private companion object {
+        const val TOKEN = "fake-token-1234"
+    }
+}
