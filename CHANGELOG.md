@@ -1,6 +1,12 @@
 Change Log
 ==========
 
+## 0.8.11 *(2026-12-08)*
+
+- Add metrics plugin [#240](https://github.com/thomaskioko/app-gradle-plugins/pull/240)
+- Add Github Actions CI metrics jobs [#241](https://github.com/thomaskioko/app-gradle-plugins/pull/241)
+- Update documentation [#243](https://github.com/thomaskioko/app-gradle-plugins/pull/243)
+
 ## 0.8.10 *(2026-12-04)*
 
 - Download the Robolectric `android-all` jars from Google's mirror of Maven Central, `https://maven-central.storage-download.googleapis.com/maven2`. Every test task the plugins configure now sets `robolectric.dependency.repo.url`. Robolectric downloaded the jars from Maven Central, which answered CI builds with 429 Too Many Requests.
