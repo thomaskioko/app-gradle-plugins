@@ -96,8 +96,10 @@ internal abstract class CollectMetricsTask : DefaultTask() {
             logger.warn("$missing. Writing $CI without jobs.")
             return emptyList()
         }
-        val collector = CiCollector(GitHubActionsClient(apiUrl.get(), token), cacheDir.get().asFile)
-        return collector.collect(repository, workflow.get(), branch.get(), days.get())
+        return GitHubActionsClient(apiUrl = apiUrl.get(), token = token).use { client ->
+            CiCollector(client = client, cacheDir = cacheDir.get().asFile)
+                .collect(repository = repository, workflow = workflow.get(), branch = branch.get(), days = days.get())
+        }
     }
 
     private fun readSeries(root: File?, path: String): Map<String, List<Map<String, Any?>>> {

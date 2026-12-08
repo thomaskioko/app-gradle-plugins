@@ -39,14 +39,14 @@ internal class GitHubActionsClient(
     private val apiUrl: String,
     private val token: String,
     private val http: HttpClient = HttpClient.newHttpClient(),
-) {
+) : AutoCloseable {
 
-    fun listRuns(repository: String, workflow: String, branch: String, createdFrom: LocalDate): List<WorkflowRun> {
+    internal fun listRuns(repository: String, workflow: String, branch: String, createdFrom: LocalDate): List<WorkflowRun> {
         val created = encode(">=$createdFrom")
         val first = "$apiUrl/repos/$repository/actions/workflows/$workflow/runs?branch=${encode(branch)}&created=$created&per_page=$PAGE_SIZE"
-        return pages(first).flatMap { page ->
-            (page["workflow_runs"] as List<*>).map { run ->
-                run as Map<*, *>
+        val pages = pages(first)
+        val runs = pages.flatMap { (url, page) ->
+            items(url, page, "workflow_runs").map { run ->
                 WorkflowRun(
                     id = (run["id"] as Number).toLong(),
                     attempt = (run["run_attempt"] as Number).toInt(),
@@ -54,13 +54,19 @@ internal class GitHubActionsClient(
                 )
             }
         }
+        val total = (pages.first().second["total_count"] as? Number)?.toInt()
+        if (total != null && total > runs.size) {
+            throw GradleException(
+                "GitHub lists $total runs for $first but returns ${runs.size}. Lower the days of the ci block so that the window holds fewer runs.",
+            )
+        }
+        return runs
     }
 
-    fun listJobs(repository: String, runId: Long, attempt: Int): List<WorkflowJob> {
+    internal fun listJobs(repository: String, runId: Long, attempt: Int): List<WorkflowJob> {
         val first = "$apiUrl/repos/$repository/actions/runs/$runId/attempts/$attempt/jobs?per_page=$PAGE_SIZE"
-        return pages(first).flatMap { page ->
-            (page["jobs"] as List<*>).map { job ->
-                job as Map<*, *>
+        return pages(first).flatMap { (url, page) ->
+            items(url, page, "jobs").map { job ->
                 WorkflowJob(
                     name = job["name"] as String,
                     conclusion = job["conclusion"] as String?,
@@ -72,12 +78,19 @@ internal class GitHubActionsClient(
         }
     }
 
-    private fun pages(firstUrl: String): List<Map<*, *>> {
-        val pages = mutableListOf<Map<*, *>>()
+    override fun close() = http.close()
+
+    private fun items(url: String, page: Map<*, *>, key: String): List<Map<*, *>> {
+        val items = page[key] as? List<*> ?: throw GradleException("The response of GitHub for $url has no $key list")
+        return items.map { it as Map<*, *> }
+    }
+
+    private fun pages(firstUrl: String): List<Pair<String, Map<*, *>>> {
+        val pages = mutableListOf<Pair<String, Map<*, *>>>()
         var url: String? = firstUrl
         while (url != null) {
             val response = get(url)
-            pages += JsonSlurper().parseText(response.body()) as Map<*, *>
+            pages += url to JsonSlurper().parseText(response.body()) as Map<*, *>
             url = response.headers().firstValue("link").map(::nextLink).orElse(null)
         }
         return pages

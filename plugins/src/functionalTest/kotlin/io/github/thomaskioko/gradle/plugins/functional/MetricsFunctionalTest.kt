@@ -17,6 +17,7 @@ package io.github.thomaskioko.gradle.plugins.functional
 
 import com.sun.net.httpserver.HttpServer
 import groovy.json.JsonSlurper
+import org.gradle.testkit.runner.BuildResult
 import org.gradle.testkit.runner.TaskOutcome
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -27,19 +28,23 @@ import org.junit.rules.TemporaryFolder
 import java.io.File
 import java.net.InetAddress
 import java.net.InetSocketAddress
+import java.net.URLDecoder
+import java.time.LocalDate
+import java.time.ZoneOffset
+import java.util.Collections
 
 class MetricsFunctionalTest {
     @get:Rule
     val tempFolder = TemporaryFolder()
 
     @Test
-    fun `should write the four section files given the collectMetrics task runs`() {
+    fun `should write the five output files given the collectMetrics task runs`() {
         val project = Fixtures.extract("metrics", tempFolder.newFolder("project"))
 
         val result = project.runner("collectMetrics").build()
 
         assertEquals(TaskOutcome.SUCCESS, result.task(":collectMetrics")?.outcome)
-        listOf("overview.json", "benchmarks.json", "size.json", "build-times.json").forEach { section ->
+        listOf("overview.json", "benchmarks.json", "size.json", "build-times.json", "ci.json").forEach { section ->
             assertTrue("Expected $section", project.section(section).isFile)
         }
     }
@@ -103,6 +108,7 @@ class MetricsFunctionalTest {
         val result = project.runner("collectMetrics").build()
 
         assertTrue(result.output, result.output.contains("Reusing configuration cache"))
+        assertEquals(TaskOutcome.SUCCESS, result.task(":collectMetrics")?.outcome)
     }
 
     @Test
@@ -139,28 +145,10 @@ class MetricsFunctionalTest {
     fun `should write the jobs and keep the token out of the output given a token`() {
         val project = Fixtures.extract("metrics", tempFolder.newFolder("project"))
         project.useCi()
-        val authorizations = mutableSetOf<String>()
-        val server = HttpServer.create(InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0)
-        server.createContext("/") { exchange ->
-            exchange.requestHeaders.getFirst("Authorization")?.let(authorizations::add)
-            val body = if (exchange.requestURI.path.endsWith("/jobs")) JOBS else RUNS
-            val bytes = body.toByteArray()
-            exchange.sendResponseHeaders(200, bytes.size.toLong())
-            exchange.responseBody.use { it.write(bytes) }
-        }
-        server.start()
 
-        val result = try {
-            project.runnerWithEnvironment(
-                mapOf("GITHUB_TOKEN" to TOKEN, "GITHUB_API_URL" to "http://127.0.0.1:${server.address.port}"),
-                "collectMetrics",
-                "--info",
-            ).build()
-        } finally {
-            server.stop(0)
-        }
+        val (result, github) = project.collectFrom(FakeGitHubApi(), "--info")
 
-        assertEquals(setOf("Bearer $TOKEN"), authorizations)
+        assertEquals(setOf("Bearer $TOKEN"), github.authorizations)
         assertEquals(listOf("spotless"), project.ciJobs().map { it["name"] })
         assertFalse(result.output, result.output.contains(TOKEN))
         val written = project.rootDir.resolve("build/metrics-site/data").walkTopDown() +
@@ -170,16 +158,81 @@ class MetricsFunctionalTest {
         }
     }
 
-    private fun FixtureProject.useCi() {
-        rootDir.resolve("build.gradle.kts").appendText(
-            """
+    @Test
+    fun `should ask for the ci workflow of the main branch of the last year and cache it in the default folder given only a repository`() {
+        val project = Fixtures.extract("metrics", tempFolder.newFolder("project"))
+        project.useCi()
 
-            metrics {
-                ci {
-                    repository.set("octo/app")
-                }
-            }
+        val (_, github) = project.collectFrom(FakeGitHubApi())
+
+        github.assertRunListRequest("/repos/octo/app/actions/workflows/ci.yml/runs", branch = "main", days = 365)
+        assertTrue(project.rootDir.resolve(".metrics-cache/ci/7-1.json").isFile)
+    }
+
+    @Test
+    fun `should use the workflow branch days and cache folder given the values are set`() {
+        val project = Fixtures.extract("metrics", tempFolder.newFolder("project"))
+        project.useCi(
+            """
+            workflow.set("build.yml")
+            branch.set("release")
+            days.set(30)
+            cacheDir.set(layout.projectDirectory.dir("cache/ci-times"))
             """.trimIndent(),
+        )
+
+        val (_, github) = project.collectFrom(FakeGitHubApi())
+
+        github.assertRunListRequest("/repos/octo/app/actions/workflows/build.yml/runs", branch = "release", days = 30)
+        assertTrue(project.rootDir.resolve("cache/ci-times/7-1.json").isFile)
+        assertFalse(project.rootDir.resolve(".metrics-cache").exists())
+    }
+
+    private fun FakeGitHubApi.assertRunListRequest(path: String, branch: String, days: Int) {
+        val request = requests.first { it.startsWith(path) }
+        val today = LocalDate.now(ZoneOffset.UTC)
+        assertTrue(request, request.contains("branch=$branch"))
+        assertTrue(request, listOf(today, today.minusDays(1)).any { request.contains("created=>=${it.minusDays(days.toLong())}") })
+    }
+
+    private fun FixtureProject.collectFrom(github: FakeGitHubApi, vararg args: String): Pair<BuildResult, FakeGitHubApi> =
+        github.use {
+            runnerWithEnvironment(
+                mapOf("GITHUB_TOKEN" to TOKEN, "GITHUB_API_URL" to github.url),
+                "collectMetrics",
+                *args,
+            ).build() to github
+        }
+
+    private class FakeGitHubApi : AutoCloseable {
+        private val recordedRequests = Collections.synchronizedList(mutableListOf<String>())
+        private val recordedAuthorizations = Collections.synchronizedSet(linkedSetOf<String>())
+        private val server = HttpServer.create(InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0)
+
+        val requests: List<String> get() = recordedRequests.toList()
+        val authorizations: Set<String> get() = recordedAuthorizations.toSet()
+        val url: String get() = "http://127.0.0.1:${server.address.port}"
+
+        init {
+            server.createContext("/") { exchange ->
+                recordedRequests += URLDecoder.decode(exchange.requestURI.toString(), Charsets.UTF_8)
+                exchange.requestHeaders.getFirst("Authorization")?.let(recordedAuthorizations::add)
+                val body = if (exchange.requestURI.path.endsWith("/jobs")) JOBS else RUNS
+                val bytes = body.toByteArray()
+                exchange.sendResponseHeaders(200, bytes.size.toLong())
+                exchange.responseBody.use { it.write(bytes) }
+            }
+            server.start()
+        }
+
+        override fun close() = server.stop(0)
+    }
+
+    private fun FixtureProject.useCi(options: String = "") {
+        rootDir.resolve("build.gradle.kts").appendText(
+            "\nmetrics {\n    ci {\n        repository.set(\"octo/app\")\n" +
+                options.lines().filter(String::isNotBlank).joinToString("") { "        $it\n" } +
+                "    }\n}\n",
         )
     }
 

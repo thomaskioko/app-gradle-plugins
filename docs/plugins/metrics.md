@@ -4,8 +4,8 @@
 
 This plugin turns the metric series of a `metrics` branch into the JSON files of a metrics site.
 The `collectMetrics` task reads one JSON file for each series and writes one JSON file for each
-section of the site. The task also reads the job times of one GitHub Actions workflow and writes them to `ci.json`. A
-page then reads the section file and draws the charts.
+section of the site. The task also reads the job times of one GitHub Actions workflow and writes
+them to `ci.json`. A page then reads the section file and draws the charts.
 
 Apply it on the root project only. Applying it on a module fails with a message that names the
 root project.
@@ -57,8 +57,9 @@ an entry without a date, a commit or values. It writes no section file in that c
 | `build-times.json` | `build-times/gradle-profiler.json` |
 | `overview.json` | Every file above |
 
-Each section file has the time it was generated and one entry for each series file. Each metric of
-a file lists its points, oldest first.
+Each of the four series section files has the time it was generated and one entry for each series
+file. Each metric of a file lists its points, oldest first. `ci.json` has the time it was generated
+and a `jobs` list, described in [CI job times](#ci-job-times).
 
 ```json
 {
@@ -119,7 +120,9 @@ and is never cached. Keep `cacheDir` between builds, for example with `actions/c
 requests.
 
 The task follows the `Link` header of each response to the next page. On HTTP 403 and 429 it fails
-with the status and the time in the `x-ratelimit-reset` header, and writes no file.
+with the status and the time in the `x-ratelimit-reset` header, and writes no `ci.json` and no
+section file. GitHub returns at most 1,000 runs for one list. When it lists more runs than it
+returns, the task fails with both numbers. Lower `days` in that case.
 
 `ci.json` has one entry for each job name, and one entry for each run attempt of that job, oldest
 first. `queuedSeconds` is the time between the creation of the job and its start. `durationSeconds`

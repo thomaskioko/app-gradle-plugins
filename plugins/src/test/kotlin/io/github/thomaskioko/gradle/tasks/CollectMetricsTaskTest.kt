@@ -266,7 +266,7 @@ class CollectMetricsTaskTest {
         collect()
 
         val after = Instant.now()
-        listOf("overview.json", "benchmarks.json", "size.json", "build-times.json").forEach { section ->
+        listOf("overview.json", "benchmarks.json", "size.json", "build-times.json", "ci.json").forEach { section ->
             val generated = Instant.parse(read(section)["generated"] as String)
             assertTrue("$section: $generated", !generated.isBefore(before) && !generated.isAfter(after))
         }

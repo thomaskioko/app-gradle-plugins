@@ -77,8 +77,8 @@ class CiCollectorTest {
     @Test
     fun `should list the jobs of every run given two pages of runs`() {
         FakeGitHub().use { github ->
-            github.runsPage(page = 1, next = true, run(101))
-            github.runsPage(page = 2, next = false, run(102))
+            github.runsPage(page = 1, next = true, run(101), total = 2)
+            github.runsPage(page = 2, next = false, run(102), total = 2)
             github.jobs(101, 1, job("spotless", "2026-12-01T10:00:00Z", "2026-12-01T10:00:30Z", "2026-12-01T10:02:00Z"))
             github.jobs(102, 1, job("spotless", "2026-12-02T10:00:00Z", "2026-12-02T10:00:10Z", "2026-12-02T10:01:10Z"))
 
@@ -140,7 +140,7 @@ class CiCollectorTest {
             collect(github)
             val firstRun = attemptsOf("spotless")
             assertEquals(1, github.requestsTo("/attempts/").size)
-            assertTrue(File(cacheDir, "101-1.json").isFile)
+            assertEquals(listOf("101-1.json"), cacheDir.list().orEmpty().sorted())
 
             collect(github)
 
@@ -197,6 +197,60 @@ class CiCollectorTest {
             collect(github)
 
             assertEquals(listOf("lint", "spotless"), jobs().map { it["name"] })
+        }
+    }
+
+    @Test
+    fun `should list the jobs of every page given a run with a second page of jobs and a job that has not started`() {
+        FakeGitHub().use { github ->
+            github.runsPage(page = 1, next = false, run(106, status = "in_progress", conclusion = null))
+            github.jobsPage(106, 1, page = 1, next = true, job("spotless", "2026-12-01T10:00:00Z", "2026-12-01T10:00:30Z", "2026-12-01T10:02:00Z"))
+            github.jobsPage(106, 1, page = 2, next = false, job("e2e", "2026-12-01T10:00:00Z", null, null, status = "queued", conclusion = null))
+
+            collect(github)
+
+            assertEquals(listOf("e2e", "spotless"), jobs().map { it["name"] })
+            assertEquals(2, github.requestsTo("/attempts/").size)
+            assertEquals(
+                mapOf("startedAt" to null, "completedAt" to null, "queuedSeconds" to null, "durationSeconds" to null),
+                attemptsOf("e2e").single().filterKeys { it in setOf("startedAt", "completedAt", "queuedSeconds", "durationSeconds") },
+            )
+        }
+    }
+
+    @Test
+    fun `should order the attempts of a job by the time of the job given runs listed newest first and a run that was run again later`() {
+        FakeGitHub().use { github ->
+            github.runsPage(page = 1, next = false, run(202), run(201, attempt = 2))
+            github.jobs(202, 1, job("lint", "2026-12-02T10:00:00Z", "2026-12-02T10:00:05Z", "2026-12-02T10:01:05Z"))
+            github.jobs(201, 1, job("lint", "2026-12-01T10:00:00Z", "2026-12-01T10:00:05Z", "2026-12-01T10:01:05Z", conclusion = "failure"))
+            github.jobs(201, 2, job("lint", "2026-12-02T11:00:00Z", "2026-12-02T11:00:05Z", "2026-12-02T11:01:05Z"))
+
+            collect(github)
+
+            assertEquals(listOf(201 to 1, 202 to 1, 201 to 2), attemptsOf("lint").map { (it["runId"] as Number).toInt() to it["attempt"] })
+        }
+    }
+
+    @Test
+    fun `should fail naming both counts and the days given GitHub lists more runs than it returns`() {
+        FakeGitHub().use { github ->
+            github.runsPage(page = 1, next = false, run(101), total = 1500)
+
+            assertFailsWith("1500", "returns 1", "days") { collect(github) }
+
+            assertFalse(File(outputDir, "ci.json").exists())
+        }
+    }
+
+    @Test
+    fun `should fail naming the address given a response without the list of runs`() {
+        FakeGitHub().use { github ->
+            github.fail("/runs", 200, emptyMap())
+
+            assertFailsWith("/actions/workflows/ci.yml/runs", "workflow_runs") { collect(github) }
+
+            assertFalse(File(outputDir, "ci.json").exists())
         }
     }
 
@@ -289,17 +343,19 @@ class CiCollectorTest {
     private class FakeGitHub : AutoCloseable {
         private val server = HttpServer.create(InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0)
         private val routes = Collections.synchronizedMap(linkedMapOf<String, (Map<String, String>) -> Reply>())
+        private val recordedRequests = Collections.synchronizedList(mutableListOf<String>())
+        private val recordedAuthorizations = Collections.synchronizedSet(linkedSetOf<String>())
 
-        val requests: MutableList<String> = Collections.synchronizedList(mutableListOf())
-        val authorizations: MutableSet<String> = Collections.synchronizedSet(linkedSetOf())
+        val requests: List<String> get() = recordedRequests.toList()
+        val authorizations: Set<String> get() = recordedAuthorizations.toSet()
         val url: String get() = "http://127.0.0.1:${server.address.port}"
 
         init {
             server.createContext("/") { exchange ->
                 val query = exchange.requestURI.rawQuery.orEmpty()
                 val path = exchange.requestURI.path
-                requests += path + if (query.isEmpty()) "" else "?" + URLDecoder.decode(query, Charsets.UTF_8)
-                exchange.requestHeaders.getFirst("Authorization")?.let(authorizations::add)
+                recordedRequests += path + if (query.isEmpty()) "" else "?" + URLDecoder.decode(query, Charsets.UTF_8)
+                exchange.requestHeaders.getFirst("Authorization")?.let(recordedAuthorizations::add)
                 val params = query.split("&").filter(String::isNotEmpty).associate {
                     URLDecoder.decode(it.substringBefore("="), Charsets.UTF_8) to URLDecoder.decode(it.substringAfter("=", ""), Charsets.UTF_8)
                 }
@@ -314,24 +370,29 @@ class CiCollectorTest {
 
         fun requestsTo(part: String): List<String> = requests.filter { it.contains(part) }
 
-        fun runsPage(page: Int, next: Boolean, vararg runs: String) {
-            val previous = routes["/runs"]
-            routes["/runs"] = { params ->
+        fun runsPage(page: Int, next: Boolean, vararg runs: String, total: Int? = null) =
+            paged(RUNS_PATH, "workflow_runs", page, next, runs.asList(), total)
+
+        fun jobsPage(runId: Int, attempt: Int, page: Int, next: Boolean, vararg jobs: String) =
+            paged("/repos/octo/app/actions/runs/$runId/attempts/$attempt/jobs", "jobs", page, next, jobs.asList(), null)
+
+        fun jobs(runId: Int, attempt: Int, vararg jobs: String) = jobsPage(runId, attempt, page = 1, next = false, *jobs)
+
+        fun fail(pathPart: String, status: Int, headers: Map<String, String>) {
+            routes[pathPart] = { Reply(status, headers, """{ "message": "rejected" }""") }
+        }
+
+        private fun paged(path: String, key: String, page: Int, next: Boolean, items: List<String>, total: Int?) {
+            val previous = routes[path]
+            routes[path] = { params ->
                 if ((params["page"] ?: "1").toInt() == page) {
-                    val link = if (next) mapOf("Link" to "<$url/repos/octo/app/actions/workflows/ci.yml/runs?page=${page + 1}>; rel=\"next\"") else emptyMap()
-                    Reply(200, link, """{ "workflow_runs": [ ${runs.joinToString(",")} ] }""")
+                    val link = if (next) mapOf("Link" to "<$url$path?page=${page + 1}>; rel=\"next\"") else emptyMap()
+                    val count = total?.let { """"total_count": $it, """ }.orEmpty()
+                    Reply(200, link, """{ $count"$key": [ ${items.joinToString(",")} ] }""")
                 } else {
                     previous?.invoke(params) ?: Reply(404, emptyMap(), "{}")
                 }
             }
-        }
-
-        fun jobs(runId: Int, attempt: Int, vararg jobs: String) {
-            routes["/runs/$runId/attempts/$attempt/jobs"] = { Reply(200, emptyMap(), """{ "jobs": [ ${jobs.joinToString(",")} ] }""") }
-        }
-
-        fun fail(pathPart: String, status: Int, headers: Map<String, String>) {
-            routes[pathPart] = { Reply(status, headers, """{ "message": "rejected" }""") }
         }
 
         override fun close() = server.stop(0)
@@ -341,5 +402,6 @@ class CiCollectorTest {
 
     private companion object {
         const val TOKEN = "fake-token-1234"
+        const val RUNS_PATH = "/repos/octo/app/actions/workflows/ci.yml/runs"
     }
 }
