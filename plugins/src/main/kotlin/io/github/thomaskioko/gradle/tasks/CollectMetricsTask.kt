@@ -1,0 +1,102 @@
+/*
+ * Copyright 2026 Thomas Kioko
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     https://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package io.github.thomaskioko.gradle.tasks
+
+import groovy.json.JsonOutput
+import groovy.json.JsonSlurper
+import org.gradle.api.DefaultTask
+import org.gradle.api.GradleException
+import org.gradle.api.file.DirectoryProperty
+import org.gradle.api.tasks.InputFiles
+import org.gradle.api.tasks.Optional
+import org.gradle.api.tasks.OutputDirectory
+import org.gradle.api.tasks.PathSensitive
+import org.gradle.api.tasks.PathSensitivity
+import org.gradle.api.tasks.TaskAction
+import org.gradle.work.DisableCachingByDefault
+import java.io.File
+import java.time.Instant
+import java.time.LocalDate
+
+@DisableCachingByDefault(because = "The series folder is a checkout that changes on each run, and the output is small")
+internal abstract class CollectMetricsTask : DefaultTask() {
+
+    @get:InputFiles
+    @get:Optional
+    @get:PathSensitive(PathSensitivity.RELATIVE)
+    abstract val seriesDir: DirectoryProperty
+
+    @get:OutputDirectory
+    abstract val outputDir: DirectoryProperty
+
+    @TaskAction
+    fun collect() {
+        val root = seriesDir.asFile.orNull
+        val generated = Instant.now().toString()
+        val series = SECTIONS.values.flatten().associateWith { readSeries(root, it) }
+
+        SECTIONS.forEach { (section, paths) ->
+            write(section, generated, paths.associateWith(series::getValue))
+        }
+        write(
+            OVERVIEW,
+            generated,
+            series.mapValues { (_, metrics) -> metrics.mapValues { (_, points) -> firstOfLastYearAndLatest(points) } },
+        )
+    }
+
+    private fun readSeries(root: File?, path: String): Map<String, List<Map<String, Any?>>> {
+        val file = root?.resolve(path)?.takeIf(File::isFile) ?: return emptyMap()
+        val entries = (JsonSlurper().parse(file) as? List<*>)?.map { it as? Map<*, *> ?: notAList(file) } ?: notAList(file)
+        val metrics = linkedMapOf<String, MutableList<Map<String, Any?>>>()
+        entries.sortedBy { it["date"].toString() }.forEach { entry ->
+            val values = entry["values"] as? Map<*, *> ?: notAList(file)
+            values.forEach { (metric, value) ->
+                metrics.getOrPut(metric.toString(), ::mutableListOf)
+                    .add(mapOf("date" to entry["date"], "commit" to entry["commit"], "value" to value))
+            }
+        }
+        return metrics
+    }
+
+    private fun firstOfLastYearAndLatest(points: List<Map<String, Any?>>): List<Map<String, Any?>> {
+        val latest = points.last()
+        val windowStart = day(latest).minusWeeks(WEEKS_IN_OVERVIEW)
+        return listOf(points.first { !day(it).isBefore(windowStart) }, latest).distinct()
+    }
+
+    private fun day(point: Map<String, Any?>): LocalDate = LocalDate.parse(point["date"].toString().take(DATE_LENGTH))
+
+    private fun write(section: String, generated: String, series: Map<String, Any?>) {
+        val json = JsonOutput.prettyPrint(JsonOutput.toJson(mapOf("generated" to generated, "series" to series)))
+        outputDir.get().asFile.apply { mkdirs() }.resolve(section).writeText(json)
+    }
+
+    private fun notAList(file: File): Nothing =
+        throw GradleException("${file.path} is not a list of entries with a date, a commit and values")
+
+    private companion object {
+        const val OVERVIEW = "overview.json"
+        const val WEEKS_IN_OVERVIEW = 52L
+        const val DATE_LENGTH = 10
+
+        val SECTIONS = linkedMapOf(
+            "benchmarks.json" to listOf("performance/benchmarks.json", "performance/baseline-profile.json"),
+            "size.json" to listOf("size/ios-framework.json", "size/ios-modules.json"),
+            "build-times.json" to listOf("build-times/gradle-profiler.json"),
+        )
+    }
+}

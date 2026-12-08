@@ -47,6 +47,12 @@ public abstract class io/github/thomaskioko/gradle/plugins/KotlinMultiplatformPl
 	public fun apply (Lorg/gradle/api/Project;)V
 }
 
+public final class io/github/thomaskioko/gradle/plugins/MetricsPlugin : org/gradle/api/Plugin {
+	public fun <init> ()V
+	public synthetic fun apply (Ljava/lang/Object;)V
+	public fun apply (Lorg/gradle/api/Project;)V
+}
+
 public final class io/github/thomaskioko/gradle/plugins/ResourceGeneratorPlugin : org/gradle/api/Plugin {
 	public fun <init> ()V
 	public synthetic fun apply (Ljava/lang/Object;)V
@@ -146,6 +152,12 @@ public abstract class io/github/thomaskioko/gradle/plugins/extensions/BuildConfi
 public abstract class io/github/thomaskioko/gradle/plugins/extensions/JvmExtension {
 	public fun <init> (Lorg/gradle/api/Project;)V
 	public final fun useAndroidLint ()V
+}
+
+public abstract class io/github/thomaskioko/gradle/plugins/extensions/MetricsExtension {
+	public fun <init> ()V
+	public abstract fun getOutputDir ()Lorg/gradle/api/file/DirectoryProperty;
+	public abstract fun getSeriesDir ()Lorg/gradle/api/file/DirectoryProperty;
 }
 
 public abstract interface annotation class io/github/thomaskioko/gradle/plugins/extensions/ScaffoldDsl : java/lang/annotation/Annotation {

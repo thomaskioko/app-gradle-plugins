@@ -248,6 +248,11 @@ gradlePlugin {
         id = "io.github.thomaskioko.gradle.plugins.buildconfig"
         implementationClass = "io.github.thomaskioko.gradle.plugins.BuildConfigGeneratorPlugin"
     }
+
+    plugins.create("metricsPlugin") {
+        id = "io.github.thomaskioko.gradle.plugins.metrics"
+        implementationClass = "io.github.thomaskioko.gradle.plugins.MetricsPlugin"
+    }
 }
 
 mavenPublishing {

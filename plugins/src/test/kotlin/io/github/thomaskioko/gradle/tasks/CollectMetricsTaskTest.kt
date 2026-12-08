@@ -1,0 +1,181 @@
+/*
+ * Copyright 2026 Thomas Kioko
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     https://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package io.github.thomaskioko.gradle.tasks
+
+import groovy.json.JsonSlurper
+import org.gradle.api.GradleException
+import org.gradle.testfixtures.ProjectBuilder
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import java.io.File
+
+class CollectMetricsTaskTest {
+    @get:Rule
+    val tempFolder = TemporaryFolder()
+
+    private val seriesDir by lazy { tempFolder.newFolder("series") }
+    private val outputDir by lazy { tempFolder.newFolder("output") }
+
+    private fun collect(seriesDirectory: File = seriesDir) {
+        val project = ProjectBuilder.builder().withProjectDir(tempFolder.newFolder("project")).build()
+        val task = project.tasks.register("collectMetrics", CollectMetricsTask::class.java).get()
+        task.seriesDir.set(seriesDirectory)
+        task.outputDir.set(outputDir)
+        task.collect()
+    }
+
+    private fun writeSeries(path: String, json: String) {
+        File(seriesDir, path).apply { parentFile.mkdirs() }.writeText(json)
+    }
+
+    @Suppress("UNCHECKED_CAST")
+    private fun read(section: String): Map<String, Any?> =
+        JsonSlurper().parse(File(outputDir, section)) as Map<String, Any?>
+
+    @Suppress("UNCHECKED_CAST")
+    private fun seriesOf(section: String): Map<String, Map<String, List<Map<String, Any?>>>> =
+        read(section)["series"] as Map<String, Map<String, List<Map<String, Any?>>>>
+
+    @Test
+    fun `should list the values of each metric by date given a series with two entries`() {
+        writeSeries(
+            "performance/benchmarks.json",
+            """
+            [
+              { "date": "2026-12-08", "commit": "bbb", "event": "schedule", "values": { "startupMs": 410, "jankPercent": 3 } },
+              { "date": "2026-12-01", "commit": "aaa", "event": "schedule", "values": { "startupMs": 450 } }
+            ]
+            """.trimIndent(),
+        )
+
+        collect()
+
+        val metrics = seriesOf("benchmarks.json").getValue("performance/benchmarks.json")
+        assertEquals(
+            listOf(
+                mapOf("date" to "2026-12-01", "commit" to "aaa", "value" to 450),
+                mapOf("date" to "2026-12-08", "commit" to "bbb", "value" to 410),
+            ),
+            metrics.getValue("startupMs"),
+        )
+        assertEquals(
+            listOf(mapOf("date" to "2026-12-08", "commit" to "bbb", "value" to 3)),
+            metrics.getValue("jankPercent"),
+        )
+    }
+
+    @Test
+    fun `should write an empty entry given a series file that does not exist`() {
+        collect()
+
+        assertEquals(
+            mapOf("performance/benchmarks.json" to emptyMap<String, Any?>(), "performance/baseline-profile.json" to emptyMap<String, Any?>()),
+            seriesOf("benchmarks.json"),
+        )
+        assertEquals(
+            mapOf("size/ios-framework.json" to emptyMap<String, Any?>(), "size/ios-modules.json" to emptyMap<String, Any?>()),
+            seriesOf("size.json"),
+        )
+        assertEquals(mapOf("build-times/gradle-profiler.json" to emptyMap<String, Any?>()), seriesOf("build-times.json"))
+    }
+
+    @Test
+    fun `should write an empty entry given a series folder that does not exist`() {
+        collect(seriesDirectory = File(tempFolder.root, "missing"))
+
+        assertEquals(mapOf("build-times/gradle-profiler.json" to emptyMap<String, Any?>()), seriesOf("build-times.json"))
+    }
+
+    @Test
+    fun `should fail with the path of the file given a file that is not a list of entries`() {
+        writeSeries("size/ios-framework.json", """{ "date": "2026-12-08" }""")
+
+        try {
+            collect()
+            fail("Expected the task to fail")
+        } catch (expected: GradleException) {
+            val path = File(seriesDir, "size/ios-framework.json").path
+            assertTrue(expected.message, expected.message.orEmpty().contains(path))
+        }
+    }
+
+    @Test
+    fun `should fail with the path of the file given an entry without values`() {
+        writeSeries("size/ios-modules.json", """[ { "date": "2026-12-08", "commit": "aaa", "event": "push" } ]""")
+
+        try {
+            collect()
+            fail("Expected the task to fail")
+        } catch (expected: GradleException) {
+            val path = File(seriesDir, "size/ios-modules.json").path
+            assertTrue(expected.message, expected.message.orEmpty().contains(path))
+        }
+    }
+
+    @Test
+    fun `should keep the latest value and the first value of the last 52 weeks given a long series`() {
+        writeSeries(
+            "size/ios-framework.json",
+            """
+            [
+              { "date": "2025-01-01", "commit": "a", "event": "push", "values": { "bytes": 1 } },
+              { "date": "2025-12-15", "commit": "b", "event": "push", "values": { "bytes": 2 } },
+              { "date": "2026-06-01", "commit": "c", "event": "push", "values": { "bytes": 3 } },
+              { "date": "2026-12-08", "commit": "d", "event": "push", "values": { "bytes": 4 } }
+            ]
+            """.trimIndent(),
+        )
+
+        collect()
+
+        assertEquals(
+            listOf(
+                mapOf("date" to "2025-12-15", "commit" to "b", "value" to 2),
+                mapOf("date" to "2026-12-08", "commit" to "d", "value" to 4),
+            ),
+            seriesOf("overview.json").getValue("size/ios-framework.json").getValue("bytes"),
+        )
+    }
+
+    @Test
+    fun `should list one value in the overview given a series with one entry`() {
+        writeSeries(
+            "build-times/gradle-profiler.json",
+            """[ { "date": "2026-12-08", "commit": "a", "event": "schedule", "values": { "cleanBuildSeconds": 300 } } ]""",
+        )
+
+        collect()
+
+        assertEquals(
+            listOf(mapOf("date" to "2026-12-08", "commit" to "a", "value" to 300)),
+            seriesOf("overview.json").getValue("build-times/gradle-profiler.json").getValue("cleanBuildSeconds"),
+        )
+    }
+
+    @Test
+    fun `should stamp each file with the time it was generated`() {
+        collect()
+
+        listOf("overview.json", "benchmarks.json", "size.json", "build-times.json").forEach { section ->
+            val generated = read(section)["generated"] as String
+            java.time.Instant.parse(generated)
+        }
+    }
+}
