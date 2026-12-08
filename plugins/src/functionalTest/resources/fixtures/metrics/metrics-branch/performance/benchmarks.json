@@ -1,0 +1,4 @@
+[
+  { "date": "2026-12-08", "commit": "bbb", "event": "schedule", "values": { "startupMs": 410 } },
+  { "date": "2026-12-01", "commit": "aaa", "event": "schedule", "values": { "startupMs": 450 } }
+]

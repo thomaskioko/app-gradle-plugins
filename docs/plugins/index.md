@@ -1,6 +1,6 @@
 # Plugins
 
-This section describes the ten plugins we publish. You apply `root` once, then one plugin per
+This section describes the eleven plugins we publish. You apply `root` once, then one plugin per
 module. The rest are applied for you, or you opt into them.
 
 | Plugin | Identifier | Apply it |
@@ -15,6 +15,7 @@ module. The rest are applied for you, or you opt into them.
 | [Baseline profile](baseline-profile.md) | `io.github.thomaskioko.gradle.plugins.baseline.profile` | On a benchmark module |
 | [Resource generator](resource-generator.md) | `io.github.thomaskioko.gradle.plugins.resource.generator` | On the module holding the strings |
 | [Build config](buildconfig.md) | `io.github.thomaskioko.gradle.plugins.buildconfig` | On a module needing compile-time constants |
+| [Metrics](metrics.md) | `io.github.thomaskioko.gradle.plugins.metrics` | On the root project, to collect metric series |
 
 Pick exactly one of App, Android, JVM and Multiplatform per module. Each one applies Base, and
 Base creates the `scaffold {}` block.
