@@ -26,7 +26,8 @@ import org.gradle.api.Project
  * Apply this plugin on the root project only. The plugin creates the top-level `metrics {}`
  * extension ([io.github.thomaskioko.gradle.plugins.extensions.MetricsExtension]) and registers
  * `collectMetrics`, which reads each series file under `seriesDir` and writes `overview.json`,
- * `benchmarks.json`, `size.json` and `build-times.json` to `outputDir`.
+ * `benchmarks.json`, `size.json` and `build-times.json` to `outputDir`. It also reads the job times
+ * of one workflow from the GitHub Actions API and writes `ci.json` there.
  *
  * ```kotlin
  * plugins {
@@ -53,12 +54,23 @@ public class MetricsPlugin : Plugin<Project> {
         val extension = extensions.create("metrics", MetricsExtension::class.java)
         extension.seriesDir.convention(layout.projectDirectory.dir("build/metrics-branch"))
         extension.outputDir.convention(layout.buildDirectory.dir("metrics-site/data"))
+        extension.ci.workflow.convention("ci.yml")
+        extension.ci.branch.convention("main")
+        extension.ci.days.convention(365)
+        extension.ci.cacheDir.convention(layout.projectDirectory.dir(".metrics-cache/ci"))
 
         tasks.register("collectMetrics", CollectMetricsTask::class.java) { task ->
             task.group = "metrics"
-            task.description = "Writes the JSON files of the metrics site from the series files of the metrics branch"
+            task.description = "Writes the JSON files of the metrics site from the series files of the metrics branch and the CI job times of GitHub Actions"
             task.seriesDir.set(extension.seriesDir)
             task.outputDir.set(extension.outputDir)
+            task.repository.set(extension.ci.repository)
+            task.workflow.set(extension.ci.workflow)
+            task.branch.set(extension.ci.branch)
+            task.days.set(extension.ci.days)
+            task.cacheDir.set(extension.ci.cacheDir)
+            task.githubToken.set(providers.environmentVariable("GITHUB_TOKEN"))
+            task.apiUrl.set(providers.environmentVariable("GITHUB_API_URL").orElse("https://api.github.com"))
         }
     }
 }

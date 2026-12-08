@@ -31,6 +31,13 @@ internal class FixtureProject(val rootDir: File) {
                 },
             )
             .forwardOutput()
+
+    fun runnerWithEnvironment(environment: Map<String, String?>, vararg args: String): GradleRunner =
+        runner(*args).withEnvironment(
+            System.getenv().toMutableMap().apply {
+                environment.forEach { (name, value) -> if (value == null) remove(name) else put(name, value) }
+            },
+        )
 }
 
 internal object Fixtures {
