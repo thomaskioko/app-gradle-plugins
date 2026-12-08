@@ -30,6 +30,7 @@ import org.gradle.work.DisableCachingByDefault
 import java.io.File
 import java.time.Instant
 import java.time.LocalDate
+import java.time.OffsetDateTime
 
 @DisableCachingByDefault(because = "The series folder is a checkout that changes on each run, and the output is small")
 internal abstract class CollectMetricsTask : DefaultTask() {
@@ -72,10 +73,14 @@ internal abstract class CollectMetricsTask : DefaultTask() {
     }
 
     private fun readEntries(file: File): List<Map<*, *>> {
+        val text = file.readText()
         val parsed = try {
-            JsonSlurper().parse(file)
+            JsonSlurper().parseText(text)
         } catch (e: Exception) {
             throw GradleException("${file.path} is not valid JSON", e)
+        }
+        if (text.substring(endOfFirstValue(text) + 1).isNotBlank()) {
+            throw GradleException("${file.path} has content after the list of entries")
         }
         return (parsed as? List<*>)?.map { entry ->
             val isEntry = entry is Map<*, *> &&
@@ -95,7 +100,25 @@ internal abstract class CollectMetricsTask : DefaultTask() {
 
     private fun day(point: Map<String, Any?>): LocalDate = toDay(point["date"].toString())
 
-    private fun toDay(date: String): LocalDate = LocalDate.parse(date.take(DATE_LENGTH))
+    private fun toDay(date: String): LocalDate =
+        runCatching { LocalDate.parse(date) }.getOrElse { OffsetDateTime.parse(date).toLocalDate() }
+
+    private fun endOfFirstValue(text: String): Int {
+        var depth = 0
+        var inString = false
+        var escaped = false
+        text.forEachIndexed { index, char ->
+            when {
+                escaped -> escaped = false
+                inString && char == '\\' -> escaped = true
+                inString -> inString = char != '"'
+                char == '"' -> inString = true
+                char == '[' || char == '{' -> depth++
+                (char == ']' || char == '}') && --depth == 0 -> return index
+            }
+        }
+        return text.lastIndex
+    }
 
     private fun write(section: String, generated: String, series: Map<String, Any?>) {
         val json = JsonOutput.prettyPrint(JsonOutput.toJson(mapOf("generated" to generated, "series" to series)))
@@ -108,7 +131,6 @@ internal abstract class CollectMetricsTask : DefaultTask() {
     private companion object {
         const val OVERVIEW = "overview.json"
         const val WEEKS_IN_OVERVIEW = 52L
-        const val DATE_LENGTH = 10
 
         val SECTIONS = linkedMapOf(
             "benchmarks.json" to listOf("performance/benchmarks.json", "performance/baseline-profile.json"),

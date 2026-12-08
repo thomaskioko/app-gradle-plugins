@@ -35,9 +35,10 @@ The plugin entry points. Each one is registered under an `io.github.thomaskioko.
 identifier and is applied from a build file.
 
 - `root` on the root project, before anything else
+- `metrics` on the root project, to collect the series of a metrics site
 - `app`, `android`, `jvm` or `multiplatform` on a module, one of the four
 - `base` when a module needs the shared setup without a platform
-- `baseline.profile`, `resource.generator`, `buildconfig` and `metrics` (root project only) for the modules that need them
+- `baseline.profile`, `resource.generator` and `buildconfig` for the modules that need them
 
 # Package io.github.thomaskioko.gradle.plugins.extensions
 

@@ -79,7 +79,9 @@ class MetricsFunctionalTest {
             }
             """.trimIndent(),
         )
-        project.rootDir.resolve("metrics-branch").copyRecursively(project.rootDir.resolve("build/metrics-branch"))
+        val fixtureSeries = project.rootDir.resolve("metrics-branch")
+        fixtureSeries.copyRecursively(project.rootDir.resolve("build/metrics-branch"))
+        fixtureSeries.deleteRecursively()
 
         project.runner("collectMetrics").build()
 

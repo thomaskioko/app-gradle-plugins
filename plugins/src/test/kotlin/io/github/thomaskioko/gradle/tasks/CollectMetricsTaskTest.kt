@@ -164,6 +164,42 @@ class CollectMetricsTaskTest {
     }
 
     @Test
+    fun `should fail with the path of the file given a date followed by other characters`() {
+        writeSeries(
+            "size/ios-modules.json",
+            """[ { "date": "2026-12-08garbage", "commit": "aaa", "event": "push", "values": { "bytes": 1 } } ]""",
+        )
+
+        assertFailsNamingFile("size/ios-modules.json")
+    }
+
+    @Test
+    fun `should fail with the path of the file given content after the list`() {
+        writeSeries("performance/benchmarks.json", """[ { "date": "2026-12-08", "commit": "aaa", "event": "push", "values": { "ms": 1 } } ] []""")
+
+        assertFailsNamingFile("performance/benchmarks.json")
+
+        assertEquals(emptyList<String>(), outputDir.list().orEmpty().toList())
+    }
+
+    @Test
+    fun `should list the values given dates with a time and an offset`() {
+        writeSeries(
+            "size/ios-modules.json",
+            """
+            [
+              { "date": "2026-12-08T10:00:00Z", "commit": "a", "event": "push", "values": { "bytes": 1 } },
+              { "date": "2026-12-09T10:00:00+01:00", "commit": "b", "event": "push", "values": { "bytes": 2 } }
+            ]
+            """.trimIndent(),
+        )
+
+        collect()
+
+        assertEquals(2, seriesOf("overview.json").getValue("size/ios-modules.json").getValue("bytes").size)
+    }
+
+    @Test
     fun `should write no section file given a series file that is not valid`() {
         writeSeries("performance/benchmarks.json", """[ { "date": "2026-12-08", "commit": "aaa", "event": "push", "values": { "ms": 1 } } ]""")
         writeSeries("size/ios-modules.json", "[1]")
