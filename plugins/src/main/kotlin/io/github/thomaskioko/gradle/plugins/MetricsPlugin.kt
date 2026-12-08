@@ -61,7 +61,7 @@ public class MetricsPlugin : Plugin<Project> {
 
         tasks.register("collectMetrics", CollectMetricsTask::class.java) { task ->
             task.group = "metrics"
-            task.description = "Writes the JSON files of the metrics site from the series files of the metrics branch"
+            task.description = "Writes the JSON files of the metrics site from the series files of the metrics branch and the CI job times of GitHub Actions"
             task.seriesDir.set(extension.seriesDir)
             task.outputDir.set(extension.outputDir)
             task.repository.set(extension.ci.repository)

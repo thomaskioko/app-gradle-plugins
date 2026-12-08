@@ -119,10 +119,11 @@ on the next build instead of asking the API again. A run that is not finished is
 and is never cached. Keep `cacheDir` between builds, for example with `actions/cache`, to save
 requests.
 
-The task follows the `Link` header of each response to the next page. On HTTP 403 and 429 it fails
-with the status and the time in the `x-ratelimit-reset` header, and writes no `ci.json` and no
-section file. GitHub returns at most 1,000 runs for one list. When it lists more runs than it
-returns, the task fails with both numbers. Lower `days` in that case.
+The task follows the `Link` header of each response to the next page. It fails when that address
+has another scheme, host or port than the API address, so it never sends the token elsewhere. On
+HTTP 403 and 429 it fails with the status and the time in the `x-ratelimit-reset` header, and writes
+no `ci.json` and no section file. GitHub returns at most 1,000 runs for one list. When it lists more
+runs than it returns, the task fails with both numbers. Lower `days` in that case.
 
 `ci.json` has one entry for each job name, and one entry for each run attempt of that job, oldest
 first. `queuedSeconds` is the time between the creation of the job and its start. `durationSeconds`

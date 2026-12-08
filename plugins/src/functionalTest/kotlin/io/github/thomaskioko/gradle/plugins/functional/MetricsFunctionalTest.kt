@@ -167,7 +167,7 @@ class MetricsFunctionalTest {
         val (_, github) = project.collectFrom(FakeGitHubApi())
         val after = LocalDate.now(ZoneOffset.UTC)
 
-        github.assertRunListRequest("/repos/octo/app/actions/workflows/ci.yml/runs", branch = "main", days = 365, before, after)
+        github.assertRunListRequest(path = "/repos/octo/app/actions/workflows/ci.yml/runs", branch = "main", days = 365, before = before, after = after)
         assertTrue(project.rootDir.resolve(".metrics-cache/ci/7-1.json").isFile)
     }
 
@@ -187,16 +187,16 @@ class MetricsFunctionalTest {
         val (_, github) = project.collectFrom(FakeGitHubApi())
         val after = LocalDate.now(ZoneOffset.UTC)
 
-        github.assertRunListRequest("/repos/octo/app/actions/workflows/build.yml/runs", branch = "release", days = 30, before, after)
+        github.assertRunListRequest(path = "/repos/octo/app/actions/workflows/build.yml/runs", branch = "release", days = 30, before = before, after = after)
         assertTrue(project.rootDir.resolve("cache/ci-times/7-1.json").isFile)
         assertFalse(project.rootDir.resolve(".metrics-cache").exists())
     }
 
     private fun FakeGitHubApi.assertRunListRequest(path: String, branch: String, days: Int, before: LocalDate, after: LocalDate) {
         val request = requests.first { it.startsWith(path) }
-        val created = Regex("""created=>=(\d{4}-\d{2}-\d{2})""").find(request)?.groupValues?.get(1)
+        val created = Regex("""created=([^&]*)""").find(request)?.groupValues?.get(1)
         assertTrue(request, request.contains("branch=$branch"))
-        assertTrue(request, created in setOf(before, after).map { it.minusDays(days.toLong()).toString() })
+        assertTrue(request, created in setOf(before, after).map { ">=${it.minusDays(days.toLong())}" })
     }
 
     private fun FixtureProject.collectFrom(github: FakeGitHubApi, vararg args: String): Pair<BuildResult, FakeGitHubApi> =

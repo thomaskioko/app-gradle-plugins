@@ -91,8 +91,24 @@ internal class GitHubActionsClient(
                 ?: throw GradleException("The response of GitHub for $url is not an object with a $key list")
             pages += page
             url = response.headers().firstValue("link").map(::nextLink).orElse(null)
+            if (url != null && origin(url) != origin(apiUrl)) {
+                throw GradleException("The Link header of GitHub for $firstUrl points to $url, which is not the origin of $apiUrl")
+            }
         }
         return pages
+    }
+
+    private fun origin(url: String): Triple<String?, String?, Int> {
+        val uri = URI.create(url)
+        val scheme = uri.scheme?.lowercase()
+        val port = if (uri.port != -1) {
+            uri.port
+        } else if (scheme == "https") {
+            HTTPS_PORT
+        } else {
+            HTTP_PORT
+        }
+        return Triple(scheme, uri.host?.lowercase(), port)
     }
 
     private fun get(url: String): HttpResponse<String> {
@@ -121,6 +137,8 @@ internal class GitHubActionsClient(
 
     private companion object {
         const val PAGE_SIZE = 100
+        const val HTTP_PORT = 80
+        const val HTTPS_PORT = 443
         const val API_VERSION = "2022-11-28"
         val RATE_LIMIT_STATUSES = setOf(403, 429)
         val NEXT_LINK = Regex("""<([^>]+)>\s*;\s*rel="next"""")

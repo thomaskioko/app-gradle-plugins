@@ -71,8 +71,17 @@ internal class CiCollector(
         } catch (e: Exception) {
             throw GradleException("${file.path} is not valid JSON", e)
         }
+        val entries = parsed as? List<*>
+        val isJobList = entries != null && entries.all { entry ->
+            entry is Map<*, *> &&
+                entry["name"] is String &&
+                entry["createdAt"] is String &&
+                entry["runId"] is Number &&
+                entry["attempt"] is Number
+        }
+        if (!isJobList) throw GradleException("${file.path} is not a list of jobs with a name, a createdAt, a runId and an attempt")
         @Suppress("UNCHECKED_CAST")
-        return parsed as? List<Map<String, Any?>> ?: throw GradleException("${file.path} is not a list of jobs")
+        return parsed as List<Map<String, Any?>>
     }
 
     private fun WorkflowJob.toEntry(runId: Long, attempt: Int): Map<String, Any?> = mapOf(

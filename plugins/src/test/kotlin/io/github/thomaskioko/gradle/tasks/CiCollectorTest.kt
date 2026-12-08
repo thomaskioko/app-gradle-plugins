@@ -77,10 +77,10 @@ class CiCollectorTest {
     @Test
     fun `should list the jobs of every run given two pages of runs`() {
         FakeGitHub().use { github ->
-            github.runsPage(page = 1, next = true, run(101), total = 2)
-            github.runsPage(page = 2, next = false, run(102), total = 2)
-            github.jobs(101, 1, job("spotless", "2026-12-01T10:00:00Z", "2026-12-01T10:00:30Z", "2026-12-01T10:02:00Z"))
-            github.jobs(102, 1, job("spotless", "2026-12-02T10:00:00Z", "2026-12-02T10:00:10Z", "2026-12-02T10:01:10Z"))
+            github.runsPage(page = 1, next = true, runs = listOf(run(101)), total = 2)
+            github.runsPage(page = 2, next = false, runs = listOf(run(102)), total = 2)
+            github.jobs(runId = 101, attempt = 1, jobs = listOf(job(name = "spotless", createdAt = "2026-12-01T10:00:00Z", startedAt = "2026-12-01T10:00:30Z", completedAt = "2026-12-01T10:02:00Z")))
+            github.jobs(runId = 102, attempt = 1, jobs = listOf(job(name = "spotless", createdAt = "2026-12-02T10:00:00Z", startedAt = "2026-12-02T10:00:10Z", completedAt = "2026-12-02T10:01:10Z")))
 
             collect(github)
 
@@ -135,8 +135,8 @@ class CiCollectorTest {
     @Test
     fun `should make no job request for a finished run given the run is cached`() {
         FakeGitHub().use { github ->
-            github.runsPage(page = 1, next = false, run(101))
-            github.jobs(101, 1, job("spotless", "2026-12-01T10:00:00Z", "2026-12-01T10:00:30Z", "2026-12-01T10:02:00Z"))
+            github.runsPage(page = 1, next = false, runs = listOf(run(101)))
+            github.jobs(runId = 101, attempt = 1, jobs = listOf(job(name = "spotless", createdAt = "2026-12-01T10:00:00Z", startedAt = "2026-12-01T10:00:30Z", completedAt = "2026-12-01T10:02:00Z")))
             collect(github)
             val firstRun = attemptsOf("spotless")
             assertEquals(1, github.requestsTo("/attempts/").size)
@@ -152,8 +152,8 @@ class CiCollectorTest {
     @Test
     fun `should read the jobs again and write no cache file given a run that is not finished`() {
         FakeGitHub().use { github ->
-            github.runsPage(page = 1, next = false, run(103, status = "in_progress", conclusion = null))
-            github.jobs(103, 1, job("spotless", "2026-12-01T10:00:00Z", "2026-12-01T10:00:30Z", null, status = "in_progress", conclusion = null))
+            github.runsPage(page = 1, next = false, runs = listOf(run(id = 103, status = "in_progress", conclusion = null)))
+            github.jobs(runId = 103, attempt = 1, jobs = listOf(job(name = "spotless", createdAt = "2026-12-01T10:00:00Z", startedAt = "2026-12-01T10:00:30Z", completedAt = null, status = "in_progress", conclusion = null)))
 
             collect(github)
             collect(github)
@@ -170,9 +170,9 @@ class CiCollectorTest {
     @Test
     fun `should list one entry for each attempt given a run that was run again`() {
         FakeGitHub().use { github ->
-            github.runsPage(page = 1, next = false, run(104, attempt = 2))
-            github.jobs(104, 1, job("lint", "2026-12-01T10:00:00Z", "2026-12-01T10:00:05Z", "2026-12-01T10:01:05Z", conclusion = "failure"))
-            github.jobs(104, 2, job("lint", "2026-12-01T11:00:00Z", "2026-12-01T11:00:05Z", "2026-12-01T11:01:05Z"))
+            github.runsPage(page = 1, next = false, runs = listOf(run(104, attempt = 2)))
+            github.jobs(runId = 104, attempt = 1, jobs = listOf(job(name = "lint", createdAt = "2026-12-01T10:00:00Z", startedAt = "2026-12-01T10:00:05Z", completedAt = "2026-12-01T10:01:05Z", conclusion = "failure")))
+            github.jobs(runId = 104, attempt = 2, jobs = listOf(job(name = "lint", createdAt = "2026-12-01T11:00:00Z", startedAt = "2026-12-01T11:00:05Z", completedAt = "2026-12-01T11:01:05Z")))
 
             collect(github)
 
@@ -186,12 +186,14 @@ class CiCollectorTest {
     @Test
     fun `should list one entry for each job sorted by name given a run with two jobs`() {
         FakeGitHub().use { github ->
-            github.runsPage(page = 1, next = false, run(105))
+            github.runsPage(page = 1, next = false, runs = listOf(run(105)))
             github.jobs(
-                105,
-                1,
-                job("spotless", "2026-12-01T10:00:00Z", "2026-12-01T10:00:30Z", "2026-12-01T10:02:00Z"),
-                job("lint", "2026-12-01T10:00:00Z", "2026-12-01T10:00:05Z", "2026-12-01T10:01:05Z"),
+                runId = 105,
+                attempt = 1,
+                jobs = listOf(
+                    job(name = "spotless", createdAt = "2026-12-01T10:00:00Z", startedAt = "2026-12-01T10:00:30Z", completedAt = "2026-12-01T10:02:00Z"),
+                    job(name = "lint", createdAt = "2026-12-01T10:00:00Z", startedAt = "2026-12-01T10:00:05Z", completedAt = "2026-12-01T10:01:05Z"),
+                ),
             )
 
             collect(github)
@@ -203,9 +205,9 @@ class CiCollectorTest {
     @Test
     fun `should list the jobs of every page given a run with a second page of jobs and a job that has not started`() {
         FakeGitHub().use { github ->
-            github.runsPage(page = 1, next = false, run(106, status = "in_progress", conclusion = null))
-            github.jobsPage(106, 1, page = 1, next = true, job("spotless", "2026-12-01T10:00:00Z", "2026-12-01T10:00:30Z", "2026-12-01T10:02:00Z"))
-            github.jobsPage(106, 1, page = 2, next = false, job("e2e", "2026-12-01T10:00:00Z", null, null, status = "queued", conclusion = null))
+            github.runsPage(page = 1, next = false, runs = listOf(run(id = 106, status = "in_progress", conclusion = null)))
+            github.jobsPage(runId = 106, attempt = 1, page = 1, next = true, jobs = listOf(job(name = "spotless", createdAt = "2026-12-01T10:00:00Z", startedAt = "2026-12-01T10:00:30Z", completedAt = "2026-12-01T10:02:00Z")))
+            github.jobsPage(runId = 106, attempt = 1, page = 2, next = false, jobs = listOf(job(name = "e2e", createdAt = "2026-12-01T10:00:00Z", startedAt = null, completedAt = null, status = "queued", conclusion = null)))
 
             collect(github)
 
@@ -221,10 +223,10 @@ class CiCollectorTest {
     @Test
     fun `should order the attempts of a job by the time of the job given runs listed newest first and a run that was run again later`() {
         FakeGitHub().use { github ->
-            github.runsPage(page = 1, next = false, run(202), run(201, attempt = 2))
-            github.jobs(202, 1, job("lint", "2026-12-02T10:00:00Z", "2026-12-02T10:00:05Z", "2026-12-02T10:01:05Z"))
-            github.jobs(201, 1, job("lint", "2026-12-01T10:00:00Z", "2026-12-01T10:00:05Z", "2026-12-01T10:01:05Z", conclusion = "failure"))
-            github.jobs(201, 2, job("lint", "2026-12-02T11:00:00Z", "2026-12-02T11:00:05Z", "2026-12-02T11:01:05Z"))
+            github.runsPage(page = 1, next = false, runs = listOf(run(202), run(201, attempt = 2)))
+            github.jobs(runId = 202, attempt = 1, jobs = listOf(job(name = "lint", createdAt = "2026-12-02T10:00:00Z", startedAt = "2026-12-02T10:00:05Z", completedAt = "2026-12-02T10:01:05Z")))
+            github.jobs(runId = 201, attempt = 1, jobs = listOf(job(name = "lint", createdAt = "2026-12-01T10:00:00Z", startedAt = "2026-12-01T10:00:05Z", completedAt = "2026-12-01T10:01:05Z", conclusion = "failure")))
+            github.jobs(runId = 201, attempt = 2, jobs = listOf(job(name = "lint", createdAt = "2026-12-02T11:00:00Z", startedAt = "2026-12-02T11:00:05Z", completedAt = "2026-12-02T11:01:05Z")))
 
             collect(github)
 
@@ -235,7 +237,7 @@ class CiCollectorTest {
     @Test
     fun `should fail naming both counts and the days given GitHub lists more runs than it returns`() {
         FakeGitHub().use { github ->
-            github.runsPage(page = 1, next = false, run(101), total = 1500)
+            github.runsPage(page = 1, next = false, runs = listOf(run(101)), total = 1500)
 
             assertFailsWith("1500", "returns 1", "days") { collect(github) }
 
@@ -246,7 +248,7 @@ class CiCollectorTest {
     @Test
     fun `should fail naming the address given a response without the list of runs`() {
         FakeGitHub().use { github ->
-            github.fail("/runs", 200, emptyMap())
+            github.fail(pathPart = "/runs", status = 200, headers = emptyMap())
 
             assertFailsWith("/actions/workflows/ci.yml/runs", "workflow_runs") { collect(github) }
 
@@ -257,7 +259,7 @@ class CiCollectorTest {
     @Test
     fun `should fail naming the attempt address given a response without the list of jobs`() {
         FakeGitHub().use { github ->
-            github.runsPage(page = 1, next = false, run(101))
+            github.runsPage(page = 1, next = false, runs = listOf(run(101)))
             github.respond("/repos/octo/app/actions/runs/101/attempts/1/jobs", "[]")
 
             assertFailsWith("/runs/101/attempts/1/jobs", "jobs") { collect(github) }
@@ -267,10 +269,55 @@ class CiCollectorTest {
     }
 
     @Test
+    fun `should fail and send no token to the other host given a next page on another host`() {
+        FakeGitHub().use { github ->
+            FakeGitHub().use { other ->
+                github.respond(
+                    path = RUNS_PATH,
+                    body = """{ "workflow_runs": [] }""",
+                    headers = mapOf("Link" to "<${other.url}$RUNS_PATH?page=2>; rel=\"next\""),
+                )
+
+                assertFailsWith(other.url, github.url) { collect(github) }
+
+                assertEquals(emptyList<String>(), other.requests)
+                assertEquals(emptySet<String>(), other.authorizations)
+                assertFalse(File(outputDir, "ci.json").exists())
+            }
+        }
+    }
+
+    @Test
+    fun `should fail with the path of the file given a cache entry without a created time`() {
+        FakeGitHub().use { github ->
+            github.runsPage(page = 1, next = false, runs = listOf(run(101)))
+            File(cacheDir, "101-1.json").writeText("""[ { "name": "lint", "date": "2026-12-01", "runId": 101, "attempt": 1 } ]""")
+
+            assertFailsWith(File(cacheDir, "101-1.json").path) { collect(github) }
+
+            assertFalse(File(outputDir, "ci.json").exists())
+        }
+    }
+
+    @Test
+    fun `should fail with the path of the file given a cache entry without a job name`() {
+        FakeGitHub().use { github ->
+            github.runsPage(page = 1, next = false, runs = listOf(run(101)))
+            File(cacheDir, "101-1.json").writeText(
+                """[ { "createdAt": "2026-12-01T10:00:00Z", "date": "2026-12-01", "runId": 101, "attempt": 1 } ]""",
+            )
+
+            assertFailsWith(File(cacheDir, "101-1.json").path) { collect(github) }
+
+            assertFalse(File(outputDir, "ci.json").exists())
+        }
+    }
+
+    @Test
     fun `should fail with the status and the reset time and write no ci file given the rate limit is reached`() {
         listOf(429, 403).forEach { status ->
             FakeGitHub().use { github ->
-                github.fail("/runs", status, mapOf("x-ratelimit-reset" to "1796000000"))
+                github.fail(pathPart = "/runs", status = status, headers = mapOf("x-ratelimit-reset" to "1796000000"))
 
                 assertFailsWith("$status", "2026-11-30T00:53:20Z") { collect(github) }
 
@@ -282,8 +329,8 @@ class CiCollectorTest {
     @Test
     fun `should fail with the status given the jobs of a run are rejected`() {
         FakeGitHub().use { github ->
-            github.runsPage(page = 1, next = false, run(101))
-            github.fail("/jobs", 429, mapOf("x-ratelimit-reset" to "1796000000"))
+            github.runsPage(page = 1, next = false, runs = listOf(run(101)))
+            github.fail(pathPart = "/jobs", status = 429, headers = mapOf("x-ratelimit-reset" to "1796000000"))
 
             assertFailsWith("429", "2026-11-30T00:53:20Z") { collect(github) }
 
@@ -295,7 +342,7 @@ class CiCollectorTest {
     @Test
     fun `should fail with the status given the token is rejected`() {
         FakeGitHub().use { github ->
-            github.fail("/runs", 401, emptyMap())
+            github.fail(pathPart = "/runs", status = 401, headers = emptyMap())
 
             assertFailsWith("401") { collect(github) }
 
@@ -306,7 +353,7 @@ class CiCollectorTest {
     @Test
     fun `should fail with the path of the file given a cache file that is not valid`() {
         FakeGitHub().use { github ->
-            github.runsPage(page = 1, next = false, run(101))
+            github.runsPage(page = 1, next = false, runs = listOf(run(101)))
             File(cacheDir, "101-1.json").writeText("[ {")
 
             assertFailsWith(File(cacheDir, "101-1.json").path) { collect(github) }
@@ -371,7 +418,7 @@ class CiCollectorTest {
                 val params = query.split("&").filter(String::isNotEmpty).associate {
                     URLDecoder.decode(it.substringBefore("="), Charsets.UTF_8) to URLDecoder.decode(it.substringAfter("=", ""), Charsets.UTF_8)
                 }
-                val reply = routes.entries.firstOrNull { path.endsWith(it.key) }?.value?.invoke(params) ?: Reply(404, emptyMap(), "{}")
+                val reply = routes.entries.firstOrNull { path.endsWith(it.key) }?.value?.invoke(params) ?: Reply(status = 404, headers = emptyMap(), body = "{}")
                 reply.headers.forEach { (name, value) -> exchange.responseHeaders.add(name, value) }
                 val bytes = reply.body.toByteArray()
                 exchange.sendResponseHeaders(reply.status, bytes.size.toLong())
@@ -382,27 +429,27 @@ class CiCollectorTest {
 
         fun requestsTo(part: String): List<String> = requests.filter { it.contains(part) }
 
-        fun runsPage(page: Int, next: Boolean, vararg runs: String, total: Int? = null) =
-            paged(path = RUNS_PATH, key = "workflow_runs", page = page, next = next, items = runs.asList(), total = total)
+        fun runsPage(page: Int, next: Boolean, runs: List<String> = emptyList(), total: Int? = null) =
+            paged(path = RUNS_PATH, key = "workflow_runs", page = page, next = next, items = runs, total = total)
 
-        fun jobsPage(runId: Int, attempt: Int, page: Int, next: Boolean, vararg jobs: String) =
+        fun jobsPage(runId: Int, attempt: Int, page: Int, next: Boolean, jobs: List<String>) =
             paged(
                 path = "/repos/octo/app/actions/runs/$runId/attempts/$attempt/jobs",
                 key = "jobs",
                 page = page,
                 next = next,
-                items = jobs.asList(),
+                items = jobs,
                 total = null,
             )
 
-        fun jobs(runId: Int, attempt: Int, vararg jobs: String) = jobsPage(runId, attempt, page = 1, next = false, *jobs)
+        fun jobs(runId: Int, attempt: Int, jobs: List<String>) = jobsPage(runId = runId, attempt = attempt, page = 1, next = false, jobs = jobs)
 
-        fun respond(path: String, body: String) {
-            routes[path] = { Reply(200, emptyMap(), body) }
+        fun respond(path: String, body: String, headers: Map<String, String> = emptyMap()) {
+            routes[path] = { Reply(status = 200, headers = headers, body = body) }
         }
 
         fun fail(pathPart: String, status: Int, headers: Map<String, String>) {
-            routes[pathPart] = { Reply(status, headers, """{ "message": "rejected" }""") }
+            routes[pathPart] = { Reply(status = status, headers = headers, body = """{ "message": "rejected" }""") }
         }
 
         private fun paged(path: String, key: String, page: Int, next: Boolean, items: List<String>, total: Int?) {
@@ -411,9 +458,9 @@ class CiCollectorTest {
                 if ((params["page"] ?: "1").toInt() == page) {
                     val link = if (next) mapOf("Link" to "<$url$path?page=${page + 1}>; rel=\"next\"") else emptyMap()
                     val count = total?.let { """"total_count": $it, """ }.orEmpty()
-                    Reply(200, link, """{ $count"$key": [ ${items.joinToString(",")} ] }""")
+                    Reply(status = 200, headers = link, body = """{ $count"$key": [ ${items.joinToString(",")} ] }""")
                 } else {
-                    previous?.invoke(params) ?: Reply(404, emptyMap(), "{}")
+                    previous?.invoke(params) ?: Reply(status = 404, headers = emptyMap(), body = "{}")
                 }
             }
         }
