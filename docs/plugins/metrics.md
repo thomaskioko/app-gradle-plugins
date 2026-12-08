@@ -45,8 +45,12 @@ a map of metric names to values.
 ]
 ```
 
-The task fails and names the file when a file is not valid JSON, is not a list of entries, or has
-an entry without a date, a commit or values. It writes no section file in that case.
+A date is a plain date, such as `2026-12-08`, or a date and time with an offset or `Z`, such as
+`2026-12-08T06:00:00Z`.
+
+The task fails and names the file when a file is not valid JSON, has text after the list, is not a
+list of entries, or has an entry without a date, a commit or values, or with a date in another
+form. It writes no section file in that case.
 
 ## Section files
 

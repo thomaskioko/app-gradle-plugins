@@ -70,6 +70,7 @@ app-baseline-profile = { id = "io.github.thomaskioko.gradle.plugins.baseline.pro
 app-buildconfig = { id = "io.github.thomaskioko.gradle.plugins.buildconfig", version.ref = "app-gradle-plugins" }
 app-resource-generator = { id = "io.github.thomaskioko.gradle.plugins.resource.generator", version.ref = "app-gradle-plugins" }
 app-spotless = { id = "io.github.thomaskioko.gradle.plugins.spotless", version.ref = "app-gradle-plugins" }
+app-metrics = { id = "io.github.thomaskioko.gradle.plugins.metrics", version.ref = "app-gradle-plugins" }
 
 android-library = { id = "com.android.library", version.ref = "agp" }
 kotlin-multiplatform = { id = "org.jetbrains.kotlin.multiplatform", version.ref = "kotlin" }
