@@ -30,6 +30,7 @@ import org.gradle.api.Project
 import org.gradle.api.tasks.testing.Test
 import org.gradle.jvm.tasks.Jar
 import org.gradle.jvm.toolchain.JvmVendorSpec
+import org.jetbrains.kotlin.gradle.dsl.ExplicitApiMode
 import org.jetbrains.kotlin.gradle.dsl.KotlinAndroidProjectExtension
 import org.jetbrains.kotlin.gradle.dsl.KotlinJvmCompilerOptions
 import org.jetbrains.kotlin.gradle.dsl.KotlinVersion
@@ -138,8 +139,9 @@ public abstract class BasePlugin : Plugin<Project> {
     }
 
     private fun Project.configureKotlin() {
+        val explicitApiEnabled = scaffoldProperties().explicitApi.get()
         kotlin {
-            explicitApi()
+            explicitApi = if (explicitApiEnabled) ExplicitApiMode.Strict else ExplicitApiMode.Disabled
 
             jvmToolchain { toolchain ->
                 toolchain.languageVersion.set(javaToolchainVersion)
