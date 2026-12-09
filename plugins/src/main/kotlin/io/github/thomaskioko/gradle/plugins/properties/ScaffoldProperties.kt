@@ -36,6 +36,9 @@ internal class ScaffoldProperties(project: Project) {
     internal val javaToolchainsStrict: Provider<Boolean> =
         project.booleanProperty(PropertyKeys.JAVA_TOOLCHAINS_STRICT, false)
 
+    internal val explicitApi: Provider<Boolean> =
+        project.booleanProperty(PropertyKeys.KOTLIN_EXPLICIT_API, true)
+
     internal val appVersionSuffix: Provider<String> =
         project.stringProperty(PropertyKeys.APP_VERSION_SUFFIX).orElse("-beta")
 

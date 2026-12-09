@@ -27,6 +27,8 @@ internal object PropertyKeys {
 
     const val JAVA_TOOLCHAINS_STRICT: String = "java.toolchains.strict"
 
+    const val KOTLIN_EXPLICIT_API: String = "kotlin.explicitApi"
+
     const val RELEASE_TYPE: String = "type"
     const val RELEASE_BETA: String = "beta"
     const val RELEASE_DRY_RUN: String = "dryRun"
