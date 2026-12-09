@@ -16,6 +16,7 @@
 package io.github.thomaskioko.gradle.plugins.extensions
 
 import org.gradle.api.Project
+import org.gradle.api.provider.ListProperty
 import org.gradle.api.provider.MapProperty
 import org.gradle.api.provider.Property
 import java.util.Properties
@@ -58,6 +59,8 @@ public abstract class BuildConfigExtension(private val project: Project) {
 
     public abstract val intFields: MapProperty<String, Int>
 
+    internal abstract val missingKeys: ListProperty<String>
+
     private val localProperties: Properties by lazy {
         val props = Properties()
         val localPropertiesFile = project.rootDir.resolve("local.properties")
@@ -71,6 +74,7 @@ public abstract class BuildConfigExtension(private val project: Project) {
         stringFields.convention(emptyMap())
         booleanFields.convention(emptyMap())
         intFields.convention(emptyMap())
+        missingKeys.convention(emptyList())
     }
 
     /**
@@ -132,8 +136,9 @@ public abstract class BuildConfigExtension(private val project: Project) {
      * variable.
      *
      * The lookup order is `local.properties` first (typically used during local development and
-     * git-ignored), then environment variables (typically used on CI). The value is read at
-     * configuration time and emitted as a `String` constant under [name].
+     * git-ignored), then environment variables (typically used on CI). The value is emitted as a
+     * `String` constant under [name]. A missing value fails only the `generateBuildConfig` task, so
+     * a build that does not generate `BuildConfig` runs without the key.
      *
      * ```kotlin
      * scaffold {
@@ -145,13 +150,17 @@ public abstract class BuildConfigExtension(private val project: Project) {
      *
      * @param name Both the `BuildConfig` constant name and the lookup key in `local.properties`
      *   or the environment.
-     * @throws IllegalStateException if [name] is not present in `local.properties` and is not
-     *   set as an environment variable.
+     * `generateBuildConfig` fails with an [IllegalStateException] if [name] is not present in
+     * `local.properties` and is not set as an environment variable.
      */
     public fun buildConfigField(name: String) {
-        val value = localProperties.getProperty(name)
-            ?: project.providers.environmentVariable(name).orNull
-        requireNotNull(value) { "$name not found in local.properties or environment variables" }
-        stringFields.put(name, value)
+        val localValue = localProperties.getProperty(name)
+        if (localValue != null) {
+            stringFields.put(name, localValue)
+            return
+        }
+        val environmentValue = project.providers.environmentVariable(name)
+        stringFields.put(name, environmentValue.orElse(""))
+        missingKeys.addAll(environmentValue.map { emptyList<String>() }.orElse(listOf(name)))
     }
 }

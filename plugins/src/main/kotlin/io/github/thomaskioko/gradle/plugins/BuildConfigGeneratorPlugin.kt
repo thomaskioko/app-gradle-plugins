@@ -67,6 +67,7 @@ public class BuildConfigGeneratorPlugin : Plugin<Project> {
             task.stringFields.set(extension.stringFields)
             task.booleanFields.set(extension.booleanFields)
             task.intFields.set(extension.intFields)
+            task.missingKeys.set(extension.missingKeys)
         }
 
         target.tasks.withType(KotlinCompile::class.java).configureEach { compileTask ->

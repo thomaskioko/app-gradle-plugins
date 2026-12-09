@@ -23,6 +23,7 @@ import org.gradle.api.DefaultTask
 import org.gradle.api.file.DirectoryProperty
 import org.gradle.api.file.ProjectLayout
 import org.gradle.api.model.ObjectFactory
+import org.gradle.api.provider.ListProperty
 import org.gradle.api.provider.MapProperty
 import org.gradle.api.provider.Property
 import org.gradle.api.tasks.CacheableTask
@@ -75,6 +76,12 @@ internal abstract class BuildConfigGeneratorTask
     internal abstract val intFields: MapProperty<String, Int>
 
     /**
+     * Keys of `buildConfigField` that neither `local.properties` nor the environment sets.
+     */
+    @get:Input
+    internal abstract val missingKeys: ListProperty<String>
+
+    /**
      * Output directory for the generated BuildConfig.kt file.
      * Defaults to build/generated/buildconfig/commonMain/kotlin
      */
@@ -90,6 +97,11 @@ internal abstract class BuildConfigGeneratorTask
         // Validate package name format
         require(pkg.matches(Regex("^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*$"))) {
             "Invalid package name: '$pkg'. Package names must start with a lowercase letter and contain only lowercase letters, numbers, underscores, and dots."
+        }
+
+        val missing = missingKeys.getOrElse(emptyList())
+        check(missing.isEmpty()) {
+            missing.joinToString() + " not found in local.properties or environment variables"
         }
 
         val customStrings = stringFields.get()

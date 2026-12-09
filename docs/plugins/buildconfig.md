@@ -24,7 +24,7 @@ This block is `buildConfig {}` at the top level. It isn't part of `scaffold {}`.
 | Option | What it does |
 |---|---|
 | `packageName` | The package the generated object is written into. Required |
-| `buildConfigField(name)` | Reads the value from `local.properties` or an environment variable of the same name, so a secret stays out of version control |
+| `buildConfigField(name)` | Reads the value from `local.properties` or an environment variable of the same name, so a secret stays out of version control. A missing value fails only `generateBuildConfig`, so a build that does not compile the module runs without it |
 | `stringField(name, value)` | A literal text constant |
 | `booleanField(name, value)` | A literal true or false constant |
 | `intField(name, value)` | A literal whole number constant |
