@@ -16,6 +16,8 @@
 package io.github.thomaskioko.gradle.tasks
 
 import org.gradle.testfixtures.ProjectBuilder
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -44,5 +46,19 @@ class BuildConfigGeneratorTaskTest {
         assertTrue(generated, generated.contains("""TMDB_API_KEY: String = "abc123""""))
         assertTrue(generated, generated.contains("IS_DEBUG: Boolean = true"))
         assertTrue(generated, generated.contains("TIMEOUT_SECONDS: Int = 30"))
+    }
+
+    @Test
+    fun `generate fails naming each missing key`() {
+        val task = createTask()
+        task.packageName.set("com.thomaskioko.tvmaniac.core.base")
+        task.missingKeys.set(listOf("TMDB_ACCESS_TOKEN", "TRAKT_CLIENT_ID"))
+
+        val error = assertThrows(IllegalStateException::class.java) { task.generate() }
+
+        assertEquals(
+            "TMDB_ACCESS_TOKEN, TRAKT_CLIENT_ID not found in local.properties or environment variables",
+            error.message,
+        )
     }
 }
