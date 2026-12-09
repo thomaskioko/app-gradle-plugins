@@ -1,6 +1,10 @@
 Change Log
 ==========
 
+## 0.8.12 *(2026-12-09)*
+
+- Check the keys of `buildConfigField` only when `generateBuildConfig` runs, so a task that does not compile the module runs with no keys set. A missing key fails `generateBuildConfig` with one message that names every missing key [#246](https://github.com/thomaskioko/app-gradle-plugins/pull/246)
+
 ## 0.8.11 *(2026-12-08)*
 
 - Add metrics plugin [#240](https://github.com/thomaskioko/app-gradle-plugins/pull/240)
