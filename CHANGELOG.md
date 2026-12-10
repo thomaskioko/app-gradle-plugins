@@ -1,6 +1,10 @@
 Change Log
 ==========
 
+## 0.8.13 *(2026-12-10)*
+
+- Add the Gradle property `kotlin.explicitApi`. Explicit API mode stays strict, and `-Pkotlin.explicitApi=false` turns it off for one build, which gradle-profiler needs to apply an ABI change to a Kotlin file [#249](https://github.com/thomaskioko/app-gradle-plugins/pull/249)
+
 ## 0.8.12 *(2026-12-09)*
 
 - Check the keys of `buildConfigField` only when `generateBuildConfig` runs, so a task that does not compile the module runs with no keys set. A missing key fails `generateBuildConfig` with one message that names every missing key [#246](https://github.com/thomaskioko/app-gradle-plugins/pull/246)
