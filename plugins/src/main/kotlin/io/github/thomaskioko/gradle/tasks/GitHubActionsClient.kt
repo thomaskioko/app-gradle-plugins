@@ -25,7 +25,7 @@ import java.net.http.HttpResponse
 import java.time.Instant
 import java.time.LocalDate
 
-internal data class WorkflowRun(val id: Long, val attempt: Int, val finished: Boolean)
+internal data class WorkflowRun(val id: Long, val attempt: Int, val finished: Boolean, val name: String)
 
 internal data class WorkflowJob(
     val name: String,
@@ -41,9 +41,9 @@ internal class GitHubActionsClient(
     private val http: HttpClient = HttpClient.newHttpClient(),
 ) : AutoCloseable {
 
-    internal fun listRuns(repository: String, workflow: String, branch: String, createdFrom: LocalDate): List<WorkflowRun> {
+    internal fun listRuns(repository: String, workflow: String, branch: String?, createdFrom: LocalDate): List<WorkflowRun> {
         val created = encode(">=$createdFrom")
-        val first = "$apiUrl/repos/$repository/actions/workflows/$workflow/runs?branch=${encode(branch)}&created=$created&per_page=$PAGE_SIZE"
+        val first = "$apiUrl/repos/$repository/actions/workflows/$workflow/runs?${branch?.let { "branch=${encode(it)}&" }.orEmpty()}created=$created&per_page=$PAGE_SIZE"
         val pages = pages(firstUrl = first, key = "workflow_runs")
         val runs = pages.flatMap { page ->
             (page["workflow_runs"] as List<*>).map { run ->
@@ -52,6 +52,7 @@ internal class GitHubActionsClient(
                     id = (run["id"] as Number).toLong(),
                     attempt = (run["run_attempt"] as Number).toInt(),
                     finished = run["status"] == "completed",
+                    name = run["name"] as? String ?: workflow,
                 )
             }
         }

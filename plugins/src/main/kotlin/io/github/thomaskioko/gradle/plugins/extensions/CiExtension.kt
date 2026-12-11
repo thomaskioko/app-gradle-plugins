@@ -16,11 +16,13 @@
 package io.github.thomaskioko.gradle.plugins.extensions
 
 import org.gradle.api.file.DirectoryProperty
+import org.gradle.api.provider.ListProperty
 import org.gradle.api.provider.Property
 
 /**
  * The `ci {}` block of `metrics {}`. It selects the workflow whose job times `collectMetrics`
- * reads from the GitHub Actions API and writes to `ci.json`.
+ * reads from the GitHub Actions API and writes to `ci.json`, and the release workflows whose job times
+ * it writes to `releases.json`.
  *
  * The task reads the token from the `GITHUB_TOKEN` environment variable. Without a token, or
  * without a [repository], it writes `ci.json` with an empty `jobs` list and logs one warning.
@@ -31,6 +33,7 @@ import org.gradle.api.provider.Property
  *     repository.set("thomaskioko/tv-maniac")
  *     workflow.set("ci.yml")
  *     branch.set("main")
+ *     releaseWorkflows.set(listOf("release-android.yml", "release-ios.yml"))
  *     days.set(365)
  *     cacheDir.set(layout.projectDirectory.dir(".metrics-cache/ci"))
  *   }
@@ -40,6 +43,9 @@ import org.gradle.api.provider.Property
  * @property repository The repository in `owner/name` form. Has no default.
  * @property workflow The file name of the workflow. Defaults to `ci.yml`.
  * @property branch The branch whose runs the task reads. Defaults to `main`.
+ * @property releaseWorkflows The file names of the workflows whose jobs the task writes to `releases.json`,
+ *   from runs on any branch or tag. Each job name starts with the name of its workflow, as in
+ *   `Release Android / build`. Defaults to an empty list.
  * @property days How many days back the task reads runs. Defaults to 365.
  * @property cacheDir Folder that keeps one file for each finished run attempt, so the next build
  *   does not ask the API for it again. Defaults to `.metrics-cache/ci` in the root project.
@@ -51,6 +57,8 @@ public abstract class CiExtension {
     public abstract val workflow: Property<String>
 
     public abstract val branch: Property<String>
+
+    public abstract val releaseWorkflows: ListProperty<String>
 
     public abstract val days: Property<Int>
 

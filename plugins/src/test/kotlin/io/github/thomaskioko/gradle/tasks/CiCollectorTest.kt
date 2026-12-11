@@ -41,7 +41,13 @@ class CiCollectorTest {
     private val outputDir by lazy { tempFolder.newFolder("output") }
     private val cacheDir by lazy { tempFolder.newFolder("cache") }
 
-    private fun collect(server: FakeGitHub?, token: String? = TOKEN, repository: String? = "octo/app", days: Int = 30) {
+    private fun collect(
+        server: FakeGitHub?,
+        token: String? = TOKEN,
+        repository: String? = "octo/app",
+        days: Int = 30,
+        releaseWorkflows: List<String> = emptyList(),
+    ) {
         val project = ProjectBuilder.builder().withProjectDir(tempFolder.newFolder()).build()
         val task = project.tasks.register("collectMetrics", CollectMetricsTask::class.java).get()
         task.seriesDir.set(tempFolder.newFolder())
@@ -50,6 +56,7 @@ class CiCollectorTest {
         task.repository.set(repository)
         task.workflow.set("ci.yml")
         task.branch.set("main")
+        task.releaseWorkflows.set(releaseWorkflows)
         task.days.set(days)
         task.githubToken.set(token)
         task.apiUrl.set(server?.url ?: "http://127.0.0.1:1")
@@ -57,8 +64,8 @@ class CiCollectorTest {
     }
 
     @Suppress("UNCHECKED_CAST")
-    private fun jobs(): List<Map<String, Any?>> =
-        (JsonSlurper().parse(File(outputDir, "ci.json")) as Map<String, Any?>).getValue("jobs") as List<Map<String, Any?>>
+    private fun jobs(file: String = "ci.json"): List<Map<String, Any?>> =
+        (JsonSlurper().parse(File(outputDir, file)) as Map<String, Any?>).getValue("jobs") as List<Map<String, Any?>>
 
     private fun attemptsOf(name: String): List<Map<String, Any?>> {
         @Suppress("UNCHECKED_CAST")
@@ -110,6 +117,35 @@ class CiCollectorTest {
                 attemptsOf("spotless"),
             )
             assertEquals(2, github.requestsTo("/workflows/").size)
+        }
+    }
+
+    @Test
+    fun `should name each release job after its workflow and read runs on any branch given release workflows`() {
+        FakeGitHub().use { github ->
+            github.runsPage(page = 1, next = false)
+            github.respond(
+                path = "/repos/octo/app/actions/workflows/release-android.yml/runs",
+                body = """{ "total_count": 1, "workflow_runs": [ { "id": 201, "run_attempt": 1, "status": "completed", "name": "Release Android" } ] }""",
+            )
+            github.jobs(runId = 201, attempt = 1, jobs = listOf(job(name = "build", createdAt = "2026-12-07T09:00:00Z", startedAt = "2026-12-07T09:00:05Z", completedAt = "2026-12-07T09:10:05Z")))
+
+            collect(github, releaseWorkflows = listOf("release-android.yml"))
+
+            assertEquals(listOf("Release Android / build"), jobs("releases.json").map { it["name"] })
+            assertEquals(emptyList<Any>(), jobs())
+            assertFalse(github.requestsTo("/release-android.yml/").single().contains("branch="))
+        }
+    }
+
+    @Test
+    fun `should write releases json without jobs given no release workflows`() {
+        FakeGitHub().use { github ->
+            github.runsPage(page = 1, next = false)
+
+            collect(github)
+
+            assertEquals(emptyList<Any>(), jobs("releases.json"))
         }
     }
 

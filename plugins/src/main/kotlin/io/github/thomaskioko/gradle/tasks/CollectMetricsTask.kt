@@ -20,6 +20,7 @@ import groovy.json.JsonSlurper
 import org.gradle.api.DefaultTask
 import org.gradle.api.GradleException
 import org.gradle.api.file.DirectoryProperty
+import org.gradle.api.provider.ListProperty
 import org.gradle.api.provider.Property
 import org.gradle.api.tasks.Input
 import org.gradle.api.tasks.InputFiles
@@ -57,6 +58,9 @@ internal abstract class CollectMetricsTask : DefaultTask() {
     internal abstract val branch: Property<String>
 
     @get:Input
+    internal abstract val releaseWorkflows: ListProperty<String>
+
+    @get:Input
     internal abstract val days: Property<Int>
 
     @get:Input
@@ -73,7 +77,7 @@ internal abstract class CollectMetricsTask : DefaultTask() {
         val root = seriesDir.asFile.orNull
         val generated = Instant.now().toString()
         val series = SECTIONS.values.flatten().associateWith { readSeries(root, it) }
-        val jobs = readJobs()
+        val (jobs, releaseJobs) = readJobs()
 
         SECTIONS.forEach { (section, paths) ->
             write(section, mapOf("generated" to generated, "series" to paths.associateWith(series::getValue)))
@@ -86,19 +90,21 @@ internal abstract class CollectMetricsTask : DefaultTask() {
             ),
         )
         write(CI, mapOf("generated" to generated, "jobs" to jobs))
+        write(RELEASES, mapOf("generated" to generated, "jobs" to releaseJobs))
     }
 
-    private fun readJobs(): List<Map<String, Any?>> {
+    private fun readJobs(): Pair<List<Map<String, Any?>>, List<Map<String, Any?>>> {
         val token = githubToken.orNull?.takeIf(String::isNotBlank)
         val repository = repository.orNull
         if (token == null || repository == null) {
             val missing = if (token == null) "The GITHUB_TOKEN environment variable is not set" else "metrics.ci.repository is not set"
-            logger.warn("$missing. Writing $CI without jobs.")
-            return emptyList()
+            logger.warn("$missing. Writing $CI and $RELEASES without jobs.")
+            return emptyList<Map<String, Any?>>() to emptyList()
         }
         return GitHubActionsClient(apiUrl = apiUrl.get(), token = token).use { client ->
-            CiCollector(client = client, cacheDir = cacheDir.get().asFile)
-                .collect(repository = repository, workflow = workflow.get(), branch = branch.get(), days = days.get())
+            val collector = CiCollector(client = client, cacheDir = cacheDir.get().asFile)
+            collector.collect(repository = repository, workflow = workflow.get(), branch = branch.get(), days = days.get()) to
+                collector.collectReleases(repository = repository, workflows = releaseWorkflows.get(), days = days.get())
         }
     }
 
@@ -174,6 +180,7 @@ internal abstract class CollectMetricsTask : DefaultTask() {
     private companion object {
         const val OVERVIEW = "overview.json"
         const val CI = "ci.json"
+        const val RELEASES = "releases.json"
         const val WEEKS_IN_OVERVIEW = 52L
         const val JSON_WHITESPACE = " \t\n\r"
 
