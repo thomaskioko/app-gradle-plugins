@@ -179,7 +179,7 @@ internal abstract class CollectMetricsTask : DefaultTask() {
 
         val SECTIONS = linkedMapOf(
             "benchmarks.json" to listOf("performance/benchmarks.json", "performance/baseline-profile.json"),
-            "size.json" to listOf("size/ios-framework.json", "size/ios-modules.json"),
+            "size.json" to listOf("size/ios-framework.json", "size/ios-modules.json", "size/android.json", "performance/r8.json"),
             "build-times.json" to listOf("build-times/gradle-profiler.json"),
         )
     }

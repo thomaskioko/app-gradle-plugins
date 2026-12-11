@@ -57,7 +57,7 @@ form. It writes no section file in that case.
 | Section file | Series files it reads |
 |---|---|
 | `benchmarks.json` | `performance/benchmarks.json`, `performance/baseline-profile.json` |
-| `size.json` | `size/ios-framework.json`, `size/ios-modules.json` |
+| `size.json` | `size/ios-framework.json`, `size/ios-modules.json`, `size/android.json`, `performance/r8.json` |
 | `build-times.json` | `build-times/gradle-profiler.json` |
 | `overview.json` | Every file above |
 
