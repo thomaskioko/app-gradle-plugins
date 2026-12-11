@@ -1,6 +1,11 @@
 Change Log
 ==========
 
+## 0.8.15 *(2026-12-11)*
+
+- Add `sections` to the `metrics {}` block. It maps a section file to the series files it holds, starts with `benchmarks.json`, `size.json` and `build-times.json`, and `sections.put(...)` adds a section, so a new series file needs no new plugin version [#254](https://github.com/thomaskioko/app-gradle-plugins/pull/254)
+- Add `workflowGroups` to the `ci {}` block of the metrics plugin. It writes the job times of a set of workflows to a file of its own, from runs on any branch or tag, with each job name starting with its workflow name, so the metrics site can show release and weekly build jobs [#254](https://github.com/thomaskioko/app-gradle-plugins/pull/254)
+
 ## 0.8.14 *(2026-12-11)*
 
 - Add `size/android.json` and `performance/r8.json` to the `size.json` file of the metrics plugin, so the metrics site can show the Android app size and the R8 class optimization score next to the iOS framework size [#252](https://github.com/thomaskioko/app-gradle-plugins/pull/252)

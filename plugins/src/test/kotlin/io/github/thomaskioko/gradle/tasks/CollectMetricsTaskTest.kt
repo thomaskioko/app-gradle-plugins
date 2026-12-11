@@ -16,6 +16,7 @@
 package io.github.thomaskioko.gradle.tasks
 
 import groovy.json.JsonSlurper
+import io.github.thomaskioko.gradle.plugins.extensions.MetricsExtension
 import org.gradle.api.GradleException
 import org.gradle.testfixtures.ProjectBuilder
 import org.junit.Assert.assertEquals
@@ -34,11 +35,12 @@ class CollectMetricsTaskTest {
     private val seriesDir by lazy { tempFolder.newFolder("series") }
     private val outputDir by lazy { tempFolder.newFolder("output") }
 
-    private fun collect(seriesDirectory: File = seriesDir) {
+    private fun collect(seriesDirectory: File = seriesDir, configure: (CollectMetricsTask) -> Unit = {}) {
         val project = ProjectBuilder.builder().withProjectDir(tempFolder.newFolder()).build()
         val task = project.tasks.register("collectMetrics", CollectMetricsTask::class.java).get()
         task.seriesDir.set(seriesDirectory)
         task.outputDir.set(outputDir)
+        configure(task)
         task.collect()
     }
 
@@ -110,6 +112,39 @@ class CollectMetricsTaskTest {
             seriesOf("size.json"),
         )
         assertEquals(mapOf("build-times/gradle-profiler.json" to emptyMap<String, Any?>()), seriesOf("build-times.json"))
+    }
+
+    @Test
+    fun `should write an added section and show it in the overview given a sections entry`() {
+        writeSeries("vitals/play.json", """[ { "date": "2026-12-08", "commit": "aaa", "event": "schedule", "values": { "slow-cold-start": 2.5 } } ]""")
+
+        collect { it.sections.put("vitals.json", listOf("vitals/play.json")) }
+
+        assertEquals(listOf(2.5), seriesOf("vitals.json").getValue("vitals/play.json").getValue("slow-cold-start").map { (it["value"] as Number).toDouble() })
+        assertTrue(seriesOf("overview.json").containsKey("vitals/play.json"))
+        assertTrue(File(outputDir, "size.json").isFile)
+    }
+
+    @Test
+    fun `should fail naming the file given a section with the name of the CI file`() {
+        try {
+            collect { it.sections.put("ci.json", listOf("vitals/play.json")) }
+            fail("Expected the task to fail")
+        } catch (expected: GradleException) {
+            assertTrue(expected.message, expected.message.orEmpty().contains("ci.json twice"))
+        }
+    }
+
+    @Test
+    fun `should keep the default sections given a section added in the metrics block`() {
+        val project = ProjectBuilder.builder().withProjectDir(tempFolder.newFolder()).build()
+        project.pluginManager.apply("io.github.thomaskioko.gradle.plugins.metrics")
+        val extension = project.extensions.getByType(MetricsExtension::class.java)
+
+        extension.sections.put("vitals.json", listOf("vitals/play.json"))
+
+        val task = project.tasks.named("collectMetrics", CollectMetricsTask::class.java).get()
+        assertEquals(listOf("benchmarks.json", "size.json", "build-times.json", "vitals.json"), task.sections.get().keys.toList())
     }
 
     @Test

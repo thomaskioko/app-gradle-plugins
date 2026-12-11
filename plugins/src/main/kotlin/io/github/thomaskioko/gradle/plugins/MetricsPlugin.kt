@@ -56,6 +56,7 @@ public class MetricsPlugin : Plugin<Project> {
         extension.outputDir.convention(layout.buildDirectory.dir("metrics-site/data"))
         extension.ci.workflow.convention("ci.yml")
         extension.ci.branch.convention("main")
+        extension.sections.set(CollectMetricsTask.DEFAULT_SECTIONS)
         extension.ci.days.convention(365)
         extension.ci.cacheDir.convention(layout.projectDirectory.dir(".metrics-cache/ci"))
 
@@ -67,6 +68,8 @@ public class MetricsPlugin : Plugin<Project> {
             task.repository.set(extension.ci.repository)
             task.workflow.set(extension.ci.workflow)
             task.branch.set(extension.ci.branch)
+            task.sections.set(extension.sections)
+            task.workflowGroups.set(extension.ci.workflowGroups)
             task.days.set(extension.ci.days)
             task.cacheDir.set(extension.ci.cacheDir)
             task.githubToken.set(providers.environmentVariable("GITHUB_TOKEN"))

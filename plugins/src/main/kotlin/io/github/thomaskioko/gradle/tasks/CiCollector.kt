@@ -32,10 +32,25 @@ internal class CiCollector(
     private val clock: Clock = Clock.systemUTC(),
 ) {
 
-    internal fun collect(repository: String, workflow: String, branch: String, days: Int): List<Map<String, Any?>> {
+    internal fun collectWorkflows(repository: String, workflows: List<String>, days: Int): List<Map<String, Any?>> =
+        workflows.flatMap { collect(repository = repository, workflow = it, branch = null, days = days, withWorkflowName = true) }
+            .sortedBy { it["name"] as String }
+
+    internal fun collect(
+        repository: String,
+        workflow: String,
+        branch: String?,
+        days: Int,
+        withWorkflowName: Boolean = false,
+    ): List<Map<String, Any?>> {
         val createdFrom = LocalDate.now(clock).minusDays(days.toLong())
         return client.listRuns(repository = repository, workflow = workflow, branch = branch, createdFrom = createdFrom)
-            .flatMap { run -> (1..run.attempt).flatMap { attempt -> attemptEntries(repository = repository, run = run, attempt = attempt) } }
+            .flatMap { run ->
+                (1..run.attempt).flatMap { attempt ->
+                    attemptEntries(repository = repository, run = run, attempt = attempt)
+                        .map { if (withWorkflowName) it + ("name" to "${run.name} / ${it["name"]}") else it }
+                }
+            }
             .groupBy { it.getValue("name") as String }
             .toSortedMap()
             .map { (name, entries) ->
