@@ -20,7 +20,7 @@ import groovy.json.JsonSlurper
 import org.gradle.api.DefaultTask
 import org.gradle.api.GradleException
 import org.gradle.api.file.DirectoryProperty
-import org.gradle.api.provider.ListProperty
+import org.gradle.api.provider.MapProperty
 import org.gradle.api.provider.Property
 import org.gradle.api.tasks.Input
 import org.gradle.api.tasks.InputFiles
@@ -58,7 +58,10 @@ internal abstract class CollectMetricsTask : DefaultTask() {
     internal abstract val branch: Property<String>
 
     @get:Input
-    internal abstract val releaseWorkflows: ListProperty<String>
+    internal abstract val sections: MapProperty<String, List<String>>
+
+    @get:Input
+    internal abstract val workflowGroups: MapProperty<String, List<String>>
 
     @get:Input
     internal abstract val days: Property<Int>
@@ -72,14 +75,23 @@ internal abstract class CollectMetricsTask : DefaultTask() {
     @get:Internal
     internal abstract val githubToken: Property<String>
 
+    init {
+        sections.set(DEFAULT_SECTIONS)
+    }
+
     @TaskAction
     internal fun collect() {
+        val reserved = listOf(OVERVIEW, CI)
+        val names = reserved + sections.get().keys + workflowGroups.get().keys
+        names.groupingBy { it }.eachCount().filterValues { it > 1 }.keys.firstOrNull()?.let {
+            throw GradleException("metrics writes $it twice. Give each section and each workflow group its own file name, other than ${reserved.joinToString()}.")
+        }
         val root = seriesDir.asFile.orNull
         val generated = Instant.now().toString()
-        val series = SECTIONS.values.flatten().associateWith { readSeries(root, it) }
-        val (jobs, releaseJobs) = readJobs()
+        val series = sections.get().values.flatten().distinct().associateWith { readSeries(root, it) }
+        val (jobs, groupJobs) = readJobs()
 
-        SECTIONS.forEach { (section, paths) ->
+        sections.get().forEach { (section, paths) ->
             write(section, mapOf("generated" to generated, "series" to paths.associateWith(series::getValue)))
         }
         write(
@@ -90,21 +102,21 @@ internal abstract class CollectMetricsTask : DefaultTask() {
             ),
         )
         write(CI, mapOf("generated" to generated, "jobs" to jobs))
-        write(RELEASES, mapOf("generated" to generated, "jobs" to releaseJobs))
+        groupJobs.forEach { (file, jobs) -> write(file, mapOf("generated" to generated, "jobs" to jobs)) }
     }
 
-    private fun readJobs(): Pair<List<Map<String, Any?>>, List<Map<String, Any?>>> {
+    private fun readJobs(): Pair<List<Map<String, Any?>>, Map<String, List<Map<String, Any?>>>> {
         val token = githubToken.orNull?.takeIf(String::isNotBlank)
         val repository = repository.orNull
         if (token == null || repository == null) {
             val missing = if (token == null) "The GITHUB_TOKEN environment variable is not set" else "metrics.ci.repository is not set"
-            logger.warn("$missing. Writing $CI and $RELEASES without jobs.")
-            return emptyList<Map<String, Any?>>() to emptyList()
+            logger.warn("$missing. Writing $CI and the workflow group files without jobs.")
+            return emptyList<Map<String, Any?>>() to workflowGroups.get().mapValues { emptyList() }
         }
         return GitHubActionsClient(apiUrl = apiUrl.get(), token = token).use { client ->
             val collector = CiCollector(client = client, cacheDir = cacheDir.get().asFile)
             collector.collect(repository = repository, workflow = workflow.get(), branch = branch.get(), days = days.get()) to
-                collector.collectReleases(repository = repository, workflows = releaseWorkflows.get(), days = days.get())
+                workflowGroups.get().mapValues { (_, workflows) -> collector.collectWorkflows(repository = repository, workflows = workflows, days = days.get()) }
         }
     }
 
@@ -177,14 +189,13 @@ internal abstract class CollectMetricsTask : DefaultTask() {
     private fun notAList(file: File): Nothing =
         throw GradleException("${file.path} is not a list of entries with a date, a commit and values")
 
-    private companion object {
+    internal companion object {
         const val OVERVIEW = "overview.json"
         const val CI = "ci.json"
-        const val RELEASES = "releases.json"
         const val WEEKS_IN_OVERVIEW = 52L
         const val JSON_WHITESPACE = " \t\n\r"
 
-        val SECTIONS = linkedMapOf(
+        val DEFAULT_SECTIONS = linkedMapOf(
             "benchmarks.json" to listOf("performance/benchmarks.json", "performance/baseline-profile.json"),
             "size.json" to listOf("size/ios-framework.json", "size/ios-modules.json", "size/android.json", "performance/r8.json"),
             "build-times.json" to listOf("build-times/gradle-profiler.json"),

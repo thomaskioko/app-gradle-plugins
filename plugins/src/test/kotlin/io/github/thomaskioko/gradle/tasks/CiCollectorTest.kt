@@ -46,7 +46,7 @@ class CiCollectorTest {
         token: String? = TOKEN,
         repository: String? = "octo/app",
         days: Int = 30,
-        releaseWorkflows: List<String> = emptyList(),
+        workflowGroups: Map<String, List<String>> = emptyMap(),
     ) {
         val project = ProjectBuilder.builder().withProjectDir(tempFolder.newFolder()).build()
         val task = project.tasks.register("collectMetrics", CollectMetricsTask::class.java).get()
@@ -56,7 +56,7 @@ class CiCollectorTest {
         task.repository.set(repository)
         task.workflow.set("ci.yml")
         task.branch.set("main")
-        task.releaseWorkflows.set(releaseWorkflows)
+        task.workflowGroups.set(workflowGroups)
         task.days.set(days)
         task.githubToken.set(token)
         task.apiUrl.set(server?.url ?: "http://127.0.0.1:1")
@@ -121,7 +121,7 @@ class CiCollectorTest {
     }
 
     @Test
-    fun `should name each release job after its workflow and read runs on any branch given release workflows`() {
+    fun `should name each job after its workflow and read runs on any branch given a workflow group`() {
         FakeGitHub().use { github ->
             github.runsPage(page = 1, next = false)
             github.respond(
@@ -130,7 +130,7 @@ class CiCollectorTest {
             )
             github.jobs(runId = 201, attempt = 1, jobs = listOf(job(name = "build", createdAt = "2026-12-07T09:00:00Z", startedAt = "2026-12-07T09:00:05Z", completedAt = "2026-12-07T09:10:05Z")))
 
-            collect(github, releaseWorkflows = listOf("release-android.yml"))
+            collect(github, workflowGroups = mapOf("releases.json" to listOf("release-android.yml")))
 
             assertEquals(listOf("Release Android / build"), jobs("releases.json").map { it["name"] })
             assertEquals(emptyList<Any>(), jobs())
@@ -139,13 +139,12 @@ class CiCollectorTest {
     }
 
     @Test
-    fun `should write releases json without jobs given no release workflows`() {
+    fun `should write a workflow group file without jobs given no token`() {
         FakeGitHub().use { github ->
-            github.runsPage(page = 1, next = false)
-
-            collect(github)
+            collect(github, token = null, workflowGroups = mapOf("releases.json" to listOf("release-android.yml")))
 
             assertEquals(emptyList<Any>(), jobs("releases.json"))
+            assertEquals(emptyList<String>(), github.requests)
         }
     }
 

@@ -31,7 +31,8 @@ values shown above when you leave them out. The `ci {}` block is described in
 |---|---|
 | `seriesDir` | The folder that holds the series files, usually a checkout of the `metrics` branch. A folder or file that is missing gives an empty series |
 | `outputDir` | The folder that receives the section files |
-| `ci` | The workflow whose job times go to `ci.json`, and the release workflows whose job times go to `releases.json`. See [CI job times](#ci-job-times) |
+| `sections` | Which series files go into each section file. See [Section files](#section-files) |
+| `ci` | The workflow whose job times go to `ci.json`, and the workflow groups whose job times go to a file of each group. See [CI job times](#ci-job-times) |
 
 ## Series files
 
@@ -54,14 +55,26 @@ form. It writes no section file in that case.
 
 ## Section files
 
+`sections` starts with the three section files below. `put` adds a section, so a new series file
+needs no new plugin version:
+
+```kotlin
+metrics {
+    sections.put("vitals.json", listOf("vitals/play.json"))
+}
+```
+
+`set` replaces all of them. The task fails when two files would get the same name, or when a
+section or a workflow group is called `overview.json` or `ci.json`.
+
 | Section file | Series files it reads |
 |---|---|
 | `benchmarks.json` | `performance/benchmarks.json`, `performance/baseline-profile.json` |
 | `size.json` | `size/ios-framework.json`, `size/ios-modules.json`, `size/android.json`, `performance/r8.json` |
 | `build-times.json` | `build-times/gradle-profiler.json` |
-| `overview.json` | Every file above |
+| `overview.json` | Every series file of every section |
 
-Each of the four series section files has the time it was generated and one entry for each series
+Each section file and `overview.json` has the time it was generated and one entry for each series
 file. Each metric of a file lists its points, oldest first. `ci.json` has the time it was generated
 and a `jobs` list, described in [CI job times](#ci-job-times).
 
@@ -97,7 +110,7 @@ metrics {
         repository.set("thomaskioko/tv-maniac")
         workflow.set("ci.yml")
         branch.set("main")
-        releaseWorkflows.set(listOf("release-android.yml", "release-ios.yml"))
+        workflowGroups.put("releases.json", listOf("release-android.yml", "release-ios.yml"))
         days.set(365)
         cacheDir.set(layout.projectDirectory.dir(".metrics-cache/ci"))
     }
@@ -109,7 +122,7 @@ metrics {
 | `repository` | The repository, as `owner/name` | None |
 | `workflow` | The file name of the workflow | `ci.yml` |
 | `branch` | The branch whose runs the task reads | `main` |
-| `releaseWorkflows` | The workflows whose jobs go to `releases.json`, from runs on any branch or tag | None |
+| `workflowGroups` | Maps a file name to the workflows whose jobs go to that file, from runs on any branch or tag | None |
 | `days` | How many days back the task reads runs | `365` |
 | `cacheDir` | The folder that keeps one file for each finished run attempt | `.metrics-cache/ci` in the root project |
 
@@ -117,7 +130,7 @@ The task reads the token from the `GITHUB_TOKEN` environment variable. It never 
 a log or to a file. The task reads the API address from `GITHUB_API_URL`, which GitHub Actions sets,
 and uses `https://api.github.com` when the variable is not set.
 
-With no token, or with no `repository`, the task writes `ci.json` and `releases.json` with an empty `jobs` list and logs
+With no token, or with no `repository`, the task writes `ci.json` and each workflow group file with an empty `jobs` list and logs
 one warning. A local build works without a token.
 
 The task writes each finished run attempt to `cacheDir/{run id}-{attempt}.json` and reads that file
@@ -134,8 +147,8 @@ runs than it returns, the task fails with both numbers. Lower `days` in that cas
 `ci.json` has one entry for each job name, and one entry for each run attempt of that job, oldest
 first. `queuedSeconds` is the time between the creation of the job and its start. `durationSeconds`
 is the time between its start and its end. Both are `null` when the job has not reached that point.
-`releases.json` has the same shape. Each of its job names starts with the name of its workflow, as
-in `Release Android / build`, because release workflows often share job names.
+Each workflow group file has the same shape. Each of its job names starts with the name of its
+workflow, as in `Release Android / build`, because workflows often share job names.
 
 ```json
 {

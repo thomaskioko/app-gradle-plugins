@@ -32,7 +32,7 @@ internal class CiCollector(
     private val clock: Clock = Clock.systemUTC(),
 ) {
 
-    internal fun collectReleases(repository: String, workflows: List<String>, days: Int): List<Map<String, Any?>> =
+    internal fun collectWorkflows(repository: String, workflows: List<String>, days: Int): List<Map<String, Any?>> =
         workflows.flatMap { collect(repository = repository, workflow = it, branch = null, days = days, withWorkflowName = true) }
             .sortedBy { it["name"] as String }
 
