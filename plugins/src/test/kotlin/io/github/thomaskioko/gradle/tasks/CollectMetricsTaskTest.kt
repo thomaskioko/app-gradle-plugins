@@ -101,7 +101,12 @@ class CollectMetricsTaskTest {
             seriesOf("benchmarks.json"),
         )
         assertEquals(
-            mapOf("size/ios-framework.json" to emptyMap<String, Any?>(), "size/ios-modules.json" to emptyMap<String, Any?>()),
+            mapOf(
+                "size/ios-framework.json" to emptyMap<String, Any?>(),
+                "size/ios-modules.json" to emptyMap<String, Any?>(),
+                "size/android.json" to emptyMap<String, Any?>(),
+                "performance/r8.json" to emptyMap<String, Any?>(),
+            ),
             seriesOf("size.json"),
         )
         assertEquals(mapOf("build-times/gradle-profiler.json" to emptyMap<String, Any?>()), seriesOf("build-times.json"))
