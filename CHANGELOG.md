@@ -1,6 +1,10 @@
 Change Log
 ==========
 
+## 0.8.14 *(2026-12-11)*
+
+- Add `size/android.json` and `performance/r8.json` to the `size.json` file of the metrics plugin, so the metrics site can show the Android app size and the R8 class optimization score next to the iOS framework size [#252](https://github.com/thomaskioko/app-gradle-plugins/pull/252)
+
 ## 0.8.13 *(2026-12-10)*
 
 - Add the Gradle property `kotlin.explicitApi`. Explicit API mode stays strict, and `-Pkotlin.explicitApi=false` turns it off for one build, which gradle-profiler needs to apply an ABI change to a Kotlin file [#249](https://github.com/thomaskioko/app-gradle-plugins/pull/249)
