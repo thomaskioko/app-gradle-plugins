@@ -20,6 +20,7 @@ import com.android.build.api.dsl.TestOptions
 import io.github.thomaskioko.gradle.plugins.utils.androidApp
 import io.github.thomaskioko.gradle.plugins.utils.androidLibrary
 import org.gradle.api.Project
+import org.gradle.api.tasks.testing.Test
 
 /**
  * Applies the given configuration block to the active Android plugin's `testOptions`.
@@ -38,5 +39,12 @@ internal fun Project.configureTestOptions(block: TestOptions.() -> Unit) {
 
         plugins.hasPlugin("com.android.test") ->
             extensions.configure(TestExtension::class.java) { it.testOptions(block) }
+    }
+}
+
+internal fun Project.configureUnitTests() {
+    configureTestOptions {
+        unitTests.isIncludeAndroidResources = true
+        unitTests.all(Test::setupTests)
     }
 }

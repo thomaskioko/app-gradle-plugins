@@ -47,6 +47,13 @@ internal fun KotlinMultiplatformAndroidLibraryTarget.configureCommonAndroid(proj
     lint.configure(project)
 }
 
+@Suppress("UnstableApiUsage")
+internal fun KotlinMultiplatformAndroidLibraryTarget.includeAndroidResourcesInHostTests() {
+    withHostTest {
+        isIncludeAndroidResources = true
+    }
+}
+
 internal fun Lint.configure(project: Project) {
     lintConfig = project.rootDir.resolve("gradle/lint.xml")
 
