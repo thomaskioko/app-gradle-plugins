@@ -26,6 +26,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import java.io.File
+import java.io.FileNotFoundException
 import java.time.Instant
 
 class CollectMetricsTaskTest {
@@ -130,6 +131,16 @@ class CollectMetricsTaskTest {
         collect { it.sections.put("vitals.json", listOf("vitals/play\u0000.json")) }
 
         assertEquals(mapOf("vitals/play\u0000.json" to emptyMap<String, Any?>()), seriesOf("vitals.json"))
+    }
+
+    @Test
+    fun `should fail to write the file given a section name with a character no path allows`() {
+        try {
+            collect { it.sections.put("report\u0000.json", listOf("vitals/play.json")) }
+            fail("Expected the task to fail")
+        } catch (expected: FileNotFoundException) {
+            assertEquals("Invalid file path", expected.message)
+        }
     }
 
     @Test
