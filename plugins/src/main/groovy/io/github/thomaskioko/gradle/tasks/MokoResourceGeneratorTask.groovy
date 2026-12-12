@@ -127,7 +127,7 @@ abstract class MokoResourceGeneratorTask extends DefaultTask {
      * @return the sorted string keys, then the sorted plural keys.
      */
     Pair<List<String>, List<String>> readKeys(List<File> sources) {
-        List<String> contents = sources.collect { File source -> source.text }
+        List<String> contents = sources.collect { File source -> source.getText('UTF-8') }
         new Pair<List<String>, List<String>>(
             keysOf(contents, 'strings', 'StringResource'),
             keysOf(contents, 'plurals', 'PluralsResource'),

@@ -107,6 +107,12 @@ tasks.named<Groovydoc>("groovydoc") {
     link("https://docs.gradle.org/${gradle.gradleVersion}/javadoc/", "org.gradle.")
 }
 
+tasks.withType<AbstractArchiveTask>().named { it == "dokkaJavadocJar" }.configureEach {
+    from(tasks.named<Groovydoc>("groovydoc")) {
+        into("groovy")
+    }
+}
+
 val functionalTest = sourceSets.create("functionalTest")
 
 configurations[functionalTest.implementationConfigurationName]
