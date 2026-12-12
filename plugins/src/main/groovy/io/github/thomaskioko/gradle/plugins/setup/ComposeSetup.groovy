@@ -15,7 +15,7 @@
  */
 package io.github.thomaskioko.gradle.plugins.setup
 
-import io.github.thomaskioko.gradle.plugins.properties.ScaffoldPropertiesKt
+import io.github.thomaskioko.gradle.plugins.properties.ScaffoldProperties
 import org.gradle.api.Project
 import org.gradle.api.file.Directory
 import org.gradle.api.file.RegularFile
@@ -47,7 +47,7 @@ final class ComposeSetup {
         // https://issuetracker.google.com/issues/338842143
         compiler.includeSourceInformation.set(true)
 
-        if (ScaffoldPropertiesKt.scaffoldProperties(project).composeReports.get()) {
+        if (ScaffoldProperties.scaffoldProperties(project).composeReports.get()) {
             Provider<Directory> destination = project.layout.buildDirectory.map((Directory buildDirectory) -> buildDirectory.dir('reports').dir('compose'))
             compiler.metricsDestination.set(destination)
             compiler.reportsDestination.set(destination)

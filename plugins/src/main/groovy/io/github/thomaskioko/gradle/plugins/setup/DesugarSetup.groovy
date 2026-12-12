@@ -16,7 +16,7 @@
 package io.github.thomaskioko.gradle.plugins.setup
 
 import com.android.build.api.dsl.CompileOptions
-import io.github.thomaskioko.gradle.plugins.utils.VersionCatalogKt
+import io.github.thomaskioko.gradle.plugins.utils.VersionCatalog
 import org.gradle.api.Project
 import org.gradle.api.artifacts.MinimalExternalModuleDependency
 import org.gradle.api.provider.Provider
@@ -38,9 +38,9 @@ final class DesugarSetup {
      * @param compileOptions the {@code compileOptions} block of the Android extension to change.
      */
     static void configureCoreLibraryDesugaring(Project project, CompileOptions compileOptions) {
-        Provider<MinimalExternalModuleDependency> desugarLibrary = VersionCatalogKt.getDependencyOrNull(project, 'android-desugarJdkLibs')
+        Provider<MinimalExternalModuleDependency> desugarLibrary = VersionCatalog.getDependencyOrNull(project, 'android-desugarJdkLibs')
 
         compileOptions.coreLibraryDesugaringEnabled = desugarLibrary != null
-        VersionCatalogKt.addIfNotNull(project.dependencies, 'coreLibraryDesugaring', desugarLibrary)
+        VersionCatalog.addIfNotNull(project.dependencies, 'coreLibraryDesugaring', desugarLibrary)
     }
 }

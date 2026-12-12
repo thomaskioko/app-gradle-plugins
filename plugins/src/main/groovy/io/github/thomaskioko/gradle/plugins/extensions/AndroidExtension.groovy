@@ -31,8 +31,8 @@ import com.android.build.api.variant.HostTest
 import com.android.build.api.variant.Variant
 import io.github.thomaskioko.gradle.plugins.setup.AndroidTestSetup
 import io.github.thomaskioko.gradle.plugins.setup.ComposeSetup
-import io.github.thomaskioko.gradle.plugins.utils.GradlePropertiesExtensionsKt
-import io.github.thomaskioko.gradle.plugins.utils.VersionCatalogKt
+import io.github.thomaskioko.gradle.plugins.utils.GradlePropertiesExtensions
+import io.github.thomaskioko.gradle.plugins.utils.VersionCatalog
 import org.gradle.api.Action
 import org.gradle.api.Project
 
@@ -174,7 +174,7 @@ abstract class AndroidExtension {
 
         project.dependencies.add(
             'androidTestUtil',
-            VersionCatalogKt.getDependency(project, 'androidx-test-orchestrator'),
+            VersionCatalog.getDependency(project, 'androidx-test-orchestrator'),
         )
 
         configureAndroid((CommonExtension android) -> {
@@ -388,9 +388,9 @@ abstract class AndroidExtension {
     final void useRoborazzi() {
         project.plugins.apply('io.github.takahirom.roborazzi')
 
-        project.dependencies.add('testImplementation', VersionCatalogKt.getDependency(project, 'androidx-compose-ui-test'))
-        project.dependencies.add('testImplementation', VersionCatalogKt.getDependency(project, 'robolectric'))
-        project.dependencies.add('testRuntimeOnly', VersionCatalogKt.getDependency(project, 'roborazzi'))
+        project.dependencies.add('testImplementation', VersionCatalog.getDependency(project, 'androidx-compose-ui-test'))
+        project.dependencies.add('testImplementation', VersionCatalog.getDependency(project, 'robolectric'))
+        project.dependencies.add('testRuntimeOnly', VersionCatalog.getDependency(project, 'roborazzi'))
     }
 
     /**
@@ -410,9 +410,9 @@ abstract class AndroidExtension {
      * </pre>
      */
     final void useComposeTests() {
-        project.dependencies.add('testImplementation', VersionCatalogKt.getDependency(project, 'androidx-compose-ui-test'))
-        project.dependencies.add('testImplementation', VersionCatalogKt.getDependency(project, 'robolectric'))
-        project.dependencies.add('testRuntimeOnly', VersionCatalogKt.getDependency(project, 'androidx-compose-ui-test-manifest'))
+        project.dependencies.add('testImplementation', VersionCatalog.getDependency(project, 'androidx-compose-ui-test'))
+        project.dependencies.add('testImplementation', VersionCatalog.getDependency(project, 'robolectric'))
+        project.dependencies.add('testRuntimeOnly', VersionCatalog.getDependency(project, 'androidx-compose-ui-test-manifest'))
     }
 
     /**
@@ -458,10 +458,10 @@ abstract class AndroidExtension {
      *   skip adding the {@code baselineProfile} configuration dependency.
      */
     final void useBaselineProfile(Object benchmarkProject) {
-        if (!GradlePropertiesExtensionsKt.isDebugOnlyBuild(project)) {
+        if (!GradlePropertiesExtensions.isDebugOnlyBuild(project)) {
             project.plugins.apply('androidx.baselineprofile')
 
-            project.dependencies.add('runtimeOnly', VersionCatalogKt.getDependency(project, 'androidx-profileinstaller'))
+            project.dependencies.add('runtimeOnly', VersionCatalog.getDependency(project, 'androidx-profileinstaller'))
             if (benchmarkProject != null) {
                 project.dependencies.add('baselineProfile', benchmarkProject)
             }

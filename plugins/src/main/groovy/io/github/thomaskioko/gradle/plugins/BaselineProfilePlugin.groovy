@@ -24,7 +24,7 @@ import io.github.thomaskioko.gradle.plugins.extensions.AndroidExtension
 import io.github.thomaskioko.gradle.plugins.extensions.BaseExtension
 import io.github.thomaskioko.gradle.plugins.setup.DesugarSetup
 import io.github.thomaskioko.gradle.plugins.setup.LintSetup
-import io.github.thomaskioko.gradle.plugins.utils.GradlePropertiesExtensionsKt
+import io.github.thomaskioko.gradle.plugins.utils.GradlePropertiesExtensions
 import org.gradle.api.Action
 import org.gradle.api.Plugin
 import org.gradle.api.Project
@@ -76,7 +76,7 @@ final class BaselineProfilePlugin implements Plugin<Project> {
         LintSetup.configureCommonAndroid(target)
         basicTestConfiguration(target)
 
-        if (!GradlePropertiesExtensionsKt.isDebugOnlyBuild(target)) {
+        if (!GradlePropertiesExtensions.isDebugOnlyBuild(target)) {
             target.plugins.apply('androidx.baselineprofile')
             fullComponentsConfiguration(target)
         }

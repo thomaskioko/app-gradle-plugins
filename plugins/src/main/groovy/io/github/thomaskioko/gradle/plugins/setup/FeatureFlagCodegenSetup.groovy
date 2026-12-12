@@ -15,8 +15,8 @@
  */
 package io.github.thomaskioko.gradle.plugins.setup
 
-import io.github.thomaskioko.gradle.plugins.utils.DependencyExtensionsKt
-import io.github.thomaskioko.gradle.plugins.utils.VersionCatalogKt
+import io.github.thomaskioko.gradle.plugins.utils.DependencyExtensions
+import io.github.thomaskioko.gradle.plugins.utils.VersionCatalog
 import org.gradle.api.Project
 
 /**
@@ -53,7 +53,7 @@ final class FeatureFlagCodegenSetup {
         }
 
         KspSetup.setupKsp(project)
-        DependencyExtensionsKt.addImplementationDependency(project, VersionCatalogKt.getDependency(project, 'codegen-featureflag-annotations'))
-        DependencyExtensionsKt.addKspDependencyForAllTargets(project, VersionCatalogKt.getDependency(project, 'codegen-featureflag-processor'))
+        DependencyExtensions.addImplementationDependency(project, VersionCatalog.getDependency(project, 'codegen-featureflag-annotations'))
+        DependencyExtensions.addKspDependencyForAllTargets(project, VersionCatalog.getDependency(project, 'codegen-featureflag-processor'))
     }
 }

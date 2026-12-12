@@ -136,14 +136,13 @@ abstract class ReleaseTask extends DefaultTask {
         }
 
         String content = file.getText('UTF-8')
-        Versioning versioning = Versioning.INSTANCE
-        String currentVersion = versioning.parseVersion(content, file.path)
-        int currentBuild = versioning.parseBuildNumber(content, file.path)
+        String currentVersion = Versioning.parseVersion(content, file.path)
+        int currentBuild = Versioning.parseBuildNumber(content, file.path)
         String type = bumpType.get()
         String branch = currentBranch()
 
         if (type == 'beta') {
-            int newBuild = versioning.nextBeta(currentVersion, currentBuild)
+            int newBuild = Versioning.nextBeta(currentVersion, currentBuild)
 
             if (dryRun.get()) {
                 lifecycle("${currentVersion} beta (BUILD_NUMBER = ${currentBuild} -> ${newBuild})")
@@ -151,7 +150,7 @@ abstract class ReleaseTask extends DefaultTask {
                 return
             }
 
-            versioning.writeVersionFile(file, content, currentVersion, newBuild)
+            Versioning.writeVersionFile(file, content, currentVersion, newBuild)
             git('add', file.absolutePath)
             git('commit', '-m', "chore: bump beta build number to ${newBuild}".toString())
             git('push', 'origin', branch)
@@ -162,8 +161,8 @@ abstract class ReleaseTask extends DefaultTask {
         }
 
         boolean isBeta = beta.get()
-        String newVersion = versioning.bump(currentVersion, type)
-        int newBuild = versioning.compute(newVersion)
+        String newVersion = Versioning.bump(currentVersion, type)
+        int newBuild = Versioning.compute(newVersion)
         String tag = buildTag(newVersion, isBeta, branch)
 
         runChecks(FilesKt.toRelativeString(file, projectDir.get().asFile), tag, isBeta, branch)
@@ -178,7 +177,7 @@ abstract class ReleaseTask extends DefaultTask {
             return
         }
 
-        versioning.writeVersionFile(file, content, newVersion, newBuild)
+        Versioning.writeVersionFile(file, content, newVersion, newBuild)
 
         File changelog = changelogFile.get().asFile
         generateChangelog(changelog, tag)

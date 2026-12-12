@@ -19,8 +19,8 @@ import com.diffplug.gradle.spotless.FormatExtension
 import com.diffplug.gradle.spotless.KotlinExtension
 import com.diffplug.gradle.spotless.KotlinGradleExtension
 import com.diffplug.gradle.spotless.SpotlessExtension
-import io.github.thomaskioko.gradle.plugins.properties.ScaffoldPropertiesKt
-import io.github.thomaskioko.gradle.plugins.utils.VersionCatalogKt
+import io.github.thomaskioko.gradle.plugins.properties.ScaffoldProperties
+import io.github.thomaskioko.gradle.plugins.utils.VersionCatalog
 import kotlin.text.StringsKt
 import org.gradle.api.GradleException
 import org.gradle.api.Plugin
@@ -80,7 +80,7 @@ final class SpotlessPlugin implements Plugin<Project> {
         }
 
         project.afterEvaluate((Project evaluated) -> {
-            String ktlintVersion = VersionCatalogKt.getLibs(project).findVersion('ktlint').get().requiredVersion
+            String ktlintVersion = VersionCatalog.getLibs(project).findVersion('ktlint').get().requiredVersion
             List<String> customRuleSets = readCustomKtlintRuleSets(project)
 
             project.extensions.configure(SpotlessExtension, (SpotlessExtension extension) -> {
@@ -129,7 +129,7 @@ final class SpotlessPlugin implements Plugin<Project> {
                 }
             }
         }
-        if (!ScaffoldPropertiesKt.scaffoldProperties(project).enableLintRules.get()) {
+        if (!ScaffoldProperties.scaffoldProperties(project).enableLintRules.get()) {
             return moduleRuleSets
         }
         return [lintRulesCoordinate()] + moduleRuleSets

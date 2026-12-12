@@ -45,8 +45,7 @@ tasks.register("publishLocal") {
 
 tasks.register("dokkaAll") {
     group = "documentation"
-    description = "Generate the API reference for the plugins, lint-rules and codegen builds, and Groovydoc for the Groovy classes."
-    dependsOn(gradle.includedBuild("plugins").task(":dokkaGenerate"))
+    description = "Generate the Groovydoc for the plugins build and the Dokka API reference for the lint-rules and codegen builds."
     dependsOn(gradle.includedBuild("plugins").task(":groovydoc"))
     dependsOn(gradle.includedBuild("lint-rules").task(":dokkaGenerate"))
     dependsOn(gradle.includedBuild("codegen").task(":dokkaGenerate"))

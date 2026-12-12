@@ -66,21 +66,20 @@ abstract class BumpVersionTask extends DefaultTask {
         }
 
         String content = file.getText('UTF-8')
-        Versioning versioning = Versioning.INSTANCE
-        String currentVersion = versioning.parseVersion(content, file.path)
-        int currentBuild = versioning.parseBuildNumber(content, file.path)
+        String currentVersion = Versioning.parseVersion(content, file.path)
+        int currentBuild = Versioning.parseBuildNumber(content, file.path)
         String type = bumpType.get()
 
         if (type == 'beta') {
-            int newBuild = versioning.nextBeta(currentVersion, currentBuild)
-            versioning.writeVersionFile(file, content, currentVersion, newBuild)
+            int newBuild = Versioning.nextBeta(currentVersion, currentBuild)
+            Versioning.writeVersionFile(file, content, currentVersion, newBuild)
 
-            int betaIteration = newBuild - versioning.compute(currentVersion)
+            int betaIteration = newBuild - Versioning.compute(currentVersion)
             logger.lifecycle("${currentVersion} beta ${betaIteration} (BUILD_NUMBER = ${currentBuild} -> ${newBuild})".toString())
         } else {
-            String newVersion = versioning.bump(currentVersion, type)
-            int newBuild = versioning.compute(newVersion)
-            versioning.writeVersionFile(file, content, newVersion, newBuild)
+            String newVersion = Versioning.bump(currentVersion, type)
+            int newBuild = Versioning.compute(newVersion)
+            Versioning.writeVersionFile(file, content, newVersion, newBuild)
 
             logger.lifecycle("${currentVersion} -> ${newVersion} (BUILD_NUMBER = ${newBuild})".toString())
         }

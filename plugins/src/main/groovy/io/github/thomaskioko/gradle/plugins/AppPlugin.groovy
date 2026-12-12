@@ -26,11 +26,10 @@ import io.github.thomaskioko.gradle.plugins.extensions.AppExtension
 import io.github.thomaskioko.gradle.plugins.extensions.BaseExtension
 import io.github.thomaskioko.gradle.plugins.properties.PropertyKeys
 import io.github.thomaskioko.gradle.plugins.properties.ScaffoldProperties
-import io.github.thomaskioko.gradle.plugins.properties.ScaffoldPropertiesKt
 import io.github.thomaskioko.gradle.plugins.setup.SetupDependencyGuard
-import io.github.thomaskioko.gradle.plugins.utils.AndroidDisableTasksKt
-import io.github.thomaskioko.gradle.plugins.utils.GradlePropertiesExtensionsKt
-import io.github.thomaskioko.gradle.plugins.utils.VersionCatalogKt
+import io.github.thomaskioko.gradle.plugins.utils.AndroidDisableTasks
+import io.github.thomaskioko.gradle.plugins.utils.GradlePropertiesExtensions
+import io.github.thomaskioko.gradle.plugins.utils.VersionCatalog
 import io.github.thomaskioko.gradle.tasks.release.BumpVersionTask
 import io.github.thomaskioko.gradle.tasks.release.ReleaseTask
 import kotlin.io.FilesKt
@@ -83,11 +82,11 @@ abstract class AppPlugin implements Plugin<Project> {
 
         target.extensions.getByType(BaseExtension).extensions.create('app', AppExtension)
 
-        if (!GradlePropertiesExtensionsKt.isDebugOnlyBuild(target)) {
+        if (!GradlePropertiesExtensions.isDebugOnlyBuild(target)) {
             SetupDependencyGuard.setupDependencyGuard(target, 'releaseRuntimeClasspath')
         }
 
-        ScaffoldProperties properties = ScaffoldPropertiesKt.scaffoldProperties(target)
+        ScaffoldProperties properties = ScaffoldProperties.scaffoldProperties(target)
 
         File versionFile = new File(target.rootDir, 'version.txt')
         target.tasks.register('bumpVersion', BumpVersionTask, (BumpVersionTask task) -> {
@@ -110,7 +109,7 @@ abstract class AppPlugin implements Plugin<Project> {
         target.extensions.configure(ApplicationExtension, (ApplicationExtension android) -> {
             android.buildFeatures.buildConfig = true
 
-            Map<String, String> versionProps = VersionCatalogKt.parseKeyValueFile(target, 'version.txt')
+            Map<String, String> versionProps = VersionCatalog.parseKeyValueFile(target, 'version.txt')
             String resolvedVersionName = versionProps.get('VERSION_NUMBER')
             if (resolvedVersionName == null) {
                 throw new IllegalArgumentException('VERSION_NUMBER not found in version.txt. Ensure version.txt exists at the project root.')
@@ -177,7 +176,7 @@ abstract class AppPlugin implements Plugin<Project> {
         })
 
         target.extensions.configure(AndroidComponentsExtension, (AndroidComponentsExtension components) -> {
-            if (GradlePropertiesExtensionsKt.isDebugOnlyBuild(target)) {
+            if (GradlePropertiesExtensions.isDebugOnlyBuild(target)) {
                 Action<VariantBuilder> debugOnly = (VariantBuilder variant) -> {
                     variant.enable = variant.buildType == 'debug'
                 }
@@ -220,6 +219,6 @@ abstract class AppPlugin implements Plugin<Project> {
             components.onVariants(components.selector().withBuildType('release'), stripMetadata)
         })
 
-        AndroidDisableTasksKt.disableAndroidApplicationTasks(target)
+        AndroidDisableTasks.disableAndroidApplicationTasks(target)
     }
 }

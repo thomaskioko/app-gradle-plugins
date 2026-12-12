@@ -24,9 +24,9 @@ import com.android.build.api.variant.HostTest
 import com.android.build.api.variant.Variant
 import io.github.thomaskioko.gradle.plugins.setup.LintSetup
 import io.github.thomaskioko.gradle.plugins.setup.TestSetup
-import io.github.thomaskioko.gradle.plugins.utils.ExtensionsKt
-import io.github.thomaskioko.gradle.plugins.utils.KmpDisableTasksKt
-import io.github.thomaskioko.gradle.plugins.utils.VersionCatalogKt
+import io.github.thomaskioko.gradle.plugins.utils.Extensions
+import io.github.thomaskioko.gradle.plugins.utils.KmpDisableTasks
+import io.github.thomaskioko.gradle.plugins.utils.VersionCatalog
 import io.github.thomaskioko.gradle.tasks.CopyMokoResourceBundlesTask
 import kotlin.text.StringsKt
 import org.gradle.api.Action
@@ -107,8 +107,8 @@ abstract class KotlinMultiplatformPlugin implements Plugin<Project> {
                 LintSetup.includeAndroidResourcesInHostTests(androidTarget)
             }
 
-            Provider<MinimalExternalModuleDependency> desugarLibrary = VersionCatalogKt.getDependencyOrNull(target, 'android-desugarJdkLibs')
-            VersionCatalogKt.addIfNotNull(target.dependencies, 'coreLibraryDesugaring', desugarLibrary)
+            Provider<MinimalExternalModuleDependency> desugarLibrary = VersionCatalog.getDependencyOrNull(target, 'android-desugarJdkLibs')
+            VersionCatalog.addIfNotNull(target.dependencies, 'coreLibraryDesugaring', desugarLibrary)
             androidTarget.enableCoreLibraryDesugaring = desugarLibrary != null
         }
 
@@ -120,7 +120,7 @@ abstract class KotlinMultiplatformPlugin implements Plugin<Project> {
         multiplatform.targets.withType(KotlinNativeTarget).configureEach((KotlinNativeTarget nativeTarget) -> {
             nativeTarget.binaries.configureEach((NativeBinary framework) -> {
                 framework.linkerOpts('-lsqlite3')
-                framework.binaryOption('bundleId', ExtensionsKt.getPackageNameProvider(target).get())
+                framework.binaryOption('bundleId', Extensions.getPackageNameProvider(target).get())
             })
 
             nativeTarget.compilations.configureEach((KotlinNativeCompilation compilation) -> {
@@ -137,7 +137,7 @@ abstract class KotlinMultiplatformPlugin implements Plugin<Project> {
         })
 
         KotlinProjectExtension kotlin = (KotlinProjectExtension) target.extensions.getByName('kotlin')
-        ExtensionsKt.configureCompilerOptions(kotlin, (KotlinCommonCompilerOptions options) -> {
+        Extensions.configureCompilerOptions(kotlin, (KotlinCommonCompilerOptions options) -> {
             options.freeCompilerArgs.add('-Xexpect-actual-classes')
             options.optIn.add('kotlin.time.ExperimentalTime')
         })
@@ -148,7 +148,7 @@ abstract class KotlinMultiplatformPlugin implements Plugin<Project> {
         configureMultiplatformTests(target)
         configureAndroidHostTests(target)
         configureTestManifestPlaceholders(target)
-        KmpDisableTasksKt.disableMultiplatformTasks(target)
+        KmpDisableTasks.disableMultiplatformTasks(target)
 
         configureMokoResourceBundleCopy(target)
     }
@@ -184,7 +184,7 @@ abstract class KotlinMultiplatformPlugin implements Plugin<Project> {
             testTarget.compilations.configureEach((KotlinCompilation<?> compilation) -> {
                 if (StringsKt.contains(compilation.name, 'test', true)) {
                     String aggregateTaskName = testTarget.name == 'iosSimulatorArm64' ? BasePlugin.IOS_TEST : BasePlugin.LINUX_TEST
-                    String testTaskName = testTarget.name + ExtensionsKt.capitalizeFirst(compilation.name)
+                    String testTaskName = testTarget.name + Extensions.capitalizeFirst(compilation.name)
                     project.tasks.named(aggregateTaskName).configure((Task task) -> {
                         task.dependsOn(testTaskName)
                     })

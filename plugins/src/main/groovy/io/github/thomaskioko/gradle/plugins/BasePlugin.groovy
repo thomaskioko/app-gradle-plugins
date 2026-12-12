@@ -17,9 +17,9 @@ package io.github.thomaskioko.gradle.plugins
 
 import io.github.thomaskioko.gradle.plugins.extensions.BaseExtension
 import io.github.thomaskioko.gradle.plugins.graph.Graph
-import io.github.thomaskioko.gradle.plugins.properties.ScaffoldPropertiesKt
-import io.github.thomaskioko.gradle.plugins.utils.ExtensionsKt
-import io.github.thomaskioko.gradle.plugins.utils.VersionCatalogKt
+import io.github.thomaskioko.gradle.plugins.properties.ScaffoldProperties
+import io.github.thomaskioko.gradle.plugins.utils.Extensions
+import io.github.thomaskioko.gradle.plugins.utils.VersionCatalog
 import kotlin.text.StringsKt
 import org.gradle.api.JavaVersion
 import org.gradle.api.Plugin
@@ -102,7 +102,7 @@ abstract class BasePlugin implements Plugin<Project> {
         target.plugins.apply('io.github.thomaskioko.gradle.plugins.spotless')
         target.plugins.apply('com.autonomousapps.dependency-analysis')
 
-        ScaffoldPropertiesKt.scaffoldProperties(target)
+        ScaffoldProperties.scaffoldProperties(target)
         target.extensions.create('scaffold', BaseExtension)
 
         makeJarsReproducible(target)
@@ -134,27 +134,27 @@ abstract class BasePlugin implements Plugin<Project> {
     private static void configureJava(Project project) {
         project.extensions.configure(JavaPluginExtension, (JavaPluginExtension java) -> {
             java.toolchain((JavaToolchainSpec toolchain) -> {
-                toolchain.languageVersion.set(VersionCatalogKt.getJavaToolchainVersion(project))
+                toolchain.languageVersion.set(VersionCatalog.getJavaToolchainVersion(project))
                 toolchain.vendor.set(JvmVendorSpec.AZUL)
             })
         })
     }
 
     private static void configureKotlin(Project project) {
-        boolean explicitApiEnabled = ScaffoldPropertiesKt.scaffoldProperties(project).explicitApi.get()
+        boolean explicitApiEnabled = ScaffoldProperties.scaffoldProperties(project).explicitApi.get()
         KotlinProjectExtension kotlin = (KotlinProjectExtension) project.extensions.getByName('kotlin')
 
         kotlin.explicitApi = explicitApiEnabled ? ExplicitApiMode.Strict : ExplicitApiMode.Disabled
 
         kotlin.jvmToolchain((JavaToolchainSpec toolchain) -> {
-            toolchain.languageVersion.set(VersionCatalogKt.getJavaToolchainVersion(project))
+            toolchain.languageVersion.set(VersionCatalog.getJavaToolchainVersion(project))
             toolchain.vendor.set(JvmVendorSpec.AZUL)
         })
 
         boolean isAndroid = kotlin instanceof KotlinAndroidProjectExtension
 
-        ExtensionsKt.configureCompilerOptions(kotlin, (KotlinCommonCompilerOptions options) -> {
-            String languageVersion = VersionCatalogKt.getVersionOrNull(project, 'kotlin-language')
+        Extensions.configureCompilerOptions(kotlin, (KotlinCommonCompilerOptions options) -> {
+            String languageVersion = VersionCatalog.getVersionOrNull(project, 'kotlin-language')
             KotlinVersion version = languageVersion == null ? KotlinVersion.getDEFAULT() : KotlinVersion.fromVersion(languageVersion)
             options.languageVersion.set(version)
 
@@ -171,7 +171,7 @@ abstract class BasePlugin implements Plugin<Project> {
 
             if (options instanceof KotlinJvmCompilerOptions) {
                 KotlinJvmCompilerOptions jvmOptions = (KotlinJvmCompilerOptions) options
-                jvmOptions.jvmTarget.set(VersionCatalogKt.getJvmTarget(project))
+                jvmOptions.jvmTarget.set(VersionCatalog.getJvmTarget(project))
 
                 jvmOptions.freeCompilerArgs.addAll(
                     '-jvm-default=enable',
@@ -180,7 +180,7 @@ abstract class BasePlugin implements Plugin<Project> {
 
                 if (!isAndroid) {
                     jvmOptions.freeCompilerArgs.add(
-                        VersionCatalogKt.getJavaTargetVersion(project).map((JavaVersion javaVersion) -> '-Xjdk-release=' + javaVersion.majorVersion),
+                        VersionCatalog.getJavaTargetVersion(project).map((JavaVersion javaVersion) -> '-Xjdk-release=' + javaVersion.majorVersion),
                     )
                 }
             }
