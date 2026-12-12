@@ -19,8 +19,8 @@ import java.io.File
 
 internal object Versioning {
 
-    public val VERSION_REGEX: Regex = Regex("""VERSION_NUMBER\s*=\s*(\S+)""")
-    public val BUILD_REGEX: Regex = Regex("""BUILD_NUMBER\s*=\s*(\S+)""")
+    internal val VERSION_REGEX: Regex = Regex("""VERSION_NUMBER\s*=\s*(\S+)""")
+    internal val BUILD_REGEX: Regex = Regex("""BUILD_NUMBER\s*=\s*(\S+)""")
 
     public fun compute(versionName: String): Int {
         val (major, minor, patch) = parseSemver(versionName)
