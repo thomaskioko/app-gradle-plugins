@@ -17,6 +17,7 @@ package io.github.thomaskioko.gradle.plugins
 
 import io.github.thomaskioko.gradle.plugins.extensions.BuildConfigExtension
 import io.github.thomaskioko.gradle.tasks.BuildConfigGeneratorTask
+import kotlin.text.StringsKt
 import org.gradle.api.Plugin
 import org.gradle.api.Project
 import org.gradle.api.plugins.AppliedPlugin
@@ -90,7 +91,7 @@ final class BuildConfigGeneratorPlugin implements Plugin<Project> {
 
         target.afterEvaluate { Project project ->
             String pkg = extension.packageName.orNull
-            if (pkg == null || pkg.isBlank()) {
+            if (pkg == null || StringsKt.isBlank(pkg)) {
                 project.logger.warn(
                     [
                         '⚠️  BuildConfig plugin: packageName is not set!',
