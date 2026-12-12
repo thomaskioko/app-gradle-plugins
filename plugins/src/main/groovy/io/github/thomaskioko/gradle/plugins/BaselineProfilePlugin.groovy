@@ -22,8 +22,8 @@ import com.android.build.api.variant.TestAndroidComponentsExtension
 import com.android.build.api.variant.TestVariant
 import io.github.thomaskioko.gradle.plugins.extensions.AndroidExtension
 import io.github.thomaskioko.gradle.plugins.extensions.BaseExtension
-import io.github.thomaskioko.gradle.plugins.setup.DesugarSetupKt
-import io.github.thomaskioko.gradle.plugins.setup.LintSetupKt
+import io.github.thomaskioko.gradle.plugins.setup.DesugarSetup
+import io.github.thomaskioko.gradle.plugins.setup.LintSetup
 import io.github.thomaskioko.gradle.plugins.utils.GradlePropertiesExtensionsKt
 import org.gradle.api.Action
 import org.gradle.api.Plugin
@@ -73,7 +73,7 @@ final class BaselineProfilePlugin implements Plugin<Project> {
 
         target.extensions.getByType(BaseExtension).extensions.create('benchmark', AndroidExtension)
 
-        LintSetupKt.configureCommonAndroid(target)
+        LintSetup.configureCommonAndroid(target)
         basicTestConfiguration(target)
 
         if (!GradlePropertiesExtensionsKt.isDebugOnlyBuild(target)) {
@@ -86,7 +86,7 @@ final class BaselineProfilePlugin implements Plugin<Project> {
         project.extensions.configure(TestExtension, (TestExtension extension) -> {
             extension.defaultConfig.testInstrumentationRunner = 'androidx.test.runner.AndroidJUnitRunner'
             extension.targetProjectPath = ':app'
-            DesugarSetupKt.configureCoreLibraryDesugaring(project, extension.compileOptions)
+            DesugarSetup.configureCoreLibraryDesugaring(project, extension.compileOptions)
             extension.defaultConfig.testInstrumentationRunnerArguments.put('androidx.benchmark.suppressErrors', 'EMULATOR')
         })
     }

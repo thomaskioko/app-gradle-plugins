@@ -29,8 +29,8 @@ import com.android.build.api.variant.HasDeviceTests
 import com.android.build.api.variant.HasHostTests
 import com.android.build.api.variant.HostTest
 import com.android.build.api.variant.Variant
-import io.github.thomaskioko.gradle.plugins.setup.AndroidTestSetupKt
-import io.github.thomaskioko.gradle.plugins.setup.ComposeSetupKt
+import io.github.thomaskioko.gradle.plugins.setup.AndroidTestSetup
+import io.github.thomaskioko.gradle.plugins.setup.ComposeSetup
 import io.github.thomaskioko.gradle.plugins.utils.GradlePropertiesExtensionsKt
 import io.github.thomaskioko.gradle.plugins.utils.VersionCatalogKt
 import org.gradle.api.Action
@@ -184,7 +184,7 @@ abstract class AndroidExtension {
             android.defaultConfig.testInstrumentationRunnerArguments.put('clearPackageData', Boolean.toString(clearPackageData))
         })
 
-        AndroidTestSetupKt.applyTestOptions(project, (TestOptions options) -> {
+        AndroidTestSetup.applyTestOptions(project, (TestOptions options) -> {
             options.animationsDisabled = true
             options.execution = 'ANDROIDX_TEST_ORCHESTRATOR'
         })
@@ -309,7 +309,7 @@ abstract class AndroidExtension {
      * </pre>
      */
     final void useCompose() {
-        ComposeSetupKt.setupCompose(project)
+        ComposeSetup.setupCompose(project)
     }
 
     /**
@@ -588,7 +588,7 @@ abstract class AndroidExtension {
      *   {@code google}).
      */
     final void useManagedDevices(String deviceName, String device, int apiLevel, String systemImageSource) {
-        AndroidTestSetupKt.applyTestOptions(project, (TestOptions options) -> {
+        AndroidTestSetup.applyTestOptions(project, (TestOptions options) -> {
             options.managedDevices.allDevices.register(deviceName, ManagedVirtualDevice, (ManagedVirtualDevice virtualDevice) -> {
                 virtualDevice.device = device
                 virtualDevice.apiLevel = apiLevel

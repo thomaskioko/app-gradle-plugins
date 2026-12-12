@@ -15,7 +15,7 @@
  */
 package io.github.thomaskioko.gradle.plugins.extensions
 
-import io.github.thomaskioko.gradle.plugins.setup.LintSetupKt
+import io.github.thomaskioko.gradle.plugins.setup.LintSetup
 import org.gradle.api.Project
 
 /**
@@ -63,6 +63,6 @@ abstract class JvmExtension {
     final void useAndroidLint() {
         project.plugins.apply('com.android.lint')
 
-        LintSetupKt.setupStandaloneLint(project)
+        LintSetup.setupStandaloneLint(project)
     }
 }

@@ -22,8 +22,8 @@ import com.android.build.api.variant.HasDeviceTests
 import com.android.build.api.variant.HasHostTests
 import com.android.build.api.variant.HostTest
 import com.android.build.api.variant.Variant
-import io.github.thomaskioko.gradle.plugins.setup.LintSetupKt
-import io.github.thomaskioko.gradle.plugins.setup.TestSetupKt
+import io.github.thomaskioko.gradle.plugins.setup.LintSetup
+import io.github.thomaskioko.gradle.plugins.setup.TestSetup
 import io.github.thomaskioko.gradle.plugins.utils.ExtensionsKt
 import io.github.thomaskioko.gradle.plugins.utils.KmpDisableTasksKt
 import io.github.thomaskioko.gradle.plugins.utils.VersionCatalogKt
@@ -99,12 +99,12 @@ abstract class KotlinMultiplatformPlugin implements Plugin<Project> {
 
         KotlinMultiplatformAndroidLibraryTarget androidTarget = multiplatform.extensions.findByType(KotlinMultiplatformAndroidLibraryTarget)
         if (androidTarget != null) {
-            LintSetupKt.configureCommonAndroid(androidTarget, target)
+            LintSetup.configureCommonAndroid(androidTarget, target)
 
             boolean hasCommonTest = target.file('src/commonTest').exists()
             boolean hasAndroidHostTest = target.file('src/androidHostTest').exists()
             if (hasCommonTest || hasAndroidHostTest) {
-                LintSetupKt.includeAndroidResourcesInHostTests(androidTarget)
+                LintSetup.includeAndroidResourcesInHostTests(androidTarget)
             }
 
             Provider<MinimalExternalModuleDependency> desugarLibrary = VersionCatalogKt.getDependencyOrNull(target, 'android-desugarJdkLibs')
@@ -143,7 +143,7 @@ abstract class KotlinMultiplatformPlugin implements Plugin<Project> {
         })
 
         target.tasks.withType(Test).configureEach((Test task) -> {
-            TestSetupKt.setupTests(task)
+            TestSetup.setupTests(task)
         })
         configureMultiplatformTests(target)
         configureAndroidHostTests(target)

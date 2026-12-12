@@ -27,9 +27,9 @@ import com.android.build.api.variant.Variant
 import com.android.build.api.variant.VariantBuilder
 import io.github.thomaskioko.gradle.plugins.extensions.AndroidExtension
 import io.github.thomaskioko.gradle.plugins.extensions.BaseExtension
-import io.github.thomaskioko.gradle.plugins.setup.AndroidTestSetupKt
-import io.github.thomaskioko.gradle.plugins.setup.DesugarSetupKt
-import io.github.thomaskioko.gradle.plugins.setup.LintSetupKt
+import io.github.thomaskioko.gradle.plugins.setup.AndroidTestSetup
+import io.github.thomaskioko.gradle.plugins.setup.DesugarSetup
+import io.github.thomaskioko.gradle.plugins.setup.LintSetup
 import io.github.thomaskioko.gradle.plugins.utils.AndroidDisableTasksKt
 import io.github.thomaskioko.gradle.plugins.utils.ExtensionsKt
 import io.github.thomaskioko.gradle.plugins.utils.VersionCatalogKt
@@ -96,7 +96,7 @@ abstract class AndroidPlugin implements Plugin<Project> {
     }
 
     private static void configureUnitTests(Project project) {
-        AndroidTestSetupKt.configureUnitTests(project)
+        AndroidTestSetup.configureUnitTests(project)
 
         AndroidComponentsExtension components = project.extensions.getByType(AndroidComponentsExtension)
         Action<Variant> linuxTestWiring = (Variant variant) -> {
@@ -123,7 +123,7 @@ abstract class AndroidPlugin implements Plugin<Project> {
     private static void androidSetup(Project project) {
         boolean isLibrary = project.plugins.hasPlugin('com.android.library')
 
-        LintSetupKt.configureCommonAndroid(project)
+        LintSetup.configureCommonAndroid(project)
 
         DefaultConfig defaultConfig = project.extensions.getByType(CommonExtension).defaultConfig
         if (defaultConfig instanceof ApplicationDefaultConfig) {
@@ -142,7 +142,7 @@ abstract class AndroidPlugin implements Plugin<Project> {
     }
 
     private static void configureCompileOptions(Project project, CompileOptions options) {
-        DesugarSetupKt.configureCoreLibraryDesugaring(project, options)
+        DesugarSetup.configureCoreLibraryDesugaring(project, options)
         options.sourceCompatibility = VersionCatalogKt.getJavaTargetVersion(project).get()
         options.targetCompatibility = VersionCatalogKt.getJavaTargetVersion(project).get()
     }

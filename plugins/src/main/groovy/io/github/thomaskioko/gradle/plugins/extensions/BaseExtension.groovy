@@ -21,13 +21,13 @@ import com.android.build.api.dsl.Lint
 import com.autonomousapps.DependencyAnalysisSubExtension
 import com.autonomousapps.extension.Issue
 import com.autonomousapps.extension.ProjectIssueHandler
-import io.github.thomaskioko.gradle.plugins.setup.AndroidTestSetupKt
-import io.github.thomaskioko.gradle.plugins.setup.CodegenSetupKt
-import io.github.thomaskioko.gradle.plugins.setup.FeatureFlagCodegenSetupKt
-import io.github.thomaskioko.gradle.plugins.setup.KotlinInjectSetupKt
-import io.github.thomaskioko.gradle.plugins.setup.MetroSetupKt
-import io.github.thomaskioko.gradle.plugins.setup.SerializationSetupKt
-import io.github.thomaskioko.gradle.plugins.setup.SetupDependencyGuardKt
+import io.github.thomaskioko.gradle.plugins.setup.AndroidTestSetup
+import io.github.thomaskioko.gradle.plugins.setup.CodegenSetup
+import io.github.thomaskioko.gradle.plugins.setup.FeatureFlagCodegenSetup
+import io.github.thomaskioko.gradle.plugins.setup.KotlinInjectSetup
+import io.github.thomaskioko.gradle.plugins.setup.MetroSetup
+import io.github.thomaskioko.gradle.plugins.setup.SerializationSetup
+import io.github.thomaskioko.gradle.plugins.setup.SetupDependencyGuard
 import io.github.thomaskioko.gradle.plugins.utils.ExtensionsKt
 import io.github.thomaskioko.gradle.plugins.utils.VersionCatalogKt
 import org.gradle.api.Action
@@ -185,7 +185,7 @@ abstract class BaseExtension implements ExtensionAware {
      * </pre>
      */
     final void useMetro() {
-        MetroSetupKt.setupMetro(project)
+        MetroSetup.setupMetro(project)
     }
 
     /**
@@ -204,7 +204,7 @@ abstract class BaseExtension implements ExtensionAware {
      * @param configurations names of the resolvable configurations whose dependency set is guarded.
      */
     final void useDependencyGuard(String... configurations) {
-        SetupDependencyGuardKt.setupDependencyGuard(project, configurations)
+        SetupDependencyGuard.setupDependencyGuard(project, configurations)
     }
 
     /**
@@ -222,7 +222,7 @@ abstract class BaseExtension implements ExtensionAware {
      * </pre>
      */
     final void useSerialization() {
-        SerializationSetupKt.setupSerialization(project)
+        SerializationSetup.setupSerialization(project)
     }
 
     /**
@@ -240,7 +240,7 @@ abstract class BaseExtension implements ExtensionAware {
      * </pre>
      */
     final void useKotlinInject() {
-        KotlinInjectSetupKt.setupKotlinInject(project)
+        KotlinInjectSetup.setupKotlinInject(project)
     }
 
     /**
@@ -260,7 +260,7 @@ abstract class BaseExtension implements ExtensionAware {
      * </pre>
      */
     final void useCodegen() {
-        CodegenSetupKt.setupCodegen(project)
+        CodegenSetup.setupCodegen(project)
     }
 
     /**
@@ -286,7 +286,7 @@ abstract class BaseExtension implements ExtensionAware {
      * </pre>
      */
     final void useFeatureFlagCodegen() {
-        FeatureFlagCodegenSetupKt.setupFeatureFlagCodegen(project)
+        FeatureFlagCodegenSetup.setupFeatureFlagCodegen(project)
     }
 
     /**
@@ -476,7 +476,7 @@ abstract class BaseExtension implements ExtensionAware {
                 }
 
                 if (withDeviceTestBuilder) {
-                    AndroidTestSetupKt.withAndroidJUnitDeviceTests(androidTarget)
+                    AndroidTestSetup.withAndroidJUnitDeviceTests(androidTarget)
                 }
 
                 if (withJava) {
