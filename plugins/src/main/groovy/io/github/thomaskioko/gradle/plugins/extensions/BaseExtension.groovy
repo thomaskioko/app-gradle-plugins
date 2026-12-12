@@ -165,7 +165,7 @@ abstract class BaseExtension implements ExtensionAware {
     final void optIn(String... classes) {
         KotlinProjectExtension kotlin = (KotlinProjectExtension) project.extensions.getByName('kotlin')
         ExtensionsKt.configureCompilerOptions(kotlin, (KotlinCommonCompilerOptions options) -> {
-            options.optIn.addAll(List.of(classes))
+            options.optIn.addAll(Arrays.copyOf(classes, classes.length))
         })
     }
 

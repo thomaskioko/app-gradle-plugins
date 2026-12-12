@@ -94,7 +94,7 @@ abstract class BuildConfigExtension {
      */
     @InternalPluginApi
     final Provider<List<String>> getMissingKeys() {
-        return missingKeys
+        return missingKeys.map((List<String> keys) -> keys)
     }
 
     /**

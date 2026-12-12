@@ -342,20 +342,16 @@ abstract class AndroidExtension {
     final void manifestPlaceholders(Map<String, String> placeholders) {
         AndroidComponentsExtension components = project.extensions.getByType(AndroidComponentsExtension)
         Action<Variant> applyPlaceholders = (Variant variant) -> {
-            Map<String, String> checked = new LinkedHashMap<>()
             for (Map.Entry<String, String> entry : placeholders.entrySet()) {
-                checked.put(String.class.cast(entry.key), String.class.cast(entry.value))
-            }
-            for (Map.Entry<String, String> entry : checked.entrySet()) {
-                variant.manifestPlaceholders.put(entry.key, entry.value)
+                variant.manifestPlaceholders.put(String.class.cast(entry.key), String.class.cast(entry.value))
             }
             // Host tests (KMP `withHostTestBuilder` or AGP unit test) merge their own
             // manifests independently of the main variant, so the placeholders on the main
             // variant do not propagate. Apply them explicitly to every host test component.
             if (variant instanceof HasHostTests) {
                 for (HostTest hostTest : ((HasHostTests) variant).hostTests.values()) {
-                    for (Map.Entry<String, String> entry : checked.entrySet()) {
-                        hostTest.manifestPlaceholders.put(entry.key, entry.value)
+                    for (Map.Entry<String, String> entry : placeholders.entrySet()) {
+                        hostTest.manifestPlaceholders.put(String.class.cast(entry.key), String.class.cast(entry.value))
                     }
                 }
             }
@@ -364,8 +360,8 @@ abstract class AndroidExtension {
             // dependencies such as AppAuth resolve in instrumentation builds.
             if (variant instanceof HasDeviceTests) {
                 for (DeviceTest deviceTest : ((HasDeviceTests) variant).deviceTests.values()) {
-                    for (Map.Entry<String, String> entry : checked.entrySet()) {
-                        deviceTest.manifestPlaceholders.put(entry.key, entry.value)
+                    for (Map.Entry<String, String> entry : placeholders.entrySet()) {
+                        deviceTest.manifestPlaceholders.put(String.class.cast(entry.key), String.class.cast(entry.value))
                     }
                 }
             }
