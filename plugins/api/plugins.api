@@ -12,15 +12,11 @@ public abstract class io/github/thomaskioko/gradle/plugins/AppPlugin : org/gradl
 
 public abstract class io/github/thomaskioko/gradle/plugins/BasePlugin : org/gradle/api/Plugin {
 	public static final field ALL_TEST Ljava/lang/String;
-	public static final field Companion Lio/github/thomaskioko/gradle/plugins/BasePlugin$Companion;
 	public static final field IOS_TEST Ljava/lang/String;
 	public static final field LINUX_TEST Ljava/lang/String;
 	public fun <init> ()V
 	public synthetic fun apply (Ljava/lang/Object;)V
 	public fun apply (Lorg/gradle/api/Project;)V
-}
-
-public final class io/github/thomaskioko/gradle/plugins/BasePlugin$Companion {
 }
 
 public final class io/github/thomaskioko/gradle/plugins/BaselineProfilePlugin : org/gradle/api/Plugin {

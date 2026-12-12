@@ -95,6 +95,7 @@ dokka {
 
 tasks.named<GroovyCompile>("compileGroovy") {
     classpath += files(tasks.named<KotlinCompile>("compileKotlin").flatMap { it.destinationDirectory })
+    classpath += configurations.runtimeClasspath.get()
     groovyOptions.configurationScript = file("config/compile-static.groovy")
 }
 
@@ -317,6 +318,7 @@ kotlin {
             exclude {
                 byNames.add("io.github.thomaskioko.gradle.tasks.**")
                 byNames.add("io.github.thomaskioko.gradle.plugins.analysis.**")
+                byNames.add("io.github.thomaskioko.gradle.plugins.graph.**")
             }
         }
     }
