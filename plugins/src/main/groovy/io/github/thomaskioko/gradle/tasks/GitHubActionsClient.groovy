@@ -111,15 +111,23 @@ final class GitHubActionsClient implements AutoCloseable {
             ((List) page.get('jobs')).each { Object item ->
                 Map job = (Map) item
                 jobs.add(new WorkflowJob(
-                    (String) job.get('name'),
-                    (String) job.get('conclusion'),
-                    (String) job.get('created_at'),
-                    (String) job.get('started_at'),
-                    (String) job.get('completed_at'),
+                    text(job, 'name', true, first),
+                    text(job, 'conclusion', false, first),
+                    text(job, 'created_at', true, first),
+                    text(job, 'started_at', false, first),
+                    text(job, 'completed_at', false, first),
                 ))
             }
         }
         return jobs
+    }
+
+    private static String text(Map job, String key, boolean required, String url) {
+        Object value = job.get(key)
+        if (value instanceof String || (value == null && !required)) {
+            return (String) value
+        }
+        throw new GradleException("A job in the response of GitHub for ${url} has a ${key} that is not a string")
     }
 
     @Override

@@ -20,6 +20,8 @@ import groovy.json.JsonSlurper
 import java.time.Instant
 import java.time.LocalDate
 import java.time.OffsetDateTime
+import kotlin.io.FilesKt
+import kotlin.text.StringsKt
 import org.gradle.api.DefaultTask
 import org.gradle.api.GradleException
 import org.gradle.api.file.DirectoryProperty
@@ -127,7 +129,7 @@ abstract class CollectMetricsTask extends DefaultTask {
 
     private Tuple2<List<Map<String, Object>>, Map<String, List<Map<String, Object>>>> readJobs() {
         String token = githubToken.getOrNull()
-        if (token != null && token.isBlank()) {
+        if (token != null && StringsKt.isBlank(token)) {
             token = null
         }
         String repositoryName = repository.getOrNull()
@@ -150,7 +152,7 @@ abstract class CollectMetricsTask extends DefaultTask {
     }
 
     private static Map<String, List<Map<String, Object>>> readSeries(File root, String path) {
-        File file = root == null ? null : root.toPath().resolve(path).toFile()
+        File file = root == null ? null : FilesKt.resolve(root, path)
         if (file == null || !file.isFile()) {
             return [:]
         }
@@ -249,7 +251,7 @@ abstract class CollectMetricsTask extends DefaultTask {
         String json = JsonOutput.prettyPrint(JsonOutput.toJson(content))
         File dir = outputDir.get().asFile
         dir.mkdirs()
-        dir.toPath().resolve(section).toFile().setText(json, 'UTF-8')
+        FilesKt.resolve(dir, section).setText(json, 'UTF-8')
     }
 
     private static GradleException notAList(File file) {

@@ -417,6 +417,32 @@ class CiCollectorTest {
         }
     }
 
+    @Test
+    fun `should fail naming the field and write no cache file given a job whose name is a number`() {
+        FakeGitHub().use { github ->
+            github.runsPage(page = 1, next = false, runs = listOf(run(101)))
+            github.jobs(
+                runId = 101,
+                attempt = 1,
+                jobs = listOf("""{ "id": 1, "name": 17, "conclusion": "success", "created_at": "2026-11-01T10:00:00Z", "started_at": null, "completed_at": null }"""),
+            )
+
+            assertFailsWith("/runs/101/attempts/1/jobs", "name") { collect(github) }
+
+            assertEquals(emptyList<String>(), cacheDir.list().orEmpty().toList())
+        }
+    }
+
+    @Test
+    fun `should write an empty jobs list and make no request given a token of narrow no-break spaces`() {
+        FakeGitHub().use { github ->
+            collect(github, token = "\u202F\u202F")
+
+            assertEquals(emptyList<Any?>(), jobs())
+            assertEquals(emptyList<String>(), github.requests.toList())
+        }
+    }
+
     private fun run(id: Int, attempt: Int = 1, status: String = "completed", conclusion: String? = "success") =
         """{ "id": $id, "run_attempt": $attempt, "status": "$status", "conclusion": ${conclusion.quoted()} }"""
 
