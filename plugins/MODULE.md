@@ -45,9 +45,3 @@ identifier and is applied from a build file.
 The `scaffold {}` block and the platform blocks nested inside it. This is where a module says what
 it is: which platforms it targets, whether it uses Compose, which dependency injection and code
 generation it needs, and which dependencies to hold to a baseline.
-
-# Package io.github.thomaskioko.gradle.plugins.checks
-
-Static analysis applied to a module. `SpotlessPlugin` configures Spotless with the project's ktlint
-setup. With `app.enableLintRules=true` it also adds the custom rule set from the `lint-rules`
-artifact, so those rules run alongside the standard ones.

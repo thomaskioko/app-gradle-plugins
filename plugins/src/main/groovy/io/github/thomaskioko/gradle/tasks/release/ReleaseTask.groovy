@@ -32,6 +32,12 @@ import org.gradle.process.ExecOperations
 import org.gradle.process.ExecResult
 import org.gradle.process.ExecSpec
 
+/**
+ * Gradle task that makes a release: it raises the version, writes the changelog with
+ * {@code git-cliff}, commits, tags and pushes. A beta bump raises only the build number, commits
+ * and pushes. With {@code dryRun}, it prints the next version, the tag and the changelog preview,
+ * and changes nothing. {@code AppPlugin} registers it as {@code release}.
+ */
 @UntrackedTask(because = 'Modifies version.txt, CHANGELOG.md and creates git commit + tag')
 abstract class ReleaseTask extends DefaultTask {
 
@@ -40,6 +46,11 @@ abstract class ReleaseTask extends DefaultTask {
 
     private final ExecOperations execOperations
 
+    /**
+     * Creates the task and sets its description and group.
+     *
+     * @param execOperations the service that runs {@code git} and {@code git-cliff}.
+     */
     @Inject
     ReleaseTask(ExecOperations execOperations) {
         this.execOperations = execOperations
@@ -47,27 +58,70 @@ abstract class ReleaseTask extends DefaultTask {
         group = 'versioning'
     }
 
+    /**
+     * The {@code version.txt} file that holds {@code VERSION_NUMBER} and {@code BUILD_NUMBER}.
+     *
+     * @return the version file property.
+     */
     @Internal
     abstract RegularFileProperty getVersionFile()
 
+    /**
+     * The {@code CHANGELOG.md} file that {@code git-cliff} writes.
+     *
+     * @return the changelog file property.
+     */
     @Internal
     abstract RegularFileProperty getChangelogFile()
 
+    /**
+     * The {@code cliff.toml} file passed to {@code git-cliff} when it exists.
+     *
+     * @return the configuration file property.
+     */
     @Internal
     abstract RegularFileProperty getCliffConfigFile()
 
+    /**
+     * The folder of the root project, which holds the git repository.
+     *
+     * @return the project folder property.
+     */
     @Internal
     abstract DirectoryProperty getProjectDir()
 
+    /**
+     * The part of the version to raise: {@code major}, {@code minor}, {@code patch} or {@code beta}.
+     *
+     * @return the bump type property.
+     */
     @Input
     abstract Property<String> getBumpType()
 
+    /**
+     * Whether the release is a beta release, which may come from a branch other than {@code main}
+     * and gets a tag with the branch name.
+     *
+     * @return the beta property.
+     */
     @Input
     abstract Property<Boolean> getBeta()
 
+    /**
+     * Whether to print what the release would do and change nothing.
+     *
+     * @return the dry run property.
+     */
     @Input
     abstract Property<Boolean> getDryRun()
 
+    /**
+     * Checks the repository, then makes the release, or prints it for a dry run.
+     *
+     * @throws IllegalArgumentException if the bump type is not valid, a check fails, or
+     *   {@code git-cliff} fails.
+     * @throws IllegalStateException if {@code git-cliff} is not on the {@code PATH}.
+     */
     @TaskAction
     void release() {
         requireGitCliff()
@@ -208,18 +262,18 @@ abstract class ReleaseTask extends DefaultTask {
         }
 
         git('fetch', '--tags')
-        ExecResult fetchResult = execOperations.exec((ExecSpec spec) -> {
-            spec.commandLine('git', 'fetch', 'origin', branch)
-            spec.ignoreExitValue = true
+        ExecResult fetchResult = execOperations.exec((ExecSpec process) -> {
+            process.commandLine('git', 'fetch', 'origin', branch)
+            process.ignoreExitValue = true
         })
         if (fetchResult.exitValue != 0) {
             lifecycle("Remote branch 'origin/${branch}' not found, pushing branch to origin.")
             git('push', '-u', 'origin', branch)
         }
 
-        String behind = gitOutput('rev-list', '--count', "HEAD..origin/${branch}".toString())
-        if (behind != '0') {
-            throw new IllegalArgumentException("Local branch is ${behind} commit(s) behind origin/${branch}. Pull before releasing.")
+        String missingCommits = gitOutput('rev-list', '--count', "HEAD..origin/${branch}".toString())
+        if (missingCommits != '0') {
+            throw new IllegalArgumentException("Local branch is ${missingCommits} commit(s) behind origin/${branch}. Pull before releasing.")
         }
 
         String existing = gitOutput('tag', '--list', tag)
@@ -239,11 +293,11 @@ abstract class ReleaseTask extends DefaultTask {
         ByteArrayOutputStream errOutput = new ByteArrayOutputStream()
         ExecResult result
         try {
-            result = execOperations.exec((ExecSpec spec) -> {
-                spec.commandLine('git-cliff', '--version')
-                spec.standardOutput = output
-                spec.errorOutput = errOutput
-                spec.ignoreExitValue = true
+            result = execOperations.exec((ExecSpec process) -> {
+                process.commandLine('git-cliff', '--version')
+                process.standardOutput = output
+                process.errorOutput = errOutput
+                process.ignoreExitValue = true
             })
         } catch (IllegalArgumentException e) {
             throw e
@@ -256,9 +310,9 @@ abstract class ReleaseTask extends DefaultTask {
     }
 
     private List<String> cliffConfigArgs() {
-        RegularFile config = cliffConfigFile.orNull
-        File configFile = config?.asFile
-        return configFile != null && configFile.exists() ? ['--config', configFile.absolutePath] : []
+        RegularFile settings = cliffConfigFile.orNull
+        File settingsFile = settings?.asFile
+        return settingsFile != null && settingsFile.exists() ? ['--config', settingsFile.absolutePath] : []
     }
 
     private String previewChangelog(String tag) {
@@ -267,11 +321,11 @@ abstract class ReleaseTask extends DefaultTask {
         List<String> command = ['git-cliff']
         command.addAll(cliffConfigArgs())
         command.addAll(['--unreleased', '--tag', tag, '--strip', 'header'])
-        ExecResult result = execOperations.exec((ExecSpec spec) -> {
-            spec.commandLine(command)
-            spec.standardOutput = output
-            spec.errorOutput = errOutput
-            spec.ignoreExitValue = true
+        ExecResult result = execOperations.exec((ExecSpec process) -> {
+            process.commandLine(command)
+            process.standardOutput = output
+            process.errorOutput = errOutput
+            process.ignoreExitValue = true
         })
         if (result.exitValue != 0) {
             String stderr = trimmed(errOutput)
@@ -286,10 +340,10 @@ abstract class ReleaseTask extends DefaultTask {
         List<String> command = ['git-cliff']
         command.addAll(cliffConfigArgs())
         command.addAll(['--tag', tag, '-o', file.absolutePath])
-        ExecResult result = execOperations.exec((ExecSpec spec) -> {
-            spec.commandLine(command)
-            spec.errorOutput = errOutput
-            spec.ignoreExitValue = true
+        ExecResult result = execOperations.exec((ExecSpec process) -> {
+            process.commandLine(command)
+            process.errorOutput = errOutput
+            process.ignoreExitValue = true
         })
         if (result.exitValue != 0) {
             throw new IllegalArgumentException("git-cliff failed (exit ${result.exitValue}): ${trimmed(errOutput)}")
@@ -304,9 +358,9 @@ abstract class ReleaseTask extends DefaultTask {
         ByteArrayOutputStream output = new ByteArrayOutputStream()
         List<String> command = ['git']
         command.addAll(args)
-        execOperations.exec((ExecSpec spec) -> {
-            spec.commandLine(command)
-            spec.standardOutput = output
+        execOperations.exec((ExecSpec process) -> {
+            process.commandLine(command)
+            process.standardOutput = output
         })
         return trimmed(output)
     }
@@ -314,8 +368,8 @@ abstract class ReleaseTask extends DefaultTask {
     private void git(String... args) {
         List<String> command = ['git']
         command.addAll(args)
-        execOperations.exec((ExecSpec spec) -> {
-            spec.commandLine(command)
+        execOperations.exec((ExecSpec process) -> {
+            process.commandLine(command)
         })
     }
 
