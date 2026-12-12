@@ -12,9 +12,9 @@
 <!-- What breaks and how to upgrade. Delete this section when nothing breaks. -->
 - 
 
-## Testing
-<!-- How you checked the change, in plain words, such as "Unit tests: passed". Only checks that passed. -->
-- 
+## How to test
+<!-- Optional. Numbered steps a reviewer follows to try the change: where to start, what to do, and what to expect. Delete this section when there is nothing to try by hand. -->
+1. 
 
 ## Related
 <!-- The issue, or the pull request below this one in a stack. Delete this section when there is nothing to link. -->

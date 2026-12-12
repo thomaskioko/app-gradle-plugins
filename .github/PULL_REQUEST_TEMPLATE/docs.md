@@ -10,9 +10,9 @@
 <!-- What breaks and how to upgrade. Delete this section when nothing breaks. -->
 - 
 
-## Testing
-<!-- How you checked the page: built the site, followed the steps, opened the links. -->
-- 
+## How to test
+<!-- Optional. Numbered steps: where to find the page, and what to follow or open. Delete this section when there is nothing to try by hand. -->
+1. 
 
 ## Related
 <!-- The issue, or the pull request below this one in a stack. Delete this section when there is nothing to link. -->

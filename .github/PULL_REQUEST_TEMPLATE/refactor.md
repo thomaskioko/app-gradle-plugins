@@ -10,9 +10,9 @@
 <!-- What breaks and how to upgrade. Delete this section when nothing breaks. -->
 - 
 
-## Testing
-<!-- What shows that nothing changed: the tests, a build, a device run. Only checks that passed. -->
-- 
+## How to test
+<!-- Optional. Numbered steps that show nothing changed: a screen to open or a command to run, and what to expect. Delete this section when there is nothing to try by hand. -->
+1. 
 
 ## Related
 <!-- The issue, or the pull request below this one in a stack. Delete this section when there is nothing to link. -->
