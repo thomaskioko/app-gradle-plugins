@@ -55,19 +55,11 @@ final class CopyMokoResourceBundlesTask {
         for (File klib : existing) {
             bundles.addAll(findBundles(klib, tempDir))
         }
-        Rethrow rethrow = new Rethrow()
+        RethrowCopyError rethrow = new RethrowCopyError()
         for (File bundle : bundles) {
             File destination = new File(outputDir, bundle.name)
             FilesKt.copyRecursively(bundle, destination, true, rethrow)
             logger.info('Copied bundle {} to {}', bundle.name, destination)
-        }
-    }
-
-    private static final class Rethrow implements Function2<File, IOException, OnErrorAction> {
-
-        @Override
-        OnErrorAction invoke(File file, IOException exception) {
-            throw exception
         }
     }
 
@@ -128,5 +120,23 @@ final class CopyMokoResourceBundlesTask {
             }
         }
         return bundles
+    }
+}
+
+/**
+ * Rethrows each error of a recursive copy, as Kotlin's {@code copyRecursively} does by default.
+ */
+final class RethrowCopyError implements Function2<File, IOException, OnErrorAction> {
+
+    /**
+     * Throws the error of the copy.
+     *
+     * @param file the file that failed to copy.
+     * @param exception the error of the copy.
+     * @return never returns.
+     */
+    @Override
+    OnErrorAction invoke(File file, IOException exception) {
+        throw exception
     }
 }
