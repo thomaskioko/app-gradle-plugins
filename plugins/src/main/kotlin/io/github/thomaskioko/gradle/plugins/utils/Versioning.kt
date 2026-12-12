@@ -19,10 +19,10 @@ import java.io.File
 
 internal object Versioning {
 
-    internal val VERSION_REGEX: Regex = Regex("""VERSION_NUMBER\s*=\s*(\S+)""")
-    internal val BUILD_REGEX: Regex = Regex("""BUILD_NUMBER\s*=\s*(\S+)""")
+    public val VERSION_REGEX: Regex = Regex("""VERSION_NUMBER\s*=\s*(\S+)""")
+    public val BUILD_REGEX: Regex = Regex("""BUILD_NUMBER\s*=\s*(\S+)""")
 
-    internal fun compute(versionName: String): Int {
+    public fun compute(versionName: String): Int {
         val (major, minor, patch) = parseSemver(versionName)
         require(major in 0..209) { "Major version must be 0-209, got: $major" }
         require(minor in 0..99) { "Minor version must be 0-99, got: $minor" }
@@ -32,7 +32,7 @@ internal object Versioning {
         return result
     }
 
-    internal fun bump(versionName: String, bumpType: String): String {
+    public fun bump(versionName: String, bumpType: String): String {
         val (major, minor, patch) = parseSemver(versionName)
         val (newMajor, newMinor, newPatch) = when (bumpType) {
             "major" -> Triple(major + 1, 0, 0)
@@ -53,7 +53,7 @@ internal object Versioning {
      * @throws IllegalArgumentException When [currentBuild] sits below the base for [versionName], or
      *   when the next build would pass the 999 beta ceiling.
      */
-    internal fun nextBeta(versionName: String, currentBuild: Int): Int {
+    public fun nextBeta(versionName: String, currentBuild: Int): Int {
         val baseBuild = compute(versionName)
         require(currentBuild >= baseBuild) {
             "BUILD_NUMBER ($currentBuild) is less than the base for version $versionName ($baseBuild). " +
@@ -66,17 +66,17 @@ internal object Versioning {
         return newBuild
     }
 
-    internal fun parseVersion(content: String, path: String): String {
+    public fun parseVersion(content: String, path: String): String {
         val match = VERSION_REGEX.find(content) ?: error("VERSION_NUMBER not found in $path")
         return match.groupValues[1]
     }
 
-    internal fun parseBuildNumber(content: String, path: String): Int {
+    public fun parseBuildNumber(content: String, path: String): Int {
         val match = BUILD_REGEX.find(content) ?: error("BUILD_NUMBER not found in $path")
         return match.groupValues[1].toIntOrNull() ?: error("BUILD_NUMBER is not a valid integer in $path")
     }
 
-    internal fun writeVersionFile(file: File, content: String, newVersion: String, newBuild: Int) {
+    public fun writeVersionFile(file: File, content: String, newVersion: String, newBuild: Int) {
         require(BUILD_REGEX.containsMatchIn(content)) { "BUILD_NUMBER not found in ${file.path}" }
         val updated = content
             .replace(VERSION_REGEX, "VERSION_NUMBER = $newVersion")
