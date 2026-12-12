@@ -31,7 +31,11 @@ final class CiCollector {
     private final File cacheDir
     private final Clock clock
 
-    CiCollector(GitHubActionsClient client, File cacheDir, Clock clock = Clock.systemUTC()) {
+    CiCollector(GitHubActionsClient client, File cacheDir) {
+        this(client, cacheDir, Clock.systemUTC())
+    }
+
+    CiCollector(GitHubActionsClient client, File cacheDir, Clock clock) {
         this.client = client
         this.cacheDir = cacheDir
         this.clock = clock

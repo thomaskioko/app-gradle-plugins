@@ -64,14 +64,18 @@ final class GitHubActionsClient implements AutoCloseable {
     private static final int HTTP_PORT = 80
     private static final int HTTPS_PORT = 443
     private static final String API_VERSION = '2022-11-28'
-    private static final Set<Integer> RATE_LIMIT_STATUSES = [403, 429] as Set<Integer>
+    private static final Set<Integer> RATE_LIMIT_STATUSES = Set.of(403, 429)
     private static final Pattern NEXT_LINK = Pattern.compile('<([^>]+)>\\s*;\\s*rel="next"')
 
     private final String apiUrl
     private final String token
     private final HttpClient http
 
-    GitHubActionsClient(String apiUrl, String token, HttpClient http = HttpClient.newHttpClient()) {
+    GitHubActionsClient(String apiUrl, String token) {
+        this(apiUrl, token, HttpClient.newHttpClient())
+    }
+
+    GitHubActionsClient(String apiUrl, String token, HttpClient http) {
         this.apiUrl = apiUrl
         this.token = token
         this.http = http
@@ -165,7 +169,8 @@ final class GitHubActionsClient implements AutoCloseable {
         } else {
             port = HTTP_PORT
         }
-        return [scheme, uri.host?.toLowerCase(Locale.ROOT), port] as List<Object>
+        List<Object> parts = [scheme, uri.host?.toLowerCase(Locale.ROOT), port]
+        return parts
     }
 
     private HttpResponse<String> send(String url) {

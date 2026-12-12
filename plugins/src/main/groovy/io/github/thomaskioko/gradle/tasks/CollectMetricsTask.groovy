@@ -43,6 +43,12 @@ abstract class CollectMetricsTask extends DefaultTask {
     static final String OVERVIEW = 'overview.json'
     static final String CI = 'ci.json'
     static final long WEEKS_IN_OVERVIEW = 52L
+    private static final char BACKSLASH = '\\'
+    private static final char QUOTE = '"'
+    private static final char OPEN_BRACKET = '['
+    private static final char OPEN_BRACE = '{'
+    private static final char CLOSE_BRACKET = ']'
+    private static final char CLOSE_BRACE = '}'
     static final Map<String, List<String>> DEFAULT_SECTIONS = [
         'benchmarks.json' : ['performance/benchmarks.json', 'performance/baseline-profile.json'],
         'size.json'       : ['size/ios-framework.json', 'size/ios-modules.json', 'size/android.json', 'performance/r8.json'],
@@ -92,7 +98,7 @@ abstract class CollectMetricsTask extends DefaultTask {
     @TaskAction
     void collect() {
         List<String> reserved = [OVERVIEW, CI]
-        List<String> names = reserved + (sections.get().keySet() as List<String>) + (workflowGroups.get().keySet() as List<String>)
+        List<String> names = reserved + new ArrayList<String>(sections.get().keySet()) + new ArrayList<String>(workflowGroups.get().keySet())
         String duplicate = names.find { String name -> names.count(name) > 1 }
         if (duplicate != null) {
             throw new GradleException(
@@ -232,15 +238,15 @@ abstract class CollectMetricsTask extends DefaultTask {
             char c = text.charAt(index)
             if (escaped) {
                 escaped = false
-            } else if (inString && c == ('\\' as char)) {
+            } else if (inString && c == BACKSLASH) {
                 escaped = true
             } else if (inString) {
-                inString = c != ('"' as char)
-            } else if (c == ('"' as char)) {
+                inString = c != QUOTE
+            } else if (c == QUOTE) {
                 inString = true
-            } else if (c == ('[' as char) || c == ('{' as char)) {
+            } else if (c == OPEN_BRACKET || c == OPEN_BRACE) {
                 depth++
-            } else if ((c == (']' as char) || c == ('}' as char)) && --depth == 0) {
+            } else if ((c == CLOSE_BRACKET || c == CLOSE_BRACE) && --depth == 0) {
                 return index
             }
         }
