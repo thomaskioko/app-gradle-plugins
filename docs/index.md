@@ -38,7 +38,8 @@ annotation rather than being written by hand.
 ## Documentation
 
 The [API reference](api/plugins/index.html) covers every plugin, every option in `scaffold {}`, and every
-annotation. We generate it from the source, so it can't drift away from the code.
+annotation. We generate it from the source, so it can't drift away from the code. The plugin classes that
+are written in Groovy are in the [Groovy API reference](api/plugins-groovy/index.html).
 
 [Installing](install.md) walks through the settings a project needs before the first module
 builds. We checked each step against an empty project.

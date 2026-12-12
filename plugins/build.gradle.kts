@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 import org.gradle.api.tasks.compile.GroovyCompile
+import org.gradle.api.tasks.javadoc.Groovydoc
 import org.gradle.api.tasks.testing.Test
 import org.gradle.plugin.devel.tasks.PluginUnderTestMetadata
 import org.jetbrains.kotlin.gradle.dsl.JvmDefaultMode
@@ -95,6 +96,15 @@ dokka {
 tasks.named<GroovyCompile>("compileGroovy") {
     classpath += files(tasks.named<KotlinCompile>("compileKotlin").flatMap { it.destinationDirectory })
     groovyOptions.configurationScript = file("config/compile-static.groovy")
+}
+
+tasks.named<Groovydoc>("groovydoc") {
+    destinationDir = rootProject.file("../docs/api/plugins-groovy")
+    docTitle = "app-gradle-plugins ${project.version}"
+    windowTitle = "app-gradle-plugins ${project.version}"
+    isNoTimestamp = true
+    isNoVersionStamp = true
+    link("https://docs.gradle.org/${gradle.gradleVersion}/javadoc/", "org.gradle.")
 }
 
 val functionalTest = sourceSets.create("functionalTest")
