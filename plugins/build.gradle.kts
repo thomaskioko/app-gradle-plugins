@@ -95,7 +95,7 @@ dokka {
 
 tasks.named<GroovyCompile>("compileGroovy") {
     classpath += files(tasks.named<KotlinCompile>("compileKotlin").flatMap { it.destinationDirectory })
-    classpath += configurations.runtimeClasspath.get()
+    classpath += configurations.runtimeClasspath.get().filter { it.name.startsWith("kotlin-build-statistics") }
     groovyOptions.configurationScript = file("config/compile-static.groovy")
 }
 
