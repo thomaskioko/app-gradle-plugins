@@ -37,4 +37,4 @@ The generated file is added to `commonMain`, and every Kotlin compilation waits 
 have to order anything by hand.
 
 Full detail in the
-[API reference](../api/plugins/plugins/io.github.thomaskioko.gradle.plugins.extensions/-build-config-extension/index.html).
+[API reference](../api/plugins-groovy/io/github/thomaskioko/gradle/plugins/extensions/BuildConfigExtension.html).

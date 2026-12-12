@@ -26,4 +26,4 @@ scaffold {
 The options on `scaffold {}` itself are on the [Base](base.md) page.
 
 Full detail in the
-[API reference](../api/plugins/plugins/io.github.thomaskioko.gradle.plugins.extensions/-jvm-extension/index.html).
+[API reference](../api/plugins-groovy/io/github/thomaskioko/gradle/plugins/extensions/JvmExtension.html).

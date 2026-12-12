@@ -57,11 +57,17 @@ These options set the targets of a Kotlin Multiplatform module. See the
 | Option | What it does |
 |---|---|
 | `addJvmTarget()` | Adds the JVM target |
-| `addIosTargets(includeX64 = false)` | Adds `iosArm64` and `iosSimulatorArm64`, and `iosX64` on request |
-| `addIosTargetsWithXcFramework(frameworkName, includeX64 = false, configure = {})` | The same, bundled into one static XCFramework |
+| `addIosTargets()`<br>`addIosTargets(includeX64)` | Adds `iosArm64` and `iosSimulatorArm64`, and `iosX64` when `includeX64` is `true`. It is `false` unless you pass it |
+| `addIosTargetsWithXcFramework(frameworkName)`<br>`addIosTargetsWithXcFramework(frameworkName, configure)`<br>`addIosTargetsWithXcFramework(frameworkName, includeX64)`<br>`addIosTargetsWithXcFramework(frameworkName, includeX64, configure)` | The same, bundled into one static XCFramework. `configure` receives the target as `this` and the framework as its parameter |
 | `addAndroidTarget(...)` | Adds an Android library target, see the [Android](android.md) page |
-| `configureNativeTargets(bundleId = null, configure = {})` | Applies shared compiler and linker options to every native target |
+| `configureNativeTargets()`<br>`configureNativeTargets(bundleId)`<br>`configureNativeTargets(bundleId, configure)` | Applies shared compiler and linker options to every native target. The bundle ID is the package name from `package.name` unless you pass it |
 | `android { }` | Configures the Android options after `addAndroidTarget()` has registered them |
 
+An option with optional arguments has one overload for each trailing argument you can leave out.
+You pass the arguments by position. From 0.9.0 the `scaffold {}` DSL takes positional arguments
+only, because the methods are no longer written in Kotlin and Kotlin does not allow named
+arguments on them. A call such as `addIosTargets(includeX64 = true)` becomes
+`addIosTargets(true)`.
+
 Full detail in the
-[API reference](../api/plugins/plugins/io.github.thomaskioko.gradle.plugins.extensions/-base-extension/index.html).
+[API reference](../api/plugins-groovy/io/github/thomaskioko/gradle/plugins/extensions/BaseExtension.html).

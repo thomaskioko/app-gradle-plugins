@@ -37,9 +37,8 @@ annotation rather than being written by hand.
 
 ## Documentation
 
-The [API reference](api/plugins/index.html) covers the plugin classes written in Kotlin, every option in
-`scaffold {}`, and every annotation. The [Groovy API reference](api/plugins-groovy/index.html) covers the
-plugin classes written in Groovy. We generate both from the source, so they can't drift away from the code.
+The [API reference](api/plugins-groovy/index.html) covers every plugin class and every option in
+`scaffold {}`. We generate it from the source, so it can't drift away from the code.
 
 [Installing](install.md) walks through the settings a project needs before the first module
 builds. We checked each step against an empty project.

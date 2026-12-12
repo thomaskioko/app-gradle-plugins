@@ -156,6 +156,5 @@ file you just wrote.
 
 ## Next steps
 
-The [API reference](api/plugins/index.html) covers the plugin classes written in Kotlin, every option in
-`scaffold {}` and every annotation. The [Groovy API reference](api/plugins-groovy/index.html) covers the
-plugin classes written in Groovy. We generate both from the source.
+The [API reference](api/plugins-groovy/index.html) covers every plugin class and every option in
+`scaffold {}`. We generate it from the source.

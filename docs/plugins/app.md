@@ -43,4 +43,4 @@ An application module also gets the `bumpVersion` and `release` tasks. They read
 `type` takes `major`, `minor`, `patch` or `beta`.
 
 Full detail in the
-[API reference](../api/plugins/plugins/io.github.thomaskioko.gradle.plugins.extensions/-app-extension/index.html).
+[API reference](../api/plugins-groovy/io/github/thomaskioko/gradle/plugins/extensions/AppExtension.html).
