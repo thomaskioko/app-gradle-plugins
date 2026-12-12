@@ -10,9 +10,9 @@
 <!-- What breaks and how to upgrade. Delete this section when nothing breaks. -->
 - 
 
-## Testing
-<!-- The check that shows the fix, in plain words: the test that failed before and passes now, or the steps you ran. Only checks that passed. -->
-- 
+## How to test
+<!-- Optional. Numbered steps that showed the bug, and what now happens instead. Delete this section when there is nothing to try by hand. -->
+1. 
 
 ## Related
 <!-- The issue or the report of the bug. Delete this section when there is nothing to link. -->
