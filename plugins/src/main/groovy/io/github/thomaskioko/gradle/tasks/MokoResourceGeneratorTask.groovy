@@ -102,7 +102,8 @@ abstract class MokoResourceGeneratorTask extends DefaultTask {
         File outputDir = commonMainOutput.get().asFile
         File sourceDir = mokoGeneratedDir.get().asFile
         String packageName = resourcePackage.get()
-        File[] found = sourceDir.listFiles({ File file -> file.name.endsWith('.kt') } as FileFilter)
+        FileFilter kotlinFiles = (File file) -> file.name.endsWith('.kt')
+        File[] found = sourceDir.listFiles(kotlinFiles)
         List<File> sources = found == null ? [] : found.toList()
 
         if (sources.isEmpty()) {
