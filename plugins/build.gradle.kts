@@ -13,6 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+import org.gradle.api.tasks.compile.GroovyCompile
 import org.gradle.api.tasks.testing.Test
 import org.gradle.plugin.devel.tasks.PluginUnderTestMetadata
 import org.jetbrains.kotlin.gradle.dsl.JvmDefaultMode
@@ -21,6 +22,7 @@ import org.jetbrains.kotlin.gradle.tasks.KotlinCompile
 
 plugins {
     id("java-gradle-plugin")
+    id("groovy")
     alias(libs.plugins.android.lint)
     alias(libs.plugins.dependency.analysis)
     alias(libs.plugins.dokka)
@@ -41,6 +43,15 @@ spotless {
         target("src/**/*.kt")
         targetExclude("**/resources/**", "**/build/**")
         licenseHeaderFile(licenseHeader)
+    }
+    groovy {
+        target("src/**/*.groovy")
+        importOrder()
+        removeSemicolons()
+        leadingTabsToSpaces(4)
+        trimTrailingWhitespace()
+        endWithNewline()
+        licenseHeaderFile(licenseHeader, "package ")
     }
     kotlinGradle {
         ktlint(ktlintVersion)
@@ -79,6 +90,11 @@ dokka {
         suppressInheritedMembers.set(true)
         failOnWarning.set(true)
     }
+}
+
+tasks.named<GroovyCompile>("compileGroovy") {
+    classpath += files(tasks.named<KotlinCompile>("compileKotlin").flatMap { it.destinationDirectory })
+    groovyOptions.configurationScript = file("config/compile-static.groovy")
 }
 
 val functionalTest = sourceSets.create("functionalTest")
