@@ -21,9 +21,9 @@ import com.android.build.api.variant.BuiltArtifactsLoader
 import com.android.build.api.variant.TestAndroidComponentsExtension
 import com.android.build.api.variant.TestVariant
 import io.github.thomaskioko.gradle.plugins.extensions.AndroidExtension
+import io.github.thomaskioko.gradle.plugins.extensions.BaseExtension
 import io.github.thomaskioko.gradle.plugins.setup.DesugarSetupKt
 import io.github.thomaskioko.gradle.plugins.setup.LintSetupKt
-import io.github.thomaskioko.gradle.plugins.utils.ExtensionsKt
 import io.github.thomaskioko.gradle.plugins.utils.GradlePropertiesExtensionsKt
 import org.gradle.api.Action
 import org.gradle.api.Plugin
@@ -71,7 +71,7 @@ final class BaselineProfilePlugin implements Plugin<Project> {
         target.plugins.apply('com.android.test')
         target.plugins.apply(BasePlugin)
 
-        ExtensionsKt.getBaseExtension(target).extensions.create('benchmark', AndroidExtension)
+        target.extensions.getByType(BaseExtension).extensions.create('benchmark', AndroidExtension)
 
         LintSetupKt.configureCommonAndroid(target)
         basicTestConfiguration(target)

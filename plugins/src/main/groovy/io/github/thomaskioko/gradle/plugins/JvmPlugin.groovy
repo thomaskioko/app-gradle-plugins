@@ -15,9 +15,9 @@
  */
 package io.github.thomaskioko.gradle.plugins
 
+import io.github.thomaskioko.gradle.plugins.extensions.BaseExtension
 import io.github.thomaskioko.gradle.plugins.extensions.JvmExtension
 import io.github.thomaskioko.gradle.plugins.setup.TestSetupKt
-import io.github.thomaskioko.gradle.plugins.utils.ExtensionsKt
 import io.github.thomaskioko.gradle.plugins.utils.JvmDisableTasksKt
 import io.github.thomaskioko.gradle.plugins.utils.VersionCatalogKt
 import org.gradle.api.Plugin
@@ -62,7 +62,7 @@ abstract class JvmPlugin implements Plugin<Project> {
         target.plugins.apply('org.jetbrains.kotlin.jvm')
         target.plugins.apply(BasePlugin)
 
-        ExtensionsKt.getBaseExtension(target).extensions.create('jvm', JvmExtension)
+        target.extensions.getByType(BaseExtension).extensions.create('jvm', JvmExtension)
 
         target.extensions.configure(JavaPluginExtension, (JavaPluginExtension ext) -> {
             ext.sourceCompatibility = VersionCatalogKt.getJavaTargetVersion(target).get()

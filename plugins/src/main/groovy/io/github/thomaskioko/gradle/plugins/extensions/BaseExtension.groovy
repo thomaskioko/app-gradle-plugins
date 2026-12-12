@@ -1,0 +1,787 @@
+/*
+ * Copyright 2026 Thomas Kioko
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     https://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package io.github.thomaskioko.gradle.plugins.extensions
+
+import com.android.build.api.dsl.KotlinMultiplatformAndroidCompilation
+import com.android.build.api.dsl.KotlinMultiplatformAndroidLibraryTarget
+import com.android.build.api.dsl.Lint
+import com.autonomousapps.DependencyAnalysisSubExtension
+import com.autonomousapps.extension.Issue
+import com.autonomousapps.extension.ProjectIssueHandler
+import io.github.thomaskioko.gradle.plugins.setup.CodegenSetupKt
+import io.github.thomaskioko.gradle.plugins.setup.FeatureFlagCodegenSetupKt
+import io.github.thomaskioko.gradle.plugins.setup.KotlinInjectSetupKt
+import io.github.thomaskioko.gradle.plugins.setup.LintSetupKt
+import io.github.thomaskioko.gradle.plugins.setup.MetroSetupKt
+import io.github.thomaskioko.gradle.plugins.setup.SerializationSetupKt
+import io.github.thomaskioko.gradle.plugins.setup.SetupDependencyGuardKt
+import io.github.thomaskioko.gradle.plugins.utils.ExtensionsKt
+import io.github.thomaskioko.gradle.plugins.utils.VersionCatalogKt
+import org.gradle.api.Action
+import org.gradle.api.Project
+import org.gradle.api.plugins.ExtensionAware
+import org.jetbrains.kotlin.gradle.dsl.KotlinCommonCompilerOptions
+import org.jetbrains.kotlin.gradle.dsl.KotlinJvmCompilerOptions
+import org.jetbrains.kotlin.gradle.dsl.KotlinMultiplatformExtension
+import org.jetbrains.kotlin.gradle.dsl.KotlinProjectExtension
+import org.jetbrains.kotlin.gradle.plugin.KotlinPluginWrapperKt
+import org.jetbrains.kotlin.gradle.plugin.mpp.DisableCacheInKotlinVersion
+import org.jetbrains.kotlin.gradle.plugin.mpp.Framework
+import org.jetbrains.kotlin.gradle.plugin.mpp.KotlinNativeCompilation
+import org.jetbrains.kotlin.gradle.plugin.mpp.KotlinNativeTarget
+import org.jetbrains.kotlin.gradle.plugin.mpp.NativeBinary
+import org.jetbrains.kotlin.gradle.plugin.mpp.apple.XCFrameworkConfig
+import org.jetbrains.kotlin.gradle.tasks.KotlinCompilationTask
+import org.jetbrains.kotlin.gradle.tasks.KotlinNativeCompile
+
+/**
+ * Top-level receiver for the {@code scaffold {}} DSL exposed by every plugin in this suite.
+ *
+ * <p>Each method on this class either configures a Kotlin compiler feature (such as opt-in flags),
+ * enables an opinionated tool (Metro, Serialization, kotlin-inject, the navigation codegen), or
+ * adds a Kotlin Multiplatform target. Sub-DSLs for Android and JVM apps are reachable through
+ * {@link #android} once {@link #addAndroidTarget} has registered the Android sub-extension.</p>
+ *
+ * <p>The methods take Gradle {@link Action} blocks, and a method with optional arguments has one
+ * overload for each trailing argument that can be left out. Kotlin build scripts pass the
+ * arguments by position, because Kotlin does not allow named arguments on a method that is not
+ * written in Kotlin.</p>
+ *
+ * <h2>Usage</h2>
+ * <pre>
+ * scaffold {
+ *   useMetro()
+ *   addJvmTarget()
+ *   addAndroidTarget(false, false, false, {
+ *     useCompose()
+ *     minSdkVersion(24)
+ *   })
+ *   addIosTargets()
+ * }
+ * </pre>
+ */
+abstract class BaseExtension implements ExtensionAware {
+
+    private final Project project
+
+    /**
+     * Creates the extension for one project. Gradle calls this constructor and passes the project
+     * the extension is attached to.
+     *
+     * @param project the Gradle project this extension is attached to. Used internally to apply
+     *   plugins, register dependencies, and configure the Kotlin Multiplatform extension.
+     */
+    BaseExtension(Project project) {
+        this.project = project
+    }
+
+    /**
+     * Excludes the named project dependencies from this module's "unused dependencies" check.
+     *
+     * <p>The call configures this module's own {@code dependencyAnalysis} block, replacing a
+     * hand-written {@code dependencyAnalysis { issues { onUnusedDependencies { exclude(...) } } }}
+     * block in the module's build script. Appropriate when a module declares a dependency as
+     * {@code api(...)} for downstream consumers (for example integration-test fixtures) that its
+     * own sources never reference, so the analysis reports the dependency as unused.</p>
+     *
+     * <h2>Usage</h2>
+     * <pre>
+     * scaffold {
+     *   ignoreUnusedDependencies(":data:request-manager:testing")
+     * }
+     * </pre>
+     *
+     * @param dependencyPaths Gradle project dependency paths (for example
+     *   {@code ":data:request-manager:testing"}) to exclude from this module's unused-dependency
+     *   check.
+     */
+    final void ignoreUnusedDependencies(String... dependencyPaths) {
+        project.extensions.configure(DependencyAnalysisSubExtension, (DependencyAnalysisSubExtension analysis) -> {
+            analysis.issues((ProjectIssueHandler issues) -> {
+                issues.onUnusedDependencies((Issue issue) -> {
+                    issue.exclude(dependencyPaths)
+                })
+            })
+        })
+    }
+
+    /**
+     * Silences every DAGP issue category ({@code onAny}) for this module. Use sparingly.
+     *
+     * <p>The call configures this module's own {@code dependencyAnalysis} block. Appropriate for a
+     * Kotlin/Native-only framework module whose dependencies are entirely consumed by the iOS app
+     * and never by another JVM or Android consumer, where DAGP's model genuinely does not apply.</p>
+     *
+     * <h2>Usage</h2>
+     * <pre>
+     * // ios-framework/build.gradle.kts
+     * scaffold {
+     *   ignoreAll()
+     * }
+     * </pre>
+     */
+    final void ignoreAll() {
+        project.extensions.configure(DependencyAnalysisSubExtension, (DependencyAnalysisSubExtension analysis) -> {
+            analysis.issues((ProjectIssueHandler issues) -> {
+                issues.onAny((Issue issue) -> {
+                    issue.severity('ignore')
+                })
+            })
+        })
+    }
+
+    /**
+     * Adds compiler opt-in entries to every Kotlin compilation in the project.
+     *
+     * <p>Use this to opt in to experimental APIs without sprinkling {@code @OptIn} annotations
+     * across the source set. Each entry is a fully qualified annotation class name.</p>
+     *
+     * <h2>Usage</h2>
+     * <pre>
+     * scaffold {
+     *   optIn(
+     *     "kotlinx.coroutines.ExperimentalCoroutinesApi",
+     *     "kotlinx.serialization.ExperimentalSerializationApi",
+     *   )
+     * }
+     * </pre>
+     *
+     * @param classes Fully qualified annotation class names to add to the Kotlin compiler's
+     *   {@code optIn} list.
+     */
+    final void optIn(String... classes) {
+        KotlinProjectExtension kotlin = (KotlinProjectExtension) project.extensions.getByName('kotlin')
+        ExtensionsKt.configureCompilerOptions(kotlin, (KotlinCommonCompilerOptions options) -> {
+            options.optIn.addAll(classes)
+        })
+    }
+
+    /**
+     * Applies the Metro Gradle plugin and turns on contribution providers.
+     *
+     * <p>Call this in a module that participates in a Metro dependency graph. The plugin registers
+     * the Metro compiler plugin on every Kotlin compilation in the project and is required for
+     * {@code @DependencyGraph}, {@code @Inject}, {@code @Provides}, and contribution annotations to
+     * compile.</p>
+     *
+     * <h2>Usage</h2>
+     * <pre>
+     * scaffold {
+     *   useMetro()
+     * }
+     * </pre>
+     */
+    final void useMetro() {
+        MetroSetupKt.setupMetro(project)
+    }
+
+    /**
+     * Applies the dependency-guard plugin and guards the given resolvable configurations. Use this
+     * on modules whose shipped dependency set should be baselined, for example a Kotlin
+     * Multiplatform framework umbrella. Android application modules guard
+     * {@code releaseRuntimeClasspath} automatically.
+     *
+     * <h2>Usage</h2>
+     * <pre>
+     * scaffold {
+     *   useDependencyGuard("iosArm64CompileKlibraries")
+     * }
+     * </pre>
+     *
+     * @param configurations names of the resolvable configurations whose dependency set is guarded.
+     */
+    final void useDependencyGuard(String... configurations) {
+        SetupDependencyGuardKt.setupDependencyGuard(project, configurations)
+    }
+
+    /**
+     * Applies the kotlinx.serialization Gradle plugin and adds the runtime dependency.
+     *
+     * <p>Use this in any module that defines {@code @Serializable} classes. The runtime artifact is
+     * resolved from the consumer's version catalog under the {@code kotlinx-serialization-json}
+     * alias.</p>
+     *
+     * <h2>Usage</h2>
+     * <pre>
+     * scaffold {
+     *   useSerialization()
+     * }
+     * </pre>
+     */
+    final void useSerialization() {
+        SerializationSetupKt.setupSerialization(project)
+    }
+
+    /**
+     * Applies the kotlin-inject and kotlin-inject-anvil compiler plugins.
+     *
+     * <p>Use this in modules that rely on kotlin-inject for dependency injection. Pairs with the
+     * runtime and KSP dependencies that the setup helper wires in. Mutually exclusive with
+     * {@link #useMetro} in the same module.</p>
+     *
+     * <h2>Usage</h2>
+     * <pre>
+     * scaffold {
+     *   useKotlinInject()
+     * }
+     * </pre>
+     */
+    final void useKotlinInject() {
+        KotlinInjectSetupKt.setupKotlinInject(project)
+    }
+
+    /**
+     * Applies KSP and adds the navigation codegen processor and annotations.
+     *
+     * <p>The codegen reads {@code @NavDestination}, {@code @ScreenUi}, and {@code @SheetUi}
+     * annotations and produces Metro {@code @GraphExtension} graphs plus binding files. See
+     * <a href="https://thomaskioko.github.io/app-gradle-plugins/navigation/get-started/">the code generation guide</a>
+     * for the full feature list.</p>
+     *
+     * <h2>Usage</h2>
+     * <pre>
+     * scaffold {
+     *   useMetro()
+     *   useCodegen()
+     * }
+     * </pre>
+     */
+    final void useCodegen() {
+        CodegenSetupKt.setupCodegen(project)
+    }
+
+    /**
+     * Applies KSP and adds the feature flag codegen processor and annotations.
+     *
+     * <p>The codegen reads {@code @FeatureFlag}-decorated qualifier annotations and emits one
+     * {@code <QualifierBaseName>Binding.kt} per qualifier into the qualifier's package. Each
+     * generated file contains a {@code @ContributesTo(AppScope::class)} interface with two
+     * {@code @Provides} methods that wire the flag through the consumer's
+     * {@code FeatureFlagFactory} and into the {@code Set<FeatureFlag<Boolean>>} multibinding. See
+     * <a href="https://thomaskioko.github.io/app-gradle-plugins/feature-flags/">the feature flag guide</a>
+     * for the full contract.</p>
+     *
+     * <p>Independent from {@link #useCodegen}; modules that consume both navigation and feature flag
+     * codegen call both functions.</p>
+     *
+     * <h2>Usage</h2>
+     * <pre>
+     * scaffold {
+     *   useMetro()
+     *   useFeatureFlagCodegen()
+     * }
+     * </pre>
+     */
+    final void useFeatureFlagCodegen() {
+        FeatureFlagCodegenSetupKt.setupFeatureFlagCodegen(project)
+    }
+
+    /**
+     * Configures the Android sub-DSL after {@link #addAndroidTarget} has registered it.
+     *
+     * <p>Calling this before {@link #addAndroidTarget} throws an {@code IllegalStateException}. The
+     * receiver of the block is an {@link AndroidExtension} that exposes Android-specific options
+     * such as {@link AndroidExtension#useCompose}, {@link AndroidExtension#enableAndroidTests}, and
+     * {@link AndroidExtension#manifestPlaceholders}.</p>
+     *
+     * <h2>Usage</h2>
+     * <pre>
+     * scaffold {
+     *   addAndroidTarget()
+     *   android {
+     *     useCompose()
+     *     enableAndroidResources()
+     *   }
+     * }
+     * </pre>
+     *
+     * @param configure configuration block applied to the registered {@link AndroidExtension}.
+     */
+    final void android(Action<? super AndroidExtension> configure) {
+        AndroidExtension androidExtension = extensions.findByType(AndroidExtension)
+        if (androidExtension == null) {
+            throw new IllegalStateException('Android extension not found. Did you call addAndroidTarget()?')
+        }
+        configure.execute(androidExtension)
+    }
+
+    /**
+     * Adds an Android library target with every option left at its default, and registers the
+     * Android sub-DSL.
+     *
+     * <p>Uses {@code false} for {@code enableAndroidResources}, {@code withDeviceTestBuilder} and
+     * {@code withJava}, and an empty block for {@code configure} and {@code lintConfiguration}.</p>
+     *
+     * <h2>Usage</h2>
+     * <pre>
+     * scaffold {
+     *   addAndroidTarget()
+     * }
+     * </pre>
+     */
+    final void addAndroidTarget() {
+        addAndroidTarget(false)
+    }
+
+    /**
+     * Adds an Android library target and registers the Android sub-DSL.
+     *
+     * <p>Uses {@code false} for {@code withDeviceTestBuilder} and {@code withJava}, and an empty
+     * block for {@code configure} and {@code lintConfiguration}.</p>
+     *
+     * <h2>Usage</h2>
+     * <pre>
+     * scaffold {
+     *   addAndroidTarget(true)
+     * }
+     * </pre>
+     *
+     * @param enableAndroidResources enables Android resource processing on the target.
+     */
+    final void addAndroidTarget(boolean enableAndroidResources) {
+        addAndroidTarget(enableAndroidResources, false)
+    }
+
+    /**
+     * Adds an Android library target and registers the Android sub-DSL.
+     *
+     * <p>Uses {@code false} for {@code withJava}, and an empty block for {@code configure} and
+     * {@code lintConfiguration}.</p>
+     *
+     * <h2>Usage</h2>
+     * <pre>
+     * scaffold {
+     *   addAndroidTarget(true, true)
+     * }
+     * </pre>
+     *
+     * @param enableAndroidResources enables Android resource processing on the target.
+     * @param withDeviceTestBuilder registers an Android device test builder wired to
+     *   {@code androidx.test.runner.AndroidJUnitRunner}.
+     */
+    final void addAndroidTarget(boolean enableAndroidResources, boolean withDeviceTestBuilder) {
+        addAndroidTarget(enableAndroidResources, withDeviceTestBuilder, false)
+    }
+
+    /**
+     * Adds an Android library target and registers the Android sub-DSL.
+     *
+     * <p>Uses an empty block for {@code configure} and {@code lintConfiguration}.</p>
+     *
+     * <h2>Usage</h2>
+     * <pre>
+     * scaffold {
+     *   addAndroidTarget(true, false, true)
+     * }
+     * </pre>
+     *
+     * @param enableAndroidResources enables Android resource processing on the target.
+     * @param withDeviceTestBuilder registers an Android device test builder wired to
+     *   {@code androidx.test.runner.AndroidJUnitRunner}.
+     * @param withJava enables Java sources on the Android target and aligns the JVM compiler
+     *   options to the project's JVM target.
+     */
+    final void addAndroidTarget(boolean enableAndroidResources, boolean withDeviceTestBuilder, boolean withJava) {
+        addAndroidTarget(enableAndroidResources, withDeviceTestBuilder, withJava, (AndroidExtension extension) -> { })
+    }
+
+    /**
+     * Adds an Android library target and registers the Android sub-DSL.
+     *
+     * <p>Uses an empty block for {@code lintConfiguration}.</p>
+     *
+     * <h2>Usage</h2>
+     * <pre>
+     * scaffold {
+     *   addAndroidTarget(true, false, false, {
+     *     useCompose()
+     *     minSdkVersion(24)
+     *   })
+     * }
+     * </pre>
+     *
+     * @param enableAndroidResources enables Android resource processing on the target.
+     * @param withDeviceTestBuilder registers an Android device test builder wired to
+     *   {@code androidx.test.runner.AndroidJUnitRunner}.
+     * @param withJava enables Java sources on the Android target and aligns the JVM compiler
+     *   options to the project's JVM target.
+     * @param configure configuration block applied to the registered {@link AndroidExtension}.
+     */
+    final void addAndroidTarget(
+        boolean enableAndroidResources,
+        boolean withDeviceTestBuilder,
+        boolean withJava,
+        Action<? super AndroidExtension> configure
+    ) {
+        addAndroidTarget(enableAndroidResources, withDeviceTestBuilder, withJava, configure, (Lint lint) -> { })
+    }
+
+    /**
+     * Adds an Android library target to the Kotlin Multiplatform extension and registers the
+     * Android sub-DSL.
+     *
+     * <p>Configures the Kotlin Multiplatform Android library target with project defaults and
+     * registers an {@code android} sub-extension on this receiver. After this call, you can
+     * configure Android-specific options inside the {@code configure} block or through a separate
+     * {@link #android} call.</p>
+     *
+     * <h2>Usage</h2>
+     * <pre>
+     * scaffold {
+     *   addAndroidTarget(true, true, false, {
+     *     useCompose()
+     *     minSdkVersion(24)
+     *   }, {
+     *     abortOnError = false
+     *   })
+     * }
+     * </pre>
+     *
+     * @param enableAndroidResources enables Android resource processing on the target. Most shared
+     *   modules ship code only, so the shorter overloads pass {@code false}.
+     * @param withDeviceTestBuilder registers an Android device test builder wired to
+     *   {@code androidx.test.runner.AndroidJUnitRunner}. Pass {@code true} for modules that need
+     *   instrumentation tests.
+     * @param withJava enables Java sources on the Android target and aligns the JVM compiler
+     *   options to the project's JVM target. The shorter overloads pass {@code false}.
+     * @param configure configuration block applied to the registered {@link AndroidExtension}.
+     * @param lintConfiguration configuration block applied to the target's {@link Lint} options.
+     */
+    final void addAndroidTarget(
+        boolean enableAndroidResources,
+        boolean withDeviceTestBuilder,
+        boolean withJava,
+        Action<? super AndroidExtension> configure,
+        Action<? super Lint> lintConfiguration
+    ) {
+        Project currentProject = project
+        project.extensions.configure(KotlinMultiplatformExtension, (KotlinMultiplatformExtension multiplatform) -> {
+            KotlinMultiplatformAndroidLibraryTarget androidTarget = multiplatform.extensions.findByType(KotlinMultiplatformAndroidLibraryTarget)
+            if (androidTarget != null) {
+                if (enableAndroidResources) {
+                    androidTarget.androidResources.enable = true
+                }
+
+                if (withDeviceTestBuilder) {
+                    LintSetupKt.withAndroidJUnitDeviceTests(androidTarget)
+                }
+
+                if (withJava) {
+                    androidTarget.withJava()
+                    androidTarget.compilations.configureEach((KotlinMultiplatformAndroidCompilation compilation) -> {
+                        compilation.compileTaskProvider.configure((KotlinCompilationTask<KotlinJvmCompilerOptions> compileTask) -> {
+                            compileTask.compilerOptions.jvmTarget.set(VersionCatalogKt.getJvmTarget(currentProject))
+                        })
+                    })
+                }
+
+                lintConfiguration.execute(androidTarget.lint)
+            }
+        })
+
+        AndroidExtension androidExtension = extensions.create('android', AndroidExtension)
+        configure.execute(androidExtension)
+    }
+
+    /**
+     * Adds the JVM target to the Kotlin Multiplatform extension.
+     *
+     * <p>Use this when a shared module produces a JVM artifact, for example a desktop app, a
+     * server, or a CLI tool. The target inherits the JVM compile options from the project's JVM
+     * target.</p>
+     *
+     * <h2>Usage</h2>
+     * <pre>
+     * scaffold {
+     *   addJvmTarget()
+     * }
+     * </pre>
+     */
+    final void addJvmTarget() {
+        project.extensions.configure(KotlinMultiplatformExtension, (KotlinMultiplatformExtension multiplatform) -> {
+            multiplatform.jvm()
+        })
+    }
+
+    /**
+     * Adds the iOS targets used by the project: {@code iosArm64} and {@code iosSimulatorArm64}.
+     *
+     * <p>Uses {@code false} for {@code includeX64}, so the {@code iosX64} target is omitted. Apple
+     * Silicon hosts run the simulator on {@code iosSimulatorArm64}.</p>
+     *
+     * <h2>Usage</h2>
+     * <pre>
+     * scaffold {
+     *   addIosTargets()
+     * }
+     * </pre>
+     */
+    final void addIosTargets() {
+        addIosTargets(false)
+    }
+
+    /**
+     * Adds the iOS targets used by the project: {@code iosArm64} and {@code iosSimulatorArm64}.
+     *
+     * <p>Pass {@code true} for {@code includeX64} only when an Intel Mac or CI runner needs to
+     * compile or test against the x86_64 simulator.</p>
+     *
+     * <h2>Usage</h2>
+     * <pre>
+     * scaffold {
+     *   addIosTargets(true)
+     * }
+     * </pre>
+     *
+     * @param includeX64 adds the {@code iosX64} target alongside the arm64 targets.
+     */
+    final void addIosTargets(boolean includeX64) {
+        project.extensions.configure(KotlinMultiplatformExtension, (KotlinMultiplatformExtension multiplatform) -> {
+            multiplatform.iosArm64()
+            multiplatform.iosSimulatorArm64()
+            if (includeX64) {
+                multiplatform.iosX64()
+            }
+        })
+    }
+
+    /**
+     * Applies common compiler and linker options to every Kotlin/Native target in the project.
+     *
+     * <p>Uses the project's package name from the version catalog as {@code bundleId}, and applies no
+     * extra per-target block. Sets the framework {@code bundleId} binary option, links
+     * {@code sqlite3}, opts in to the Foreign and Beta interop APIs, picks the custom Kotlin/Native
+     * allocator, enables light debug info, and allows expect/actual classes. Run this after
+     * {@link #addIosTargets} or {@link #addIosTargetsWithXcFramework}.</p>
+     *
+     * <h2>Usage</h2>
+     * <pre>
+     * scaffold {
+     *   addIosTargets()
+     *   configureNativeTargets()
+     * }
+     * </pre>
+     */
+    final void configureNativeTargets() {
+        configureNativeTargets(null)
+    }
+
+    /**
+     * Applies common compiler and linker options to every Kotlin/Native target in the project.
+     *
+     * <p>Applies no extra per-target block. See {@link #configureNativeTargets()} for the options
+     * that are set.</p>
+     *
+     * <h2>Usage</h2>
+     * <pre>
+     * scaffold {
+     *   addIosTargets()
+     *   configureNativeTargets("com.example.shared")
+     * }
+     * </pre>
+     *
+     * @param bundleId bundle identifier written into every framework binary. When {@code null}, the
+     *   project's package name from the version catalog is used.
+     */
+    final void configureNativeTargets(String bundleId) {
+        configureNativeTargets(bundleId, (KotlinNativeTarget target) -> { })
+    }
+
+    /**
+     * Applies common compiler and linker options to every Kotlin/Native target in the project.
+     *
+     * <p>See {@link #configureNativeTargets()} for the options that are set.</p>
+     *
+     * <h2>Usage</h2>
+     * <pre>
+     * scaffold {
+     *   addIosTargets()
+     *   configureNativeTargets("com.example.shared") {
+     *     binaries.all { it.linkerOpts("-lz") }
+     *   }
+     * }
+     * </pre>
+     *
+     * @param bundleId bundle identifier written into every framework binary. When {@code null}, the
+     *   project's package name from the version catalog is used.
+     * @param configure per-target configuration block applied after the common options. Receives
+     *   each {@link KotlinNativeTarget} in turn.
+     */
+    final void configureNativeTargets(String bundleId, Action<? super KotlinNativeTarget> configure) {
+        Project currentProject = project
+        project.extensions.configure(KotlinMultiplatformExtension, (KotlinMultiplatformExtension multiplatform) -> {
+            multiplatform.targets.withType(KotlinNativeTarget).configureEach((KotlinNativeTarget target) -> {
+                target.binaries.configureEach((NativeBinary framework) -> {
+                    framework.linkerOpts('-lsqlite3')
+                    framework.binaryOption(
+                        'bundleId',
+                        bundleId != null ? bundleId : ExtensionsKt.getPackageNameProvider(currentProject).get(),
+                    )
+                })
+
+                target.compilations.configureEach((KotlinNativeCompilation compilation) -> {
+                    compilation.compileTaskProvider.configure((KotlinNativeCompile compileTask) -> {
+                        compileTask.compilerOptions.freeCompilerArgs.addAll(
+                            '-opt-in=kotlinx.cinterop.ExperimentalForeignApi',
+                            '-opt-in=kotlinx.cinterop.BetaInteropApi',
+                            '-Xallocator=custom',
+                            '-Xadd-light-debug=enable',
+                            '-Xexpect-actual-classes',
+                        )
+                    })
+                })
+
+                configure.execute(target)
+            })
+        })
+    }
+
+    /**
+     * Adds the iOS targets and bundles them into a single static XCFramework.
+     *
+     * <p>Uses {@code false} for {@code includeX64} and applies no extra per-target block. See
+     * {@link #addIosTargetsWithXcFramework(String, boolean, XcFrameworkConfiguration)} for what the
+     * call sets up.</p>
+     *
+     * <h2>Usage</h2>
+     * <pre>
+     * scaffold {
+     *   addIosTargetsWithXcFramework("Shared")
+     * }
+     * </pre>
+     *
+     * @param frameworkName base name for the produced framework and XCFramework directory.
+     */
+    final void addIosTargetsWithXcFramework(String frameworkName) {
+        addIosTargetsWithXcFramework(frameworkName, false)
+    }
+
+    /**
+     * Adds the iOS targets and bundles them into a single static XCFramework.
+     *
+     * <p>Uses {@code false} for {@code includeX64}. See
+     * {@link #addIosTargetsWithXcFramework(String, boolean, XcFrameworkConfiguration)} for what the
+     * call sets up.</p>
+     *
+     * <h2>Usage</h2>
+     * <pre>
+     * scaffold {
+     *   addIosTargetsWithXcFramework("Shared") { framework ->
+     *     framework.export(project(":api"))
+     *   }
+     * }
+     * </pre>
+     *
+     * @param frameworkName base name for the produced framework and XCFramework directory.
+     * @param configure per-target configuration block. Receives the {@link KotlinNativeTarget} as
+     *   {@code this} and the target's {@link Framework} as its parameter.
+     */
+    final void addIosTargetsWithXcFramework(String frameworkName, XcFrameworkConfiguration configure) {
+        addIosTargetsWithXcFramework(frameworkName, false, configure)
+    }
+
+    /**
+     * Adds the iOS targets and bundles them into a single static XCFramework.
+     *
+     * <p>Applies no extra per-target block. See
+     * {@link #addIosTargetsWithXcFramework(String, boolean, XcFrameworkConfiguration)} for what the
+     * call sets up.</p>
+     *
+     * <h2>Usage</h2>
+     * <pre>
+     * scaffold {
+     *   addIosTargetsWithXcFramework("Shared", true)
+     * }
+     * </pre>
+     *
+     * @param frameworkName base name for the produced framework and XCFramework directory.
+     * @param includeX64 adds the {@code iosX64} target alongside the arm64 targets.
+     */
+    final void addIosTargetsWithXcFramework(String frameworkName, boolean includeX64) {
+        addIosTargetsWithXcFramework(frameworkName, includeX64, (KotlinNativeTarget target, Framework framework) -> { })
+    }
+
+    /**
+     * Adds the iOS targets and bundles them into a single static XCFramework.
+     *
+     * <p>Calls {@link #addIosTargets(boolean)} first, then registers each iOS target's framework with
+     * an {@code XCFrameworkConfig} keyed by {@code frameworkName}. The framework is static
+     * ({@code isStatic = true}), which is the configuration the Tv Maniac iOS app expects. Also
+     * applies the Kotlin/Native cache workaround from
+     * <a href="https://youtrack.jetbrains.com/issue/KT-42254">KT-42254</a> so multiple frameworks
+     * can be linked without double runtime injection.</p>
+     *
+     * <h2>Usage</h2>
+     * <pre>
+     * scaffold {
+     *   addIosTargetsWithXcFramework("Shared", false) { framework ->
+     *     framework.export(project(":api"))
+     *   }
+     *   configureNativeTargets()
+     * }
+     * </pre>
+     *
+     * @param frameworkName base name for the produced framework and XCFramework directory.
+     * @param includeX64 adds the {@code iosX64} target alongside the arm64 targets.
+     * @param configure per-target configuration block. Receives the {@link KotlinNativeTarget} as
+     *   {@code this} and the target's {@link Framework} as its parameter, so additional
+     *   {@code export(...)} or compiler options can be added.
+     */
+    final void addIosTargetsWithXcFramework(String frameworkName, boolean includeX64, XcFrameworkConfiguration configure) {
+        addIosTargets(includeX64)
+
+        Project currentProject = project
+        XCFrameworkConfig xcFramework = new XCFrameworkConfig(project, frameworkName)
+
+        project.extensions.configure(KotlinMultiplatformExtension, (KotlinMultiplatformExtension multiplatform) -> {
+            multiplatform.targets.withType(KotlinNativeTarget).configureEach((KotlinNativeTarget target) -> {
+                target.binaries.framework((Framework framework) -> {
+                    framework.baseName = frameworkName
+                    framework.setStatic(true)
+
+                    DisableCacheInKotlinVersion cacheVersion = nativeCacheVersion(currentProject)
+                    if (cacheVersion != null) {
+                        framework.disableNativeCache(
+                            cacheVersion,
+                            'Kotlin/Native cache bug causes double runtime injection when linking multiple frameworks. See KT-42254.',
+                            new URI('https://youtrack.jetbrains.com/issue/KT-42254'),
+                        )
+                    } else {
+                        currentProject.logger.warn(
+                            "Kotlin ${KotlinPluginWrapperKt.getKotlinPluginVersion(currentProject)} has no DisableCacheInKotlinVersion constant. The Kotlin/Native cache stays enabled for $frameworkName.".toString(),
+                        )
+                    }
+
+                    xcFramework.add(framework)
+                    configure.execute(target, framework)
+                })
+            })
+        })
+    }
+
+    private static DisableCacheInKotlinVersion nativeCacheVersion(Project project) {
+        String kotlinVersion = KotlinPluginWrapperKt.getKotlinPluginVersion(project)
+        int dash = kotlinVersion.indexOf('-')
+        String constantName = (dash < 0 ? kotlinVersion : kotlinVersion.substring(0, dash)).replace('.', '_')
+        Class<DisableCacheInKotlinVersion> baseClass = DisableCacheInKotlinVersion
+        try {
+            Object constant = baseClass.classLoader.loadClass(baseClass.name + '$' + constantName).getField('INSTANCE').get(null)
+            return constant instanceof DisableCacheInKotlinVersion ? (DisableCacheInKotlinVersion) constant : null
+        } catch (Throwable ignored) {
+            return null
+        }
+    }
+}

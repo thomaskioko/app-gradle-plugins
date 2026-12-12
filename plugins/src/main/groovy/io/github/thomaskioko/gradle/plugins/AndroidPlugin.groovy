@@ -26,6 +26,7 @@ import com.android.build.api.variant.HasAndroidTestBuilder
 import com.android.build.api.variant.Variant
 import com.android.build.api.variant.VariantBuilder
 import io.github.thomaskioko.gradle.plugins.extensions.AndroidExtension
+import io.github.thomaskioko.gradle.plugins.extensions.BaseExtension
 import io.github.thomaskioko.gradle.plugins.setup.AndroidTestSetupKt
 import io.github.thomaskioko.gradle.plugins.setup.DesugarSetupKt
 import io.github.thomaskioko.gradle.plugins.setup.LintSetupKt
@@ -84,7 +85,7 @@ abstract class AndroidPlugin implements Plugin<Project> {
         }
         target.plugins.apply(BasePlugin)
 
-        ExtensionsKt.getBaseExtension(target).extensions.create('android', AndroidExtension)
+        target.extensions.getByType(BaseExtension).extensions.create('android', AndroidExtension)
 
         androidSetup(target)
         configureUnitTests(target)
@@ -109,7 +110,7 @@ abstract class AndroidPlugin implements Plugin<Project> {
     }
 
     private static void disableAndroidTests(Project project) {
-        AndroidExtension androidExtension = (AndroidExtension) ExtensionsKt.getBaseExtension(project).extensions.getByName('android')
+        AndroidExtension androidExtension = (AndroidExtension) project.extensions.getByType(BaseExtension).extensions.getByName('android')
         AndroidComponentsExtension components = project.extensions.getByType(AndroidComponentsExtension)
         Action<VariantBuilder> disableTests = (VariantBuilder builder) -> {
             if (builder instanceof HasAndroidTestBuilder && !androidExtension.androidTestsEnabled) {

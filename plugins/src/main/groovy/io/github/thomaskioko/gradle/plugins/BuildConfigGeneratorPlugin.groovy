@@ -60,7 +60,7 @@ final class BuildConfigGeneratorPlugin implements Plugin<Project> {
     @Override
     void apply(Project target) {
         BuildConfigExtension extension = target.extensions.create('buildConfig', BuildConfigExtension, target)
-        ListProperty<String> missingKeys = extension.'getMissingKeys$io_github_thomaskioko_gradle_plugins_plugins'()
+        ListProperty<String> missingKeys = extension.missingKeys
 
         TaskProvider<BuildConfigGeneratorTask> generateBuildConfigTask = target.tasks.register(
             'generateBuildConfig',

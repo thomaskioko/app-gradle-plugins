@@ -319,6 +319,8 @@ kotlin {
                 byNames.add("io.github.thomaskioko.gradle.tasks.**")
                 byNames.add("io.github.thomaskioko.gradle.plugins.analysis.**")
                 byNames.add("io.github.thomaskioko.gradle.plugins.graph.**")
+                byNames.add("io.github.thomaskioko.gradle.plugins.extensions.InternalPluginApi")
+                annotatedWith.add("io.github.thomaskioko.gradle.plugins.extensions.InternalPluginApi")
             }
         }
     }
