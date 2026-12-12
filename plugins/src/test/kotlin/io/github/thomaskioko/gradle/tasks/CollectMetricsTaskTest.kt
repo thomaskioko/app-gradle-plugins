@@ -126,6 +126,13 @@ class CollectMetricsTaskTest {
     }
 
     @Test
+    fun `should write an empty entry given a series file name with a character no path allows`() {
+        collect { it.sections.put("vitals.json", listOf("vitals/play\u0000.json")) }
+
+        assertEquals(mapOf("vitals/play\u0000.json" to emptyMap<String, Any?>()), seriesOf("vitals.json"))
+    }
+
+    @Test
     fun `should fail naming the file given a section with the name of the CI file`() {
         try {
             collect { it.sections.put("ci.json", listOf("vitals/play.json")) }
