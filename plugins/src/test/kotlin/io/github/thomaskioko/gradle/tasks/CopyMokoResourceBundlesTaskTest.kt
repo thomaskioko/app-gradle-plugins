@@ -51,7 +51,7 @@ class CopyMokoResourceBundlesTaskTest {
     }
 
     @Test
-    fun `should copy the bundles of a packed klib`() {
+    fun `should copy each bundle given a packed klib with resources`() {
         val packed = klib(
             "strings.klib",
             "default/resources/" to null,
@@ -68,7 +68,7 @@ class CopyMokoResourceBundlesTaskTest {
     }
 
     @Test
-    fun `should copy the bundles of an unpacked klib folder and skip other files`() {
+    fun `should copy only the bundles given an unpacked klib folder with other files`() {
         val unpacked = tempFolder.newFolder("unpacked")
         unpacked.resolve("default/resources/two.bundle").mkdirs()
         unpacked.resolve("default/resources/two.bundle/Info.txt").writeText("two")
@@ -90,7 +90,7 @@ class CopyMokoResourceBundlesTaskTest {
     }
 
     @Test
-    fun `should overwrite the files of a bundle that is already in the output`() {
+    fun `should overwrite the bundle files given a bundle already in the output`() {
         val packed = klib("strings.klib", "default/resources/one.bundle/Info.txt" to "new")
         val project = ProjectBuilder.builder().build()
         val outputDir = tempFolder.newFolder("output")
@@ -100,5 +100,15 @@ class CopyMokoResourceBundlesTaskTest {
         CopyMokoResourceBundlesTask.copyBundles(project.files(packed), outputDir, tempFolder.newFolder("temp"), project.logger)
 
         assertEquals("new", outputDir.resolve("one.bundle/Info.txt").readText())
+    }
+
+    @Test
+    fun `should skip a klib given an earlier klib whose extraction creates it`() {
+        val outer = klib("outer.klib", "default/resources/later.klib" to "not a zip")
+        val later = tempFolder.root.resolve("temp/outer/later.klib")
+
+        val output = copy(outer, later)
+
+        assertEquals(emptyList<String>(), output.list()!!.toList())
     }
 }

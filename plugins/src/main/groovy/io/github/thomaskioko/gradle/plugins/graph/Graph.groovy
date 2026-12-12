@@ -599,7 +599,15 @@ abstract class GraphUpdateTask extends DefaultTask {
         if (!readme.exists()) {
             FilesKt.writeText(
                 readme,
-                '# `' + projectPath.get() + '`\n\n## Module dependency graph\n\n<!--region graph--> <!--endregion-->\n',
+                StringsKt.trimIndent(
+                    '\n' +
+                        '                # `' + projectPath.get() + '`\n' +
+                        '\n' +
+                        '                ## Module dependency graph\n' +
+                        '\n' +
+                        '                <!--region graph--> <!--endregion-->\n' +
+                        '                ',
+                ) + '\n',
                 StandardCharsets.UTF_8,
             )
         }
@@ -609,19 +617,23 @@ abstract class GraphUpdateTask extends DefaultTask {
         String updated = REGION.matcher(text).replaceAll((MatchResult match) -> {
             String start = match.group(1)
             String end = match.group(3)
-            String replacement = start + '\n' +
-                '```mermaid\n' +
-                graph + '\n' +
-                '```\n' +
+            String template =
                 '\n' +
-                '<details><summary>Graph legend</summary>\n' +
-                '\n' +
-                '```mermaid\n' +
-                legendGraph + '\n' +
-                '```\n' +
-                '\n' +
-                '</details>\n' +
-                end
+                '            |' + start + '\n' +
+                '            |```mermaid\n' +
+                '            |' + graph + '\n' +
+                '            |```\n' +
+                '            |\n' +
+                '            |<details><summary>Graph legend</summary>\n' +
+                '            |\n' +
+                '            |```mermaid\n' +
+                '            |' + legendGraph + '\n' +
+                '            |```\n' +
+                '            |\n' +
+                '            |</details>\n' +
+                '            |' + end + '\n' +
+                '            '
+            String replacement = StringsKt.trimMargin(template, '|')
             return Matcher.quoteReplacement(replacement)
         })
         FilesKt.writeText(readme, updated, StandardCharsets.UTF_8)

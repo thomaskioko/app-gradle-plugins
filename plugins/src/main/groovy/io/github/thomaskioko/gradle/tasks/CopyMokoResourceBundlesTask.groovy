@@ -45,11 +45,15 @@ final class CopyMokoResourceBundlesTask {
      * @param logger the logger that records each copied bundle.
      */
     static void copyBundles(FileCollection klibs, File outputDir, File tempDir, Logger logger) {
-        List<File> bundles = new ArrayList<>()
+        List<File> existing = new ArrayList<>()
         for (File klib : klibs.files) {
             if (klib.exists()) {
-                bundles.addAll(findBundles(klib, tempDir))
+                existing.add(klib)
             }
+        }
+        List<File> bundles = new ArrayList<>()
+        for (File klib : existing) {
+            bundles.addAll(findBundles(klib, tempDir))
         }
         Rethrow rethrow = new Rethrow()
         for (File bundle : bundles) {
