@@ -19,6 +19,7 @@ import com.android.build.api.dsl.TestExtension
 import com.android.build.api.dsl.TestOptions
 import io.github.thomaskioko.gradle.plugins.utils.androidApp
 import io.github.thomaskioko.gradle.plugins.utils.androidLibrary
+import org.gradle.api.Action
 import org.gradle.api.Project
 import org.gradle.api.tasks.testing.Test
 
@@ -40,6 +41,10 @@ internal fun Project.configureTestOptions(block: TestOptions.() -> Unit) {
         plugins.hasPlugin("com.android.test") ->
             extensions.configure(TestExtension::class.java) { it.testOptions(block) }
     }
+}
+
+internal fun Project.applyTestOptions(action: Action<TestOptions>) {
+    configureTestOptions { action.execute(this) }
 }
 
 internal fun Project.configureUnitTests() {
