@@ -33,6 +33,7 @@ final class SetupDependencyGuard {
      * @param configurations the names of the configurations whose dependency set is guarded.
      */
     static void setupDependencyGuard(Project project, String... configurations) {
+        Objects.requireNonNull(configurations, 'configurations')
         project.plugins.apply('com.dropbox.dependency-guard')
         project.extensions.configure(DependencyGuardPluginExtension, (DependencyGuardPluginExtension guard) -> {
             for (String configuration : configurations) {
