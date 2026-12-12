@@ -21,49 +21,49 @@ import org.gradle.api.Project
 import org.gradle.api.provider.Provider
 
 internal class ScaffoldProperties(project: Project) {
-    internal val composeReports: Provider<Boolean> =
+    public val composeReports: Provider<Boolean> =
         project.booleanProperty(PropertyKeys.COMPOSE_REPORTS, false)
 
-    internal val debugOnly: Provider<Boolean> =
+    public val debugOnly: Provider<Boolean> =
         project.booleanProperty(PropertyKeys.APP_DEBUG_ONLY, false)
 
-    internal val enableIos: Provider<Boolean> =
+    public val enableIos: Provider<Boolean> =
         project.booleanProperty(PropertyKeys.APP_ENABLE_IOS, false)
 
-    internal val enableLintRules: Provider<Boolean> =
+    public val enableLintRules: Provider<Boolean> =
         project.booleanProperty(PropertyKeys.APP_ENABLE_LINT_RULES, false)
 
-    internal val javaToolchainsStrict: Provider<Boolean> =
+    public val javaToolchainsStrict: Provider<Boolean> =
         project.booleanProperty(PropertyKeys.JAVA_TOOLCHAINS_STRICT, false)
 
-    internal val explicitApi: Provider<Boolean> =
+    public val explicitApi: Provider<Boolean> =
         project.booleanProperty(PropertyKeys.KOTLIN_EXPLICIT_API, true)
 
-    internal val appVersionSuffix: Provider<String> =
+    public val appVersionSuffix: Provider<String> =
         project.stringProperty(PropertyKeys.APP_VERSION_SUFFIX).orElse("-beta")
 
-    internal val packageName: Provider<String> =
+    public val packageName: Provider<String> =
         project.stringProperty(PropertyKeys.PACKAGE_NAME)
 
-    internal val releaseType: Provider<String> =
+    public val releaseType: Provider<String> =
         project.stringProperty(PropertyKeys.RELEASE_TYPE).orElse("minor")
 
-    internal val releaseBeta: Provider<Boolean> =
+    public val releaseBeta: Provider<Boolean> =
         project.stringProperty(PropertyKeys.RELEASE_BETA).map { true }.orElse(false)
 
-    internal val releaseDryRun: Provider<Boolean> =
+    public val releaseDryRun: Provider<Boolean> =
         project.stringProperty(PropertyKeys.RELEASE_DRY_RUN).map { true }.orElse(false)
 
-    internal val releaseStoreFile: Provider<String> =
+    public val releaseStoreFile: Provider<String> =
         project.stringProperty(PropertyKeys.RELEASE_STORE_FILE)
 
-    internal val releaseStorePassword: Provider<String> =
+    public val releaseStorePassword: Provider<String> =
         project.stringProperty(PropertyKeys.RELEASE_STORE_PASSWORD)
 
-    internal val releaseKeyAlias: Provider<String> =
+    public val releaseKeyAlias: Provider<String> =
         project.stringProperty(PropertyKeys.RELEASE_KEY_ALIAS)
 
-    internal val releaseKeyPassword: Provider<String> =
+    public val releaseKeyPassword: Provider<String> =
         project.stringProperty(PropertyKeys.RELEASE_KEY_PASSWORD)
 }
 

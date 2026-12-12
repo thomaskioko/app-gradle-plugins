@@ -313,6 +313,7 @@ kotlin {
         filters {
             exclude {
                 byNames.add("io.github.thomaskioko.gradle.tasks.**")
+                byNames.add("io.github.thomaskioko.gradle.plugins.analysis.**")
             }
         }
     }
