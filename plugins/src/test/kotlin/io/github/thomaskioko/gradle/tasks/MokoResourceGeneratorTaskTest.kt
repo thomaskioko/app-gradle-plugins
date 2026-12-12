@@ -65,11 +65,7 @@ class MokoResourceGeneratorTaskTest {
         val mrClass = ClassName(packageName, "MR")
         val (stringKeys, _) = task.readKeys(mokoSources())
 
-        val fileSpec = task.stringResourceKeyFileSpec(
-            packageName = packageName,
-            stringKeys = stringKeys,
-            mrClass = mrClass,
-        )
+        val fileSpec = task.stringResourceKeyFileSpec(packageName, stringKeys, mrClass)
 
         val expected = loadResource("moko-generator/expected/StringResourceKey.kt")
         assertEquals(expected, fileSpec.toString())
@@ -82,11 +78,7 @@ class MokoResourceGeneratorTaskTest {
         val mrClass = ClassName(packageName, "MR")
         val (_, pluralKeys) = task.readKeys(mokoSources())
 
-        val fileSpec = task.pluralsResourceKeyFileSpec(
-            packageName = packageName,
-            pluralKeys = pluralKeys,
-            mrClass = mrClass,
-        )
+        val fileSpec = task.pluralsResourceKeyFileSpec(packageName, pluralKeys, mrClass)
 
         val expected = loadResource("moko-generator/expected/PluralsResourceKey.kt")
         assertEquals(expected, fileSpec.toString())

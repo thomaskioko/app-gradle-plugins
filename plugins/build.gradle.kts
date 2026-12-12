@@ -293,5 +293,11 @@ mavenPublishing {
 
 @OptIn(ExperimentalAbiValidation::class)
 kotlin {
-    abiValidation {}
+    abiValidation {
+        filters {
+            exclude {
+                byNames.add("io.github.thomaskioko.gradle.tasks.**")
+            }
+        }
+    }
 }
