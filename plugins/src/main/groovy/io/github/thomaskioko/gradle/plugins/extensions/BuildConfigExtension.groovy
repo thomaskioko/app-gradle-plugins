@@ -45,6 +45,8 @@ abstract class BuildConfigExtension {
 
     private final Project project
 
+    private final ListProperty<String> missingKeys
+
     private Properties localProperties
 
     /**
@@ -58,7 +60,7 @@ abstract class BuildConfigExtension {
         getStringFields().convention(Collections.<String, String>emptyMap())
         getBooleanFields().convention(Collections.<String, Boolean>emptyMap())
         getIntFields().convention(Collections.<String, Integer>emptyMap())
-        getMissingKeys().convention(Collections.<String>emptyList())
+        missingKeys = project.objects.listProperty(String).convention(Collections.<String>emptyList())
     }
 
     /**
@@ -87,9 +89,13 @@ abstract class BuildConfigExtension {
     /**
      * Names of the {@link #buildConfigField} entries that have no value in {@code local.properties}
      * or the environment. The {@code generateBuildConfig} task fails when the list is not empty.
+     *
+     * @return a read-only view of the names.
      */
     @InternalPluginApi
-    abstract ListProperty<String> getMissingKeys()
+    final Provider<List<String>> getMissingKeys() {
+        return missingKeys
+    }
 
     /**
      * Adds a {@code String} constant to the generated {@code BuildConfig}.
@@ -180,12 +186,12 @@ abstract class BuildConfigExtension {
         }
         Provider<String> environmentValue = project.providers.environmentVariable(name)
         getStringFields().put(name, environmentValue.orElse(''))
-        getMissingKeys().addAll(
+        missingKeys.addAll(
             environmentValue.map((String value) -> Collections.<String>emptyList()).orElse(Collections.singletonList(name))
         )
     }
 
-    private Properties loadLocalProperties() {
+    private synchronized Properties loadLocalProperties() {
         if (localProperties == null) {
             Properties loaded = new Properties()
             File localPropertiesFile = new File(project.rootDir, 'local.properties')

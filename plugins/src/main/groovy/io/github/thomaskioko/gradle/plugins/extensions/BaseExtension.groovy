@@ -21,10 +21,10 @@ import com.android.build.api.dsl.Lint
 import com.autonomousapps.DependencyAnalysisSubExtension
 import com.autonomousapps.extension.Issue
 import com.autonomousapps.extension.ProjectIssueHandler
+import io.github.thomaskioko.gradle.plugins.setup.AndroidTestSetupKt
 import io.github.thomaskioko.gradle.plugins.setup.CodegenSetupKt
 import io.github.thomaskioko.gradle.plugins.setup.FeatureFlagCodegenSetupKt
 import io.github.thomaskioko.gradle.plugins.setup.KotlinInjectSetupKt
-import io.github.thomaskioko.gradle.plugins.setup.LintSetupKt
 import io.github.thomaskioko.gradle.plugins.setup.MetroSetupKt
 import io.github.thomaskioko.gradle.plugins.setup.SerializationSetupKt
 import io.github.thomaskioko.gradle.plugins.setup.SetupDependencyGuardKt
@@ -165,7 +165,7 @@ abstract class BaseExtension implements ExtensionAware {
     final void optIn(String... classes) {
         KotlinProjectExtension kotlin = (KotlinProjectExtension) project.extensions.getByName('kotlin')
         ExtensionsKt.configureCompilerOptions(kotlin, (KotlinCommonCompilerOptions options) -> {
-            options.optIn.addAll(classes)
+            options.optIn.addAll(List.of(classes))
         })
     }
 
@@ -476,7 +476,7 @@ abstract class BaseExtension implements ExtensionAware {
                 }
 
                 if (withDeviceTestBuilder) {
-                    LintSetupKt.withAndroidJUnitDeviceTests(androidTarget)
+                    AndroidTestSetupKt.withAndroidJUnitDeviceTests(androidTarget)
                 }
 
                 if (withJava) {
@@ -561,7 +561,7 @@ abstract class BaseExtension implements ExtensionAware {
     /**
      * Applies common compiler and linker options to every Kotlin/Native target in the project.
      *
-     * <p>Uses the project's package name from the version catalog as {@code bundleId}, and applies no
+     * <p>Uses the {@code package.name} from the project's Gradle properties as {@code bundleId}, and applies no
      * extra per-target block. Sets the framework {@code bundleId} binary option, links
      * {@code sqlite3}, opts in to the Foreign and Beta interop APIs, picks the custom Kotlin/Native
      * allocator, enables light debug info, and allows expect/actual classes. Run this after
@@ -594,7 +594,7 @@ abstract class BaseExtension implements ExtensionAware {
      * </pre>
      *
      * @param bundleId bundle identifier written into every framework binary. When {@code null}, the
-     *   project's package name from the version catalog is used.
+     *   {@code package.name} from the project's Gradle properties is used.
      */
     final void configureNativeTargets(String bundleId) {
         configureNativeTargets(bundleId, (KotlinNativeTarget target) -> { })
@@ -616,7 +616,7 @@ abstract class BaseExtension implements ExtensionAware {
      * </pre>
      *
      * @param bundleId bundle identifier written into every framework binary. When {@code null}, the
-     *   project's package name from the version catalog is used.
+     *   {@code package.name} from the project's Gradle properties is used.
      * @param configure per-target configuration block applied after the common options. Receives
      *   each {@link KotlinNativeTarget} in turn.
      */

@@ -54,15 +54,6 @@ internal fun KotlinMultiplatformAndroidLibraryTarget.includeAndroidResourcesInHo
     }
 }
 
-@Suppress("UnstableApiUsage")
-internal fun KotlinMultiplatformAndroidLibraryTarget.withAndroidJUnitDeviceTests() {
-    withDeviceTestBuilder {
-        sourceSetTreeName = "test"
-    }.configure {
-        instrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-    }
-}
-
 internal fun Lint.configure(project: Project) {
     lintConfig = project.rootDir.resolve("gradle/lint.xml")
 

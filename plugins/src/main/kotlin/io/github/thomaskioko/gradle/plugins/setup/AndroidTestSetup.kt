@@ -15,6 +15,7 @@
  */
 package io.github.thomaskioko.gradle.plugins.setup
 
+import com.android.build.api.dsl.KotlinMultiplatformAndroidLibraryTarget
 import com.android.build.api.dsl.TestExtension
 import com.android.build.api.dsl.TestOptions
 import io.github.thomaskioko.gradle.plugins.utils.androidApp
@@ -51,5 +52,14 @@ internal fun Project.configureUnitTests() {
     configureTestOptions {
         unitTests.isIncludeAndroidResources = true
         unitTests.all(Test::setupTests)
+    }
+}
+
+@Suppress("UnstableApiUsage")
+internal fun KotlinMultiplatformAndroidLibraryTarget.withAndroidJUnitDeviceTests() {
+    withDeviceTestBuilder {
+        sourceSetTreeName = "test"
+    }.configure {
+        instrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 }

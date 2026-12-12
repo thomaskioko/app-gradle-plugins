@@ -71,6 +71,7 @@ abstract class AppExtension {
      * @param applicationId the application ID to write to {@code defaultConfig.applicationId}.
      */
     final void applicationId(String applicationId) {
+        Objects.requireNonNull(applicationId, 'applicationId')
         project.extensions.configure(ApplicationExtension, (ApplicationExtension application) -> {
             application.defaultConfig.applicationId = applicationId
         })
@@ -98,6 +99,8 @@ abstract class AppExtension {
      *   the leading dot when one is desired in the resulting ID.
      */
     final void applicationIdSuffix(String buildType, String suffix) {
+        Objects.requireNonNull(buildType, 'buildType')
+        Objects.requireNonNull(suffix, 'suffix')
         project.extensions.configure(ApplicationExtension, (ApplicationExtension application) -> {
             application.buildTypes.getByName(buildType).applicationIdSuffix = suffix
         })
