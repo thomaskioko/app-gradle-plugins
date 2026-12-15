@@ -34,6 +34,7 @@ import io.github.thomaskioko.gradle.plugins.utils.VersionCatalog
 import io.github.thomaskioko.gradle.tasks.CheckFrameworkExportsTask
 import org.gradle.api.Action
 import org.gradle.api.Project
+import org.gradle.api.artifacts.ProjectDependency
 import org.gradle.api.plugins.ExtensionAware
 import org.jetbrains.kotlin.gradle.dsl.KotlinCommonCompilerOptions
 import org.jetbrains.kotlin.gradle.dsl.KotlinJvmCompilerOptions
@@ -797,19 +798,22 @@ abstract class BaseExtension implements ExtensionAware {
      * <pre>
      * scaffold {
      *   addIosTargetsWithXcFramework("Shared") { framework ->
-     *     framework.export(project(":core:test-tags"))
+     *     framework.export(projects.core.testTags)
      *   }
-     *   allowExport(":core:test-tags", "Swift UI tests read the test tags")
+     *   allowExport(projects.core.testTags, "Swift UI tests read the test tags")
      * }
      * </pre>
      *
-     * @param path the Gradle path of the exported module, such as {@code ":core:test-tags"}.
+     * @param module the type-safe project accessor of the exported module, such as {@code projects.core.testTags}.
      * @param reason why Swift needs the module. It must have a visible character.
      * @throws IllegalArgumentException when the reason has only spaces, whitespace or invisible format characters.
      */
-    final void allowExport(String path, String reason) {
+    final void allowExport(ProjectDependency module, String reason) {
+        String path = module.path
         if (isInvisible(reason)) {
-            throw new IllegalArgumentException("allowExport(\"${path}\") needs a reason that says why Swift needs the module.".toString())
+            throw new IllegalArgumentException(
+                "allowExport(${CheckFrameworkExportsTask.accessorFor(path)}) needs a reason that says why Swift needs the module.".toString()
+            )
         }
         FrameworkExportsSetup.checkFrameworkExports(project).configure((CheckFrameworkExportsTask task) -> {
             task.allowedExports.put(path, reason)

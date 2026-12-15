@@ -4,10 +4,10 @@ plugins {
 
 scaffold {
     addIosTargetsWithXcFramework("Fixture") { framework ->
-        framework.export(project(":feature:presenter"))
-        framework.export(project(":feature:nav"))
-        framework.export(project(":core:api"))
-        framework.export(project(":core:test-tags"))
+        framework.export(projects.feature.presenter)
+        framework.export(projects.feature.nav)
+        framework.export(projects.core.api)
+        framework.export(projects.core.testTags)
     }
-    allowExport(":core:test-tags", "Swift UI tests read the test tags")
+    allowExport(projects.core.testTags, "Swift UI tests read the test tags")
 }

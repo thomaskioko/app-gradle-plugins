@@ -56,7 +56,7 @@ class FrameworkExportsFunctionalTest {
 
         assertOutputContains(build.output, "exports modules that are not presenter, nav or api modules:\n  :data:implementation")
         assertOutputContains(build.output, "Export the presenter, nav or api module that Swift needs instead")
-        assertOutputContains(build.output, "allowExport(\":data:implementation\", \"<reason>\")")
+        assertOutputContains(build.output, "allowExport(projects.data.implementation, \"<reason>\")")
     }
 
     @Test
@@ -65,7 +65,7 @@ class FrameworkExportsFunctionalTest {
 
         val build = project.runner(":framework:help").buildAndFail()
 
-        assertOutputContains(build.output, "allowExport(\":core:test-tags\") needs a reason that says why Swift needs the module.")
+        assertOutputContains(build.output, "allowExport(projects.core.testTags) needs a reason that says why Swift needs the module.")
     }
 
     @Test
@@ -75,7 +75,7 @@ class FrameworkExportsFunctionalTest {
 
             val build = project.runner(":framework:help").buildAndFail()
 
-            assertOutputContains(build.output, "allowExport(\":core:test-tags\") needs a reason that says why Swift needs the module.")
+            assertOutputContains(build.output, "allowExport(projects.core.testTags) needs a reason that says why Swift needs the module.")
         }
     }
 
@@ -147,9 +147,9 @@ class FrameworkExportsFunctionalTest {
         folder: String = "project",
     ): FixtureProject {
         val project = Fixtures.extract("framework-exports", tempFolder.newFolder(folder))
-        val exportLines = exports.map { "        framework.export(project(\"$it\"))" } +
+        val exportLines = exports.map { "        framework.export(${accessor(it)})" } +
             libraries.map { "        framework.export(\"$it\")" }
-        val allowLines = allowed.map { (path, reason) -> "    allowExport(\"$path\", \"$reason\")" }
+        val allowLines = allowed.map { (path, reason) -> "    allowExport(${accessor(path)}, \"$reason\")" }
         val frameworkLines = if (withFramework) {
             listOf("    addIosTargetsWithXcFramework(\"Fixture\") { framework ->") + exportLines + "    }"
         } else {
@@ -172,6 +172,11 @@ class FrameworkExportsFunctionalTest {
         )
         return project
     }
+
+    private fun accessor(path: String): String =
+        "projects." + path.removePrefix(":").split(":").joinToString(".") { segment ->
+            segment.split("-").mapIndexed { index, word -> if (index == 0) word else word.replaceFirstChar(Char::uppercase) }.joinToString("")
+        }
 
     private fun assertOutputContains(output: String, expected: String) {
         assertTrue("Expected '$expected' in the build output, got:\n$output", output.contains(expected))

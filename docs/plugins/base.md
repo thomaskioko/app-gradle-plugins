@@ -59,7 +59,7 @@ These options set the targets of a Kotlin Multiplatform module. See the
 | `addJvmTarget()` | Adds the JVM target |
 | `addIosTargets()`<br>`addIosTargets(includeX64)` | Adds `iosArm64` and `iosSimulatorArm64`, and `iosX64` when `includeX64` is `true`. It is `false` unless you pass it |
 | `addIosTargetsWithXcFramework(frameworkName)`<br>`addIosTargetsWithXcFramework(frameworkName, configure)`<br>`addIosTargetsWithXcFramework(frameworkName, includeX64)`<br>`addIosTargetsWithXcFramework(frameworkName, includeX64, configure)` | The same, bundled into one static XCFramework. `configure` receives the target as `this` and the framework as its parameter |
-| `allowExport(path, reason)` | Lets the XCFramework export a project module that is not a `presenter`, `nav` or `api` module, see [Framework exports](multiplatform.md#framework-exports) |
+| `allowExport(module, reason)` | Lets the XCFramework export a project module that is not a `presenter`, `nav` or `api` module, see [Framework exports](multiplatform.md#framework-exports) |
 | `addAndroidTarget(...)` | Adds an Android library target, see the [Android](android.md) page |
 | `configureNativeTargets()`<br>`configureNativeTargets(bundleId)`<br>`configureNativeTargets(bundleId, configure)` | Applies shared compiler and linker options to every native target. The bundle ID is the package name from `package.name` unless you pass it |
 | `android { }` | Configures the Android options after `addAndroidTarget()` has registered them |

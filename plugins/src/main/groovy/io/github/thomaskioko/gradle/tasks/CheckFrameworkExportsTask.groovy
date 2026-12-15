@@ -27,7 +27,7 @@ import org.gradle.api.tasks.UntrackedTask
 /**
  * Gradle task that fails when the iOS framework of a module exports a project module that is not a
  * {@code presenter}, {@code nav} or {@code api} module, unless the module allows it with
- * {@code allowExport(path, reason)}. It also fails when an allowed module is not exported.
+ * {@code allowExport(module, reason)}. It also fails when an allowed module is not exported.
  * {@code BaseExtension} registers it as {@code checkFrameworkExports}, and {@code check} depends on it.
  *
  * <p>Kotlin/Native writes each public declaration of an exported module into the framework header,
@@ -93,7 +93,7 @@ abstract class CheckFrameworkExportsTask extends DefaultTask {
             problems.add(
                 "The iOS framework of ${module} exports modules that are not presenter, nav or api modules:\n${pathLines(notAllowed)}\n".toString() +
                     'Export the presenter, nav or api module that Swift needs instead, or allow the module in the scaffold block with ' +
-                    "allowExport(\"${notAllowed.first()}\", \"<reason>\").".toString(),
+                    "allowExport(${accessorFor(notAllowed.first())}, \"<reason>\").".toString(),
             )
         }
         if (!notExported.isEmpty()) {
@@ -117,6 +117,19 @@ abstract class CheckFrameworkExportsTask extends DefaultTask {
      * @param path the Gradle path of a project module, such as {@code :features:home:presenter}.
      * @return {@code true} when the last segment of the path is an exported kind.
      */
+    /**
+     * Returns the type-safe project accessor that Gradle generates for a project path, such as
+     * {@code projects.core.testTags} for {@code ":core:test-tags"}.
+     */
+    static String accessorFor(String path) {
+        return 'projects.' + path.substring(1).split(':').collect { String segment -> camelCase(segment) }.join('.')
+    }
+
+    private static String camelCase(String segment) {
+        List<String> words = segment.split('[-_]').findAll { String word -> !word.isEmpty() }
+        return words.first() + words.drop(1).collect { String word -> word.capitalize() }.join('')
+    }
+
     static boolean isExportedKind(String path) {
         return EXPORTED_KINDS.contains(path.substring(path.lastIndexOf(':') + 1))
     }
