@@ -138,7 +138,7 @@ The bindings we emit for `@NavDestination` use Metro's `interface + companion ob
 `@TabUi` use Metro's `@BindingContainer object` structure instead. The reason is a Metro detail.
 
 `@Provides @IntoSet` declarations inside an `interface + companion object` only become contributions when Metro's `generateContributionProviders` flag is on. The
-scaffold turns that flag off in `MetroSetup.kt` (`generateContributionProviders.set(false)`). The destination bindings in the Kotlin Multiplatform presenter modules
+scaffold turns that flag off in `MetroSetup.groovy` (`generateContributionProviders.set(false)`). The destination bindings in the Kotlin Multiplatform presenter modules
 still get picked up in the interface form. The Android only `ui` modules, where the UI bindings land, do not pick up companion declarations. Emitting
 `interface + companion` there would quietly produce an empty multibinding at build time. Using `@BindingContainer object` makes the contributions discoverable without the flag.
 

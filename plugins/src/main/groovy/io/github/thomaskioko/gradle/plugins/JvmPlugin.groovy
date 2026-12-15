@@ -17,7 +17,7 @@ package io.github.thomaskioko.gradle.plugins
 
 import io.github.thomaskioko.gradle.plugins.extensions.BaseExtension
 import io.github.thomaskioko.gradle.plugins.extensions.JvmExtension
-import io.github.thomaskioko.gradle.plugins.setup.TestSetupKt
+import io.github.thomaskioko.gradle.plugins.setup.TestSetup
 import io.github.thomaskioko.gradle.plugins.utils.JvmDisableTasksKt
 import io.github.thomaskioko.gradle.plugins.utils.VersionCatalogKt
 import org.gradle.api.Plugin
@@ -74,7 +74,7 @@ abstract class JvmPlugin implements Plugin<Project> {
         })
 
         target.tasks.withType(Test).configureEach((Test task) -> {
-            TestSetupKt.setupTests(task)
+            TestSetup.setupTests(task)
         })
 
         target.tasks.named(BasePlugin.LINUX_TEST).configure((Task task) -> {

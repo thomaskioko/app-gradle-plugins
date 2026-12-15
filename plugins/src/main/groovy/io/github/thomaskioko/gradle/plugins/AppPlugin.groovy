@@ -27,7 +27,7 @@ import io.github.thomaskioko.gradle.plugins.extensions.BaseExtension
 import io.github.thomaskioko.gradle.plugins.properties.PropertyKeys
 import io.github.thomaskioko.gradle.plugins.properties.ScaffoldProperties
 import io.github.thomaskioko.gradle.plugins.properties.ScaffoldPropertiesKt
-import io.github.thomaskioko.gradle.plugins.setup.SetupDependencyGuardKt
+import io.github.thomaskioko.gradle.plugins.setup.SetupDependencyGuard
 import io.github.thomaskioko.gradle.plugins.utils.AndroidDisableTasksKt
 import io.github.thomaskioko.gradle.plugins.utils.GradlePropertiesExtensionsKt
 import io.github.thomaskioko.gradle.plugins.utils.VersionCatalogKt
@@ -84,7 +84,7 @@ abstract class AppPlugin implements Plugin<Project> {
         target.extensions.getByType(BaseExtension).extensions.create('app', AppExtension)
 
         if (!GradlePropertiesExtensionsKt.isDebugOnlyBuild(target)) {
-            SetupDependencyGuardKt.setupDependencyGuard(target, 'releaseRuntimeClasspath')
+            SetupDependencyGuard.setupDependencyGuard(target, 'releaseRuntimeClasspath')
         }
 
         ScaffoldProperties properties = ScaffoldPropertiesKt.scaffoldProperties(target)

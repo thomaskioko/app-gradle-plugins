@@ -17,7 +17,7 @@ package io.github.thomaskioko.gradle.plugins.extensions
 
 import com.android.build.api.dsl.ApplicationBuildType
 import com.android.build.api.dsl.ApplicationExtension
-import io.github.thomaskioko.gradle.plugins.setup.FirebaseSetupKt
+import io.github.thomaskioko.gradle.plugins.setup.FirebaseSetup
 import org.gradle.api.Action
 import org.gradle.api.Project
 
@@ -158,6 +158,6 @@ abstract class AppExtension {
      * </pre>
      */
     final void useFirebase() {
-        FirebaseSetupKt.setupFirebase(project)
+        FirebaseSetup.setupFirebase(project)
     }
 }
