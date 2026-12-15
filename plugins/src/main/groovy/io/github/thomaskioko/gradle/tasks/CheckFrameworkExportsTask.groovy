@@ -1,0 +1,123 @@
+/*
+ * Copyright 2026 Thomas Kioko
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     https://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package io.github.thomaskioko.gradle.tasks
+
+import org.gradle.api.DefaultTask
+import org.gradle.api.GradleException
+import org.gradle.api.provider.ListProperty
+import org.gradle.api.provider.MapProperty
+import org.gradle.api.provider.Property
+import org.gradle.api.tasks.Input
+import org.gradle.api.tasks.TaskAction
+import org.gradle.api.tasks.UntrackedTask
+
+/**
+ * Gradle task that fails when the iOS framework of a module exports a project module that is not a
+ * {@code presenter}, {@code nav} or {@code api} module, unless the module allows it with
+ * {@code allowExport(path, reason)}. It also fails when an allowed module is not exported.
+ * {@code BaseExtension} registers it as {@code checkFrameworkExports}, and {@code check} depends on it.
+ *
+ * <p>Kotlin/Native writes each public declaration of an exported module into the framework header,
+ * so the check keeps the export list to the modules that Swift needs. Library exports are not
+ * checked.</p>
+ */
+@UntrackedTask(because = 'Prints each allowed export on every run')
+abstract class CheckFrameworkExportsTask extends DefaultTask {
+
+    private static final Set<String> EXPORTED_KINDS = Set.of('presenter', 'nav', 'api')
+
+    /**
+     * Creates the task and sets its description and group.
+     */
+    CheckFrameworkExportsTask() {
+        description = 'Checks that the iOS framework exports only presenter, nav and api modules, or allowed modules'
+        group = 'verification'
+    }
+
+    /**
+     * The path of the module that builds the framework, used in the messages.
+     *
+     * @return the module path property.
+     */
+    @Input
+    abstract Property<String> getFrameworkProject()
+
+    /**
+     * The paths of the project modules that the framework exports.
+     *
+     * @return the exported module paths property.
+     */
+    @Input
+    abstract ListProperty<String> getExportedProjects()
+
+    /**
+     * The modules that {@code allowExport} allows, with the reason for each.
+     *
+     * @return the allowed module paths and their reasons.
+     */
+    @Input
+    abstract MapProperty<String, String> getAllowedExports()
+
+    /**
+     * Prints each allowed module and its reason, then fails on each export that is not allowed and
+     * on each allowed module that is not exported.
+     */
+    @TaskAction
+    void check() {
+        Map<String, String> allowed = allowedExports.get()
+        List<String> exported = exportedProjects.get()
+
+        allowed.each { String path, String reason ->
+            logger.lifecycle("Allowed export ${path}: ${reason}".toString())
+        }
+
+        List<String> notAllowed = exported.findAll { String path -> !isExportedKind(path) && !allowed.containsKey(path) }
+        List<String> notExported = allowed.keySet().findAll { String path -> !exported.contains(path) }.sort()
+
+        String module = frameworkProject.get()
+        List<String> problems = new ArrayList<>()
+        if (!notAllowed.isEmpty()) {
+            problems.add(
+                "The iOS framework of ${module} exports modules that are not presenter, nav or api modules:\n${pathLines(notAllowed)}\n".toString() +
+                    'Export the presenter, nav or api module that Swift needs instead, or allow the module in the scaffold block with ' +
+                    "allowExport(\"${notAllowed.first()}\", \"<reason>\").".toString(),
+            )
+        }
+        if (!notExported.isEmpty()) {
+            problems.add(
+                "allowExport names modules that the iOS framework of ${module} does not export:\n${pathLines(notExported)}\n".toString() +
+                    'Remove these allowExport calls.',
+            )
+        }
+        if (!problems.isEmpty()) {
+            throw new GradleException(problems.join('\n\n'))
+        }
+    }
+
+    private static String pathLines(List<String> paths) {
+        return paths.collect { String path -> '  ' + path }.join('\n')
+    }
+
+    /**
+     * Tells whether a module path ends in {@code presenter}, {@code nav} or {@code api}.
+     *
+     * @param path the Gradle path of a project module, such as {@code :features:home:presenter}.
+     * @return {@code true} when the last segment of the path is an exported kind.
+     */
+    static boolean isExportedKind(String path) {
+        return EXPORTED_KINDS.contains(path.substring(path.lastIndexOf(':') + 1))
+    }
+}

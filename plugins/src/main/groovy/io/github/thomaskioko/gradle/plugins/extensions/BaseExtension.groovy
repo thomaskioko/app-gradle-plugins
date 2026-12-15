@@ -24,12 +24,14 @@ import com.autonomousapps.extension.ProjectIssueHandler
 import io.github.thomaskioko.gradle.plugins.setup.AndroidTestSetup
 import io.github.thomaskioko.gradle.plugins.setup.CodegenSetup
 import io.github.thomaskioko.gradle.plugins.setup.FeatureFlagCodegenSetup
+import io.github.thomaskioko.gradle.plugins.setup.FrameworkExportsSetup
 import io.github.thomaskioko.gradle.plugins.setup.KotlinInjectSetup
 import io.github.thomaskioko.gradle.plugins.setup.MetroSetup
 import io.github.thomaskioko.gradle.plugins.setup.SerializationSetup
 import io.github.thomaskioko.gradle.plugins.setup.SetupDependencyGuard
 import io.github.thomaskioko.gradle.plugins.utils.Extensions
 import io.github.thomaskioko.gradle.plugins.utils.VersionCatalog
+import io.github.thomaskioko.gradle.tasks.CheckFrameworkExportsTask
 import org.gradle.api.Action
 import org.gradle.api.Project
 import org.gradle.api.plugins.ExtensionAware
@@ -724,6 +726,10 @@ abstract class BaseExtension implements ExtensionAware {
      * <a href="https://youtrack.jetbrains.com/issue/KT-42254">KT-42254</a> so multiple frameworks
      * can be linked without double runtime injection.</p>
      *
+     * <p>Registers the {@code checkFrameworkExports} task, which {@code check} depends on. It fails
+     * when the framework exports a project module that is not a {@code presenter}, {@code nav} or
+     * {@code api} module, unless {@link #allowExport} allows it.</p>
+     *
      * <h2>Usage</h2>
      * <pre>
      * scaffold {
@@ -769,6 +775,42 @@ abstract class BaseExtension implements ExtensionAware {
                     configure.execute(target, framework)
                 })
             })
+        })
+
+        FrameworkExportsSetup.checkFrameworkExports(project)
+    }
+
+    /**
+     * Allows the iOS framework of this module to export a project module that is not a
+     * {@code presenter}, {@code nav} or {@code api} module.
+     *
+     * <p>{@link #addIosTargetsWithXcFramework} registers the {@code checkFrameworkExports} task, and
+     * {@code check} depends on it. The task fails when the framework exports a project module whose
+     * last path segment is not {@code presenter}, {@code nav} or {@code api}, because Kotlin/Native
+     * writes each public declaration of an exported module into the framework header. This call
+     * allows one such module. The task prints each allowed module and its reason on every run, and
+     * fails when an allowed module is not exported. Library exports are not checked.</p>
+     *
+     * <h2>Usage</h2>
+     * <pre>
+     * scaffold {
+     *   addIosTargetsWithXcFramework("Shared") { framework ->
+     *     framework.export(project(":core:test-tags"))
+     *   }
+     *   allowExport(":core:test-tags", "Swift UI tests read the test tags")
+     * }
+     * </pre>
+     *
+     * @param path the Gradle path of the exported module, such as {@code ":core:test-tags"}.
+     * @param reason why Swift needs the module. It must not be blank.
+     * @throws IllegalArgumentException when the reason is blank.
+     */
+    final void allowExport(String path, String reason) {
+        if (reason == null || reason.trim().isEmpty()) {
+            throw new IllegalArgumentException("allowExport(\"${path}\") needs a reason that says why Swift needs the module.".toString())
+        }
+        FrameworkExportsSetup.checkFrameworkExports(project).configure((CheckFrameworkExportsTask task) -> {
+            task.allowedExports.put(path, reason)
         })
     }
 
