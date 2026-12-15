@@ -3,14 +3,12 @@ Change Log
 
 ## 0.9.0 *(2026-12-15)*
 
-- Breaking: the `scaffold {}` DSL takes positional arguments only in Kotlin build scripts [#262](https://github.com/thomaskioko/app-gradle-plugins/pull/262)
-- Move the generator plugins to Groovy [#257](https://github.com/thomaskioko/app-gradle-plugins/pull/257)
-- Move the metrics plugin to Groovy [#258](https://github.com/thomaskioko/app-gradle-plugins/pull/258)
-- Move the root and app plugins to Groovy [#260](https://github.com/thomaskioko/app-gradle-plugins/pull/260)
-- Move the module and base plugins to Groovy [#261](https://github.com/thomaskioko/app-gradle-plugins/pull/261)
-- Move the scaffold DSL extensions to Groovy [#262](https://github.com/thomaskioko/app-gradle-plugins/pull/262)
-- Move the setup code to Groovy [#263](https://github.com/thomaskioko/app-gradle-plugins/pull/263)
-- Move the last plugin code to Groovy, with Groovydoc in the javadoc jar [#265](https://github.com/thomaskioko/app-gradle-plugins/pull/265)
+### Breaking changes
+
+- The plugins and the `scaffold {}` DSL are written in Groovy instead of Kotlin, so the plugins compile faster [#257](https://github.com/thomaskioko/app-gradle-plugins/pull/257) to [#265](https://github.com/thomaskioko/app-gradle-plugins/pull/265)
+  - Named arguments on the DSL methods no longer compile. Change `addAndroidTarget(enableAndroidResources = true)` to `addAndroidTarget(true)`, and `addIosTargetsWithXcFramework(frameworkName = "Shared") { framework -> }` to `addIosTargetsWithXcFramework("Shared") { framework -> }` [#262](https://github.com/thomaskioko/app-gradle-plugins/pull/262)
+  - To set only the lint options of `addAndroidTarget`, pass all five arguments: `addAndroidTarget(true, false, false, { }, { abortOnError = false })`
+  - Code that names `ScaffoldDsl`, or passes a Kotlin function to the DSL from a Kotlin plugin, no longer compiles. Pass a Gradle `Action` instead
 
 ## 0.8.15 *(2026-12-11)*
 
