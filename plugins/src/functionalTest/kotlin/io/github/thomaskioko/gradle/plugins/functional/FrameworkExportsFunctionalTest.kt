@@ -69,12 +69,14 @@ class FrameworkExportsFunctionalTest {
     }
 
     @Test
-    fun `should fail the build given an allowed module with a reason of only an em space`() {
-        val project = fixture(allowed = mapOf(":core:test-tags" to "\\u2003"))
+    fun `should fail the build given an allowed module with a reason of only invisible characters`() {
+        listOf("\\u2003", "\\u00A0", "\\u202F", "\\u200B").forEachIndexed { index, reason ->
+            val project = fixture(allowed = mapOf(":core:test-tags" to reason), folder = "project-$index")
 
-        val build = project.runner(":framework:help").buildAndFail()
+            val build = project.runner(":framework:help").buildAndFail()
 
-        assertOutputContains(build.output, "allowExport(\":core:test-tags\") needs a reason that says why Swift needs the module.")
+            assertOutputContains(build.output, "allowExport(\":core:test-tags\") needs a reason that says why Swift needs the module.")
+        }
     }
 
     @Test
@@ -142,8 +144,9 @@ class FrameworkExportsFunctionalTest {
         allowed: Map<String, String> = mapOf(":core:test-tags" to "Swift UI tests read the test tags"),
         allowFirst: Boolean = false,
         withFramework: Boolean = true,
+        folder: String = "project",
     ): FixtureProject {
-        val project = Fixtures.extract("framework-exports", tempFolder.newFolder("project"))
+        val project = Fixtures.extract("framework-exports", tempFolder.newFolder(folder))
         val exportLines = exports.map { "        framework.export(project(\"$it\"))" } +
             libraries.map { "        framework.export(\"$it\")" }
         val allowLines = allowed.map { (path, reason) -> "    allowExport(\"$path\", \"$reason\")" }

@@ -789,7 +789,9 @@ abstract class BaseExtension implements ExtensionAware {
      * last path segment is not {@code presenter}, {@code nav} or {@code api}, because Kotlin/Native
      * writes each public declaration of an exported module into the framework header. This call
      * allows one such module. The task prints each allowed module and its reason on every run, and
-     * fails when an allowed module is not exported. Library exports are not checked.</p>
+     * fails when no framework of the module exports an allowed module. This call registers the task
+     * too, so an entry in a module with no framework fails {@code check}. Library exports are not
+     * checked.</p>
      *
      * <h2>Usage</h2>
      * <pre>
@@ -802,16 +804,22 @@ abstract class BaseExtension implements ExtensionAware {
      * </pre>
      *
      * @param path the Gradle path of the exported module, such as {@code ":core:test-tags"}.
-     * @param reason why Swift needs the module. It must not be blank.
-     * @throws IllegalArgumentException when the reason is blank.
+     * @param reason why Swift needs the module. It must have a visible character.
+     * @throws IllegalArgumentException when the reason has only spaces, whitespace or invisible format characters.
      */
     final void allowExport(String path, String reason) {
-        if (reason == null || reason.isBlank()) {
+        if (isInvisible(reason)) {
             throw new IllegalArgumentException("allowExport(\"${path}\") needs a reason that says why Swift needs the module.".toString())
         }
         FrameworkExportsSetup.checkFrameworkExports(project).configure((CheckFrameworkExportsTask task) -> {
             task.allowedExports.put(path, reason)
         })
+    }
+
+    private static boolean isInvisible(String text) {
+        return text == null || text.codePoints().allMatch((int codePoint) ->
+            Character.isWhitespace(codePoint) || Character.isSpaceChar(codePoint) || Character.getType(codePoint) == Character.FORMAT
+        )
     }
 
     private static DisableCacheInKotlinVersion nativeCacheVersion(Project project) {

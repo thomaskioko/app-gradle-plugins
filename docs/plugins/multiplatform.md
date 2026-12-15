@@ -50,12 +50,12 @@ scaffold {
 }
 ```
 
-- A blank reason fails the build.
+- A reason with no visible character fails the build.
 - The task prints each allowed module and its reason on every run, so each one stays in view.
 - The task fails when an allowed module is not exported, so remove the `allowExport` call
   together with its `export()` line.
-- `allowExport` registers the task too, so a call in a module with no XCFramework fails
-  `check` as not exported.
+- `allowExport` registers the task too, so `check` fails when no framework of the module
+  exports the allowed module, also in a module with no XCFramework.
 - Library exports, such as `framework.export(libs.decompose)`, are not checked.
 
 ## Android target
