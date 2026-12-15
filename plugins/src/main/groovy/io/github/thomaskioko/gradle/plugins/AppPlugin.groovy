@@ -23,12 +23,12 @@ import com.android.build.api.variant.AndroidComponentsExtension
 import com.android.build.api.variant.Variant
 import com.android.build.api.variant.VariantBuilder
 import io.github.thomaskioko.gradle.plugins.extensions.AppExtension
+import io.github.thomaskioko.gradle.plugins.extensions.BaseExtension
 import io.github.thomaskioko.gradle.plugins.properties.PropertyKeys
 import io.github.thomaskioko.gradle.plugins.properties.ScaffoldProperties
 import io.github.thomaskioko.gradle.plugins.properties.ScaffoldPropertiesKt
 import io.github.thomaskioko.gradle.plugins.setup.SetupDependencyGuardKt
 import io.github.thomaskioko.gradle.plugins.utils.AndroidDisableTasksKt
-import io.github.thomaskioko.gradle.plugins.utils.ExtensionsKt
 import io.github.thomaskioko.gradle.plugins.utils.GradlePropertiesExtensionsKt
 import io.github.thomaskioko.gradle.plugins.utils.VersionCatalogKt
 import io.github.thomaskioko.gradle.tasks.release.BumpVersionTask
@@ -81,7 +81,7 @@ abstract class AppPlugin implements Plugin<Project> {
         target.plugins.apply('com.android.application')
         target.plugins.apply(AndroidPlugin)
 
-        ExtensionsKt.getBaseExtension(target).extensions.create('app', AppExtension)
+        target.extensions.getByType(BaseExtension).extensions.create('app', AppExtension)
 
         if (!GradlePropertiesExtensionsKt.isDebugOnlyBuild(target)) {
             SetupDependencyGuardKt.setupDependencyGuard(target, 'releaseRuntimeClasspath')

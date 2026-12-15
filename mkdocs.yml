@@ -86,8 +86,7 @@ nav:
       - Resource generator: plugins/resource-generator.md
       - Build config: plugins/buildconfig.md
       - Metrics: plugins/metrics.md
-      - API reference: api/plugins/index.html
-      - Groovy API reference: api/plugins-groovy/index.html
+      - API reference: api/plugins-groovy/index.html
   - Navigation:
       - Get started: navigation/get-started.md
       - Annotations: navigation/annotations.md

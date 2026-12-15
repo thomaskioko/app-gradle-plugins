@@ -28,9 +28,3 @@ scaffold {
 The root plugin sets the daemon toolchain vendor, configures dependency analysis, and checks that
 it was applied to the root project and not a module. Every module plugin configures only its own
 module, so the suite works with Gradle's isolated projects turned on.
-
-# Package io.github.thomaskioko.gradle.plugins.extensions
-
-The `scaffold {}` block and the platform blocks nested inside it. This is where a module says what
-it is: which platforms it targets, whether it uses Compose, which dependency injection and code
-generation it needs, and which dependencies to hold to a baseline.

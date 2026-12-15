@@ -21,7 +21,7 @@ import kotlin.text.StringsKt
 import org.gradle.api.Plugin
 import org.gradle.api.Project
 import org.gradle.api.plugins.AppliedPlugin
-import org.gradle.api.provider.ListProperty
+import org.gradle.api.provider.Provider
 import org.gradle.api.tasks.TaskProvider
 import org.jetbrains.kotlin.gradle.dsl.KotlinMultiplatformExtension
 import org.jetbrains.kotlin.gradle.plugin.KotlinSourceSet
@@ -60,7 +60,7 @@ final class BuildConfigGeneratorPlugin implements Plugin<Project> {
     @Override
     void apply(Project target) {
         BuildConfigExtension extension = target.extensions.create('buildConfig', BuildConfigExtension, target)
-        ListProperty<String> missingKeys = extension.'getMissingKeys$io_github_thomaskioko_gradle_plugins_plugins'()
+        Provider<List<String>> missingKeys = extension.missingKeys
 
         TaskProvider<BuildConfigGeneratorTask> generateBuildConfigTask = target.tasks.register(
             'generateBuildConfig',

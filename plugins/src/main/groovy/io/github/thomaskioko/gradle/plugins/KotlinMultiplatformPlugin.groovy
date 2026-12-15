@@ -74,9 +74,9 @@ import org.jetbrains.kotlin.gradle.tasks.KotlinNativeLink
  *
  * scaffold {
  *   useMetro()
- *   addAndroidTarget {
+ *   addAndroidTarget(false, false, false, {
  *     useCompose()
- *   }
+ *   })
  * }
  * </pre>
  */

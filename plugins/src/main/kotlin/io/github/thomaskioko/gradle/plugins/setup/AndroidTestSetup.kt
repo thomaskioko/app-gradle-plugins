@@ -15,10 +15,12 @@
  */
 package io.github.thomaskioko.gradle.plugins.setup
 
+import com.android.build.api.dsl.KotlinMultiplatformAndroidLibraryTarget
 import com.android.build.api.dsl.TestExtension
 import com.android.build.api.dsl.TestOptions
 import io.github.thomaskioko.gradle.plugins.utils.androidApp
 import io.github.thomaskioko.gradle.plugins.utils.androidLibrary
+import org.gradle.api.Action
 import org.gradle.api.Project
 import org.gradle.api.tasks.testing.Test
 
@@ -42,9 +44,22 @@ internal fun Project.configureTestOptions(block: TestOptions.() -> Unit) {
     }
 }
 
+internal fun Project.applyTestOptions(action: Action<TestOptions>) {
+    configureTestOptions { action.execute(this) }
+}
+
 internal fun Project.configureUnitTests() {
     configureTestOptions {
         unitTests.isIncludeAndroidResources = true
         unitTests.all(Test::setupTests)
+    }
+}
+
+@Suppress("UnstableApiUsage")
+internal fun KotlinMultiplatformAndroidLibraryTarget.withAndroidJUnitDeviceTests() {
+    withDeviceTestBuilder {
+        sourceSetTreeName = "test"
+    }.configure {
+        instrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 }

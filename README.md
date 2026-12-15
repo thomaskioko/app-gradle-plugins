@@ -41,7 +41,7 @@ system can't enforce.
   a flag once. The codegen writes its qualifier and bindings for you.
 - [Lint rules](https://thomaskioko.github.io/app-gradle-plugins/lint-rules/) lists every rule, and
   how you exempt a module from one.
-- [API reference](https://thomaskioko.github.io/app-gradle-plugins/api/plugins/) is generated from
+- [API reference](https://thomaskioko.github.io/app-gradle-plugins/api/plugins-groovy/) is generated from
   the source.
 
 ## Building

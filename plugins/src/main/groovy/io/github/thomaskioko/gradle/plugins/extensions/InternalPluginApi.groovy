@@ -15,11 +15,19 @@
  */
 package io.github.thomaskioko.gradle.plugins.extensions
 
+import java.lang.annotation.ElementType
+import java.lang.annotation.Retention
+import java.lang.annotation.RetentionPolicy
+import java.lang.annotation.Target
+
 /**
- * DSL marker for the `scaffold {}` extension hierarchy.
+ * Marks a public member that only the plugins and tests of this module call.
  *
- * Prevents nested DSL blocks (e.g. `scaffold { android { … } }`) from accidentally calling
- * methods on an outer-scope receiver.
+ * <p>Groovy has no {@code internal} modifier, so the plugins in another package can only reach these
+ * members when they are public. The binary compatibility check leaves the marked members out of
+ * {@code plugins.api}, which keeps them out of the published API.</p>
  */
-@DslMarker
-public annotation class ScaffoldDsl
+@Retention(RetentionPolicy.RUNTIME)
+@Target([ElementType.METHOD])
+@interface InternalPluginApi {
+}

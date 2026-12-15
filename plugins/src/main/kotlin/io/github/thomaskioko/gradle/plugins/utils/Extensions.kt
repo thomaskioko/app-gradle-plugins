@@ -17,11 +17,7 @@ package io.github.thomaskioko.gradle.plugins.utils
 
 import com.android.build.api.dsl.ApplicationExtension
 import com.android.build.api.dsl.CommonExtension
-import com.android.build.api.dsl.KotlinMultiplatformAndroidLibraryTarget
 import com.android.build.api.dsl.LibraryExtension
-import com.android.build.api.variant.AndroidComponentsExtension
-import io.github.thomaskioko.gradle.plugins.extensions.AndroidExtension
-import io.github.thomaskioko.gradle.plugins.extensions.BaseExtension
 import io.github.thomaskioko.gradle.plugins.properties.PropertyKeys
 import io.github.thomaskioko.gradle.plugins.properties.scaffoldProperties
 import org.gradle.api.Action
@@ -32,16 +28,9 @@ import org.jetbrains.kotlin.compose.compiler.gradle.ComposeCompilerGradlePluginE
 import org.jetbrains.kotlin.gradle.dsl.HasConfigurableKotlinCompilerOptions
 import org.jetbrains.kotlin.gradle.dsl.KotlinAndroidProjectExtension
 import org.jetbrains.kotlin.gradle.dsl.KotlinCommonCompilerOptions
-import org.jetbrains.kotlin.gradle.dsl.KotlinJvmCompilerOptions
 import org.jetbrains.kotlin.gradle.dsl.KotlinJvmProjectExtension
 import org.jetbrains.kotlin.gradle.dsl.KotlinMultiplatformExtension
 import org.jetbrains.kotlin.gradle.dsl.KotlinProjectExtension
-
-internal val Project.baseExtension: BaseExtension
-    get() = extensions.getByType(BaseExtension::class.java)
-
-internal val Project.androidExtension: AndroidExtension
-    get() = baseExtension.extensions.getByType(AndroidExtension::class.java)
 
 /**
  * Configures the extension of type [T] registered on this project.
@@ -53,11 +42,6 @@ internal inline fun <reified T : Any> Project.configureExtension(crossinline blo
         it.block()
     }
 }
-
-/**
- * This function provides a convenient way to configure the Kotlin Multiplatform plugin using a lambda expression.
- */
-internal fun Project.kotlinMultiplatform(block: KotlinMultiplatformExtension.() -> Unit) = configureExtension(block)
 
 /**
  * This function provides a convenient way to access and modify the settings of the Compose Compiler
@@ -86,21 +70,6 @@ internal fun Project.androidApp(block: ApplicationExtension.() -> Unit) = config
  * This provides access to LibraryExtension-specific features like buildFeatures.
  */
 internal fun Project.androidLibrary(block: LibraryExtension.() -> Unit) = configureExtension(block)
-
-/**
- * This function provides a concise way to customize the Android build process, including variant configuration and artifact management.
- */
-internal fun Project.androidComponents(block: AndroidComponentsExtension<*, *, *>.() -> Unit) = configureExtension(block)
-
-/**
- * Configures Kotlin-related settings for the current project by applying the provided `block`
- * on the project's Kotlin extension (`KotlinProjectExtension`).
- *
- * @param block A lambda used to configure the `KotlinProjectExtension`.
- */
-internal fun Project.kotlin(block: KotlinProjectExtension.() -> Unit) {
-    (project.extensions.getByName("kotlin") as KotlinProjectExtension).block()
-}
 
 /**
  * Configures the `JavaPluginExtension` for the given project using the provided configuration block.
@@ -139,16 +108,6 @@ internal fun KotlinProjectExtension.compilerOptions(configure: KotlinCommonCompi
 
 internal fun KotlinProjectExtension.configureCompilerOptions(action: Action<KotlinCommonCompilerOptions>) {
     compilerOptions { action.execute(this) }
-}
-
-internal fun KotlinMultiplatformAndroidLibraryTarget.jvmCompilerOptions(block: KotlinJvmCompilerOptions.() -> Unit) {
-    compilations.configureEach { compilation ->
-        compilation.compileTaskProvider.configure {
-            compilerOptions {
-                block()
-            }
-        }
-    }
 }
 
 /**
