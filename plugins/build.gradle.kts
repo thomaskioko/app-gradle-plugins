@@ -139,6 +139,9 @@ val functionalTestTask =
             "io.github.thomaskioko.gradle.plugins.fixtures.dir",
             file("src/functionalTest/resources/fixtures").absolutePath,
         )
+        val stubBin = file("src/functionalTest/bin")
+        inputs.dir(stubBin).withPropertyName("stubBin")
+        environment("PATH", "${stubBin.absolutePath}${File.pathSeparator}${providers.environmentVariable("PATH").get()}")
         val lintRulesJar = files(testLintRules)
         inputs.files(lintRulesJar).withPropertyName("lintRulesJar")
         jvmArgumentProviders.add(
@@ -313,6 +316,7 @@ kotlin {
         filters {
             exclude {
                 byNames.add("io.github.thomaskioko.gradle.tasks.**")
+                byNames.add("io.github.thomaskioko.gradle.plugins.analysis.**")
             }
         }
     }

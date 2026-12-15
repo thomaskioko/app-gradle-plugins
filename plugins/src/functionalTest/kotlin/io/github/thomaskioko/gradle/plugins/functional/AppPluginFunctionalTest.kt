@@ -58,6 +58,47 @@ class AppPluginFunctionalTest {
     }
 
     @Test
+    fun `should print the next version and tag and change no file given a dry run release on main`() {
+        val project = Fixtures.extract("app-only", tempFolder.newFolder("project"))
+        val origin = tempFolder.newFolder("origin.git")
+        git(origin, "init", "--bare", "-q", "-b", "main")
+        File(project.rootDir, ".gitignore").writeText(".gradle/\n.kotlin/\nbuild/\n")
+        git(project.rootDir, "init", "-q", "-b", "main")
+        git(project.rootDir, "add", "-A")
+        git(project.rootDir, "commit", "-q", "-m", "Add the fixture")
+        git(project.rootDir, "tag", "v1.0.0")
+        git(project.rootDir, "remote", "add", "origin", origin.absolutePath)
+        git(project.rootDir, "push", "-q", "origin", "main", "--tags")
+        val versionBefore = File(project.rootDir, "version.txt").readText()
+
+        val result = project.runnerWithEnvironment(GIT_ENVIRONMENT, ":app:release", "-PdryRun").build()
+
+        assertEquals(TaskOutcome.SUCCESS, result.task(":app:release")?.outcome)
+        assertTrue(result.output, result.output.contains("Recent releases: v1.0.0"))
+        assertTrue(result.output, result.output.contains("1.0.0 → 1.1.0"))
+        assertTrue(result.output, result.output.contains("Tag: v1.1.0"))
+        assertTrue(result.output, result.output.contains("Changelog preview:\n## 1.1.0 preview"))
+        assertEquals(versionBefore, File(project.rootDir, "version.txt").readText())
+        assertEquals("", gitOutput(project.rootDir, "status", "--porcelain"))
+        assertEquals("v1.0.0", gitOutput(project.rootDir, "tag", "--list"))
+    }
+
+    private fun git(dir: File, vararg args: String) {
+        gitOutput(dir, *args)
+    }
+
+    private fun gitOutput(dir: File, vararg args: String): String {
+        val process = ProcessBuilder(listOf("git") + args)
+            .directory(dir)
+            .redirectErrorStream(true)
+            .apply { environment().putAll(GIT_ENVIRONMENT) }
+            .start()
+        val output = process.inputStream.bufferedReader().readText().trim()
+        assertEquals(output, 0, process.waitFor())
+        return output
+    }
+
+    @Test
     fun `applying app plugin wires android variant test tasks into ciTest`() {
         val project = Fixtures.extract("app-only", tempFolder.newFolder("project"))
 
@@ -92,5 +133,16 @@ class AppPluginFunctionalTest {
             .output
 
         assertTrue(output.contains("robolectricServer=https://maven-central.storage-download.googleapis.com/maven2"))
+    }
+
+    private companion object {
+        val GIT_ENVIRONMENT: Map<String, String> = mapOf(
+            "GIT_CONFIG_GLOBAL" to "/dev/null",
+            "GIT_CONFIG_NOSYSTEM" to "1",
+            "GIT_AUTHOR_NAME" to "Fixture",
+            "GIT_AUTHOR_EMAIL" to "fixture@example.com",
+            "GIT_COMMITTER_NAME" to "Fixture",
+            "GIT_COMMITTER_EMAIL" to "fixture@example.com",
+        )
     }
 }
