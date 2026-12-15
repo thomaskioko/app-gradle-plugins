@@ -13,6 +13,9 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+import com.vanniktech.maven.publish.GradlePlugin
+import com.vanniktech.maven.publish.JavadocJar
+import com.vanniktech.maven.publish.SourcesJar
 import org.gradle.api.tasks.compile.GroovyCompile
 import org.gradle.api.tasks.javadoc.Groovydoc
 import org.gradle.api.tasks.testing.Test
@@ -26,7 +29,6 @@ plugins {
     id("groovy")
     alias(libs.plugins.android.lint)
     alias(libs.plugins.dependency.analysis)
-    alias(libs.plugins.dokka)
     alias(libs.plugins.kotlin.jvm)
     alias(libs.plugins.publish)
     alias(libs.plugins.spotless)
@@ -61,40 +63,7 @@ spotless {
     }
 }
 
-val agpDocsVersion = libs.versions.agp.get().split(".").take(2).joinToString(".")
-
-dokka {
-    dokkaSourceSets.configureEach {
-        includes.from("MODULE.md")
-        jdkVersion.set(libs.versions.java.target.get().toInt())
-        skipDeprecated.set(true)
-        reportUndocumented.set(true)
-
-        sourceLink {
-            localDirectory.set(projectDir)
-            remoteUrl("${property("POM_SCM_URL")}/blob/main/plugins")
-            remoteLineSuffix.set("#L")
-        }
-
-        externalDocumentationLinks.register("gradle") {
-            url("https://docs.gradle.org/${gradle.gradleVersion}/javadoc/")
-            packageListUrl("https://docs.gradle.org/${gradle.gradleVersion}/javadoc/element-list")
-        }
-
-        externalDocumentationLinks.register("agp") {
-            url("https://developer.android.com/reference/tools/gradle-api/$agpDocsVersion/")
-        }
-    }
-
-    dokkaPublications.html {
-        outputDirectory.set(rootProject.file("../docs/api/plugins"))
-        suppressInheritedMembers.set(true)
-        failOnWarning.set(true)
-    }
-}
-
 tasks.named<GroovyCompile>("compileGroovy") {
-    classpath += files(tasks.named<KotlinCompile>("compileKotlin").flatMap { it.destinationDirectory })
     classpath += configurations.runtimeClasspath.get().filter { it.name.startsWith("kotlin-build-statistics") }
     groovyOptions.configurationScript = file("config/compile-static.groovy")
 }
@@ -108,10 +77,8 @@ tasks.named<Groovydoc>("groovydoc") {
     link("https://docs.gradle.org/${gradle.gradleVersion}/javadoc/", "org.gradle.")
 }
 
-tasks.withType<AbstractArchiveTask>().named { it == "dokkaJavadocJar" }.configureEach {
-    from(tasks.named<Groovydoc>("groovydoc")) {
-        into("groovy")
-    }
+tasks.withType<AbstractArchiveTask>().named { it == "emptyJavadocJar" }.configureEach {
+    from(tasks.named<Groovydoc>("groovydoc"))
 }
 
 val functionalTest = sourceSets.create("functionalTest")
@@ -201,10 +168,6 @@ tasks {
     }
 }
 
-kotlin {
-    explicitApi()
-}
-
 dependencies {
     api(libs.kotlin.gradle.plugin)
     api(libs.kotlin.gradle.plugin.api)
@@ -292,6 +255,7 @@ gradlePlugin {
 }
 
 mavenPublishing {
+    configure(GradlePlugin(javadocJar = JavadocJar.Empty(), sourcesJar = SourcesJar.Sources()))
     publishToMavenCentral(automaticRelease = true)
     if (findProperty("maven.central.publish")?.toString() == "true") {
         signAllPublications()
@@ -320,6 +284,8 @@ kotlin {
                 byNames.add("io.github.thomaskioko.gradle.plugins.analysis.**")
                 byNames.add("io.github.thomaskioko.gradle.plugins.graph.**")
                 byNames.add("io.github.thomaskioko.gradle.plugins.setup.**")
+                byNames.add("io.github.thomaskioko.gradle.plugins.utils.**")
+                byNames.add("io.github.thomaskioko.gradle.plugins.properties.**")
                 byNames.add("io.github.thomaskioko.gradle.plugins.extensions.InternalPluginApi")
                 annotatedWith.add("io.github.thomaskioko.gradle.plugins.extensions.InternalPluginApi")
             }

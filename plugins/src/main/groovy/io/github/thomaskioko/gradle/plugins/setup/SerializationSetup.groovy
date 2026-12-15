@@ -15,8 +15,8 @@
  */
 package io.github.thomaskioko.gradle.plugins.setup
 
-import io.github.thomaskioko.gradle.plugins.utils.DependencyExtensionsKt
-import io.github.thomaskioko.gradle.plugins.utils.VersionCatalogKt
+import io.github.thomaskioko.gradle.plugins.utils.DependencyExtensions
+import io.github.thomaskioko.gradle.plugins.utils.VersionCatalog
 import org.gradle.api.Project
 
 /**
@@ -36,6 +36,6 @@ final class SerializationSetup {
     static void setupSerialization(Project project) {
         project.plugins.apply('org.jetbrains.kotlin.plugin.serialization')
 
-        DependencyExtensionsKt.addImplementationDependency(project, VersionCatalogKt.getDependency(project, 'kotlin-serialization-core'))
+        DependencyExtensions.addImplementationDependency(project, VersionCatalog.getDependency(project, 'kotlin-serialization-core'))
     }
 }

@@ -24,7 +24,7 @@ import com.autonomousapps.extension.ProjectIssueHandler
 import com.osacky.doctor.DoctorExtension
 import com.osacky.doctor.JavaHomeHandler
 import io.github.thomaskioko.gradle.plugins.analysis.AnalysisExclusions
-import io.github.thomaskioko.gradle.plugins.properties.ScaffoldPropertiesKt
+import io.github.thomaskioko.gradle.plugins.properties.ScaffoldProperties
 import org.gradle.api.Plugin
 import org.gradle.api.Project
 import org.gradle.api.plugins.AppliedPlugin
@@ -68,7 +68,7 @@ abstract class RootPlugin implements Plugin<Project> {
 
         target.plugins.apply('com.autonomousapps.dependency-analysis')
 
-        ScaffoldPropertiesKt.scaffoldProperties(target)
+        ScaffoldProperties.scaffoldProperties(target)
         configureDaemonToolchainTask(target)
         configureDependencyAnalysis(target)
         configureGradleDoctor(target)
@@ -100,7 +100,7 @@ abstract class RootPlugin implements Plugin<Project> {
                     handler.ensureJavaHomeIsSet.set(true)
 
                     // Fail on any `JAVA_HOME` issues.
-                    handler.failOnError.set(ScaffoldPropertiesKt.scaffoldProperties(project).javaToolchainsStrict)
+                    handler.failOnError.set(ScaffoldProperties.scaffoldProperties(project).javaToolchainsStrict)
                 })
             })
         })

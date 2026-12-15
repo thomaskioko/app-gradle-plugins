@@ -28,8 +28,8 @@ import io.github.thomaskioko.gradle.plugins.setup.KotlinInjectSetup
 import io.github.thomaskioko.gradle.plugins.setup.MetroSetup
 import io.github.thomaskioko.gradle.plugins.setup.SerializationSetup
 import io.github.thomaskioko.gradle.plugins.setup.SetupDependencyGuard
-import io.github.thomaskioko.gradle.plugins.utils.ExtensionsKt
-import io.github.thomaskioko.gradle.plugins.utils.VersionCatalogKt
+import io.github.thomaskioko.gradle.plugins.utils.Extensions
+import io.github.thomaskioko.gradle.plugins.utils.VersionCatalog
 import org.gradle.api.Action
 import org.gradle.api.Project
 import org.gradle.api.plugins.ExtensionAware
@@ -164,7 +164,7 @@ abstract class BaseExtension implements ExtensionAware {
      */
     final void optIn(String... classes) {
         KotlinProjectExtension kotlin = (KotlinProjectExtension) project.extensions.getByName('kotlin')
-        ExtensionsKt.configureCompilerOptions(kotlin, (KotlinCommonCompilerOptions options) -> {
+        Extensions.configureCompilerOptions(kotlin, (KotlinCommonCompilerOptions options) -> {
             options.optIn.addAll(Arrays.copyOf(classes, classes.length))
         })
     }
@@ -483,7 +483,7 @@ abstract class BaseExtension implements ExtensionAware {
                     androidTarget.withJava()
                     androidTarget.compilations.configureEach((KotlinMultiplatformAndroidCompilation compilation) -> {
                         compilation.compileTaskProvider.configure((KotlinCompilationTask<KotlinJvmCompilerOptions> compileTask) -> {
-                            compileTask.compilerOptions.jvmTarget.set(VersionCatalogKt.getJvmTarget(currentProject))
+                            compileTask.compilerOptions.jvmTarget.set(VersionCatalog.getJvmTarget(currentProject))
                         })
                     })
                 }
@@ -628,7 +628,7 @@ abstract class BaseExtension implements ExtensionAware {
                     framework.linkerOpts('-lsqlite3')
                     framework.binaryOption(
                         'bundleId',
-                        bundleId != null ? bundleId : ExtensionsKt.getPackageNameProvider(currentProject).get(),
+                        bundleId != null ? bundleId : Extensions.getPackageNameProvider(currentProject).get(),
                     )
                 })
 

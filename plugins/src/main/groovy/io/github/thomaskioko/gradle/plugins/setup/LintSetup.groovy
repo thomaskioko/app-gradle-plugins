@@ -19,8 +19,8 @@ import com.android.build.api.dsl.CommonExtension
 import com.android.build.api.dsl.KotlinMultiplatformAndroidHostTest
 import com.android.build.api.dsl.KotlinMultiplatformAndroidLibraryTarget
 import com.android.build.api.dsl.Lint
-import io.github.thomaskioko.gradle.plugins.utils.ExtensionsKt
-import io.github.thomaskioko.gradle.plugins.utils.VersionCatalogKt
+import io.github.thomaskioko.gradle.plugins.utils.Extensions
+import io.github.thomaskioko.gradle.plugins.utils.VersionCatalog
 import kotlin.Unit
 import kotlin.jvm.functions.Function1
 import org.gradle.api.Project
@@ -52,9 +52,9 @@ final class LintSetup {
      */
     static void configureCommonAndroid(Project project) {
         CommonExtension android = project.extensions.getByType(CommonExtension)
-        android.namespace = ExtensionsKt.pathBasedAndroidNamespace(project)
-        android.compileSdk = Integer.parseInt(VersionCatalogKt.getVersion(project, 'android-compile'))
-        android.defaultConfig.minSdk = Integer.parseInt(VersionCatalogKt.getVersion(project, 'android-min'))
+        android.namespace = Extensions.pathBasedAndroidNamespace(project)
+        android.compileSdk = Integer.parseInt(VersionCatalog.getVersion(project, 'android-compile'))
+        android.defaultConfig.minSdk = Integer.parseInt(VersionCatalog.getVersion(project, 'android-min'))
         configure(android.lint, project)
     }
 
@@ -67,9 +67,9 @@ final class LintSetup {
      * @param project the project that owns the target.
      */
     static void configureCommonAndroid(KotlinMultiplatformAndroidLibraryTarget target, Project project) {
-        target.namespace = ExtensionsKt.pathBasedAndroidNamespace(project)
-        target.compileSdk = Integer.parseInt(VersionCatalogKt.getVersion(project, 'android-compile'))
-        target.minSdk = Integer.parseInt(VersionCatalogKt.getVersion(project, 'android-min'))
+        target.namespace = Extensions.pathBasedAndroidNamespace(project)
+        target.compileSdk = Integer.parseInt(VersionCatalog.getVersion(project, 'android-compile'))
+        target.minSdk = Integer.parseInt(VersionCatalog.getVersion(project, 'android-min'))
         configure(target.lint, project)
     }
 
@@ -112,7 +112,7 @@ final class LintSetup {
             ],
         )
 
-        VersionCatalogKt.addIfNotNull(project.dependencies, 'lintChecks', VersionCatalogKt.getBundleDependenciesOrNull(project, 'lint'))
+        VersionCatalog.addIfNotNull(project.dependencies, 'lintChecks', VersionCatalog.getBundleDependenciesOrNull(project, 'lint'))
     }
 }
 

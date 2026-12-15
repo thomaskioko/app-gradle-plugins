@@ -15,8 +15,8 @@
  */
 package io.github.thomaskioko.gradle.plugins.setup
 
-import io.github.thomaskioko.gradle.plugins.utils.DependencyExtensionsKt
-import io.github.thomaskioko.gradle.plugins.utils.VersionCatalogKt
+import io.github.thomaskioko.gradle.plugins.utils.DependencyExtensions
+import io.github.thomaskioko.gradle.plugins.utils.VersionCatalog
 import org.gradle.api.Project
 
 /**
@@ -40,7 +40,7 @@ final class CodegenSetup {
         }
 
         KspSetup.setupKsp(project)
-        DependencyExtensionsKt.addImplementationDependency(project, VersionCatalogKt.getDependency(project, 'codegen-annotations'))
-        DependencyExtensionsKt.addKspDependencyForCommonMain(project, VersionCatalogKt.getDependency(project, 'codegen-processor'))
+        DependencyExtensions.addImplementationDependency(project, VersionCatalog.getDependency(project, 'codegen-annotations'))
+        DependencyExtensions.addKspDependencyForCommonMain(project, VersionCatalog.getDependency(project, 'codegen-processor'))
     }
 }

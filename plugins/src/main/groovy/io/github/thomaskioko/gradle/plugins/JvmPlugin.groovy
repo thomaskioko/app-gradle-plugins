@@ -18,8 +18,8 @@ package io.github.thomaskioko.gradle.plugins
 import io.github.thomaskioko.gradle.plugins.extensions.BaseExtension
 import io.github.thomaskioko.gradle.plugins.extensions.JvmExtension
 import io.github.thomaskioko.gradle.plugins.setup.TestSetup
-import io.github.thomaskioko.gradle.plugins.utils.JvmDisableTasksKt
-import io.github.thomaskioko.gradle.plugins.utils.VersionCatalogKt
+import io.github.thomaskioko.gradle.plugins.utils.JvmDisableTasks
+import io.github.thomaskioko.gradle.plugins.utils.VersionCatalog
 import org.gradle.api.Plugin
 import org.gradle.api.Project
 import org.gradle.api.Task
@@ -65,12 +65,12 @@ abstract class JvmPlugin implements Plugin<Project> {
         target.extensions.getByType(BaseExtension).extensions.create('jvm', JvmExtension)
 
         target.extensions.configure(JavaPluginExtension, (JavaPluginExtension ext) -> {
-            ext.sourceCompatibility = VersionCatalogKt.getJavaTargetVersion(target).get()
-            ext.targetCompatibility = VersionCatalogKt.getJavaTargetVersion(target).get()
+            ext.sourceCompatibility = VersionCatalog.getJavaTargetVersion(target).get()
+            ext.targetCompatibility = VersionCatalog.getJavaTargetVersion(target).get()
         })
 
         target.tasks.withType(JavaCompile).configureEach((JavaCompile task) -> {
-            task.options.release.set(Integer.parseInt(VersionCatalogKt.getJavaTargetVersion(target).get().majorVersion))
+            task.options.release.set(Integer.parseInt(VersionCatalog.getJavaTargetVersion(target).get().majorVersion))
         })
 
         target.tasks.withType(Test).configureEach((Test task) -> {
@@ -81,6 +81,6 @@ abstract class JvmPlugin implements Plugin<Project> {
             task.dependsOn('test')
         })
 
-        JvmDisableTasksKt.disableKotlinLibraryTasks(target)
+        JvmDisableTasks.disableKotlinLibraryTasks(target)
     }
 }

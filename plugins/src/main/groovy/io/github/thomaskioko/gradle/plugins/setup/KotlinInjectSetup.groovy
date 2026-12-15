@@ -15,8 +15,8 @@
  */
 package io.github.thomaskioko.gradle.plugins.setup
 
-import io.github.thomaskioko.gradle.plugins.utils.DependencyExtensionsKt
-import io.github.thomaskioko.gradle.plugins.utils.VersionCatalogKt
+import io.github.thomaskioko.gradle.plugins.utils.DependencyExtensions
+import io.github.thomaskioko.gradle.plugins.utils.VersionCatalog
 import org.gradle.api.Project
 
 /**
@@ -36,8 +36,8 @@ final class KotlinInjectSetup {
     static void setupKotlinInject(Project project) {
         KspSetup.setupKsp(project)
 
-        DependencyExtensionsKt.addImplementationDependency(project, VersionCatalogKt.getBundleDependencies(project, 'kotlinInject'))
-        DependencyExtensionsKt.addKspDependencyForAllTargets(project, VersionCatalogKt.getDependency(project, 'kotlinInject-compiler'))
-        DependencyExtensionsKt.addKspDependencyForAllTargets(project, VersionCatalogKt.getDependency(project, 'kotlinInject-anvil-compiler'))
+        DependencyExtensions.addImplementationDependency(project, VersionCatalog.getBundleDependencies(project, 'kotlinInject'))
+        DependencyExtensions.addKspDependencyForAllTargets(project, VersionCatalog.getDependency(project, 'kotlinInject-compiler'))
+        DependencyExtensions.addKspDependencyForAllTargets(project, VersionCatalog.getDependency(project, 'kotlinInject-anvil-compiler'))
     }
 }

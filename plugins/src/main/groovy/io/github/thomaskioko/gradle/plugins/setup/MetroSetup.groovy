@@ -16,8 +16,8 @@
 package io.github.thomaskioko.gradle.plugins.setup
 
 import dev.zacsweers.metro.gradle.MetroPluginExtension
-import io.github.thomaskioko.gradle.plugins.utils.DependencyExtensionsKt
-import io.github.thomaskioko.gradle.plugins.utils.VersionCatalogKt
+import io.github.thomaskioko.gradle.plugins.utils.DependencyExtensions
+import io.github.thomaskioko.gradle.plugins.utils.VersionCatalog
 import org.gradle.api.Project
 
 /**
@@ -37,7 +37,7 @@ final class MetroSetup {
     static void setupMetro(Project project) {
         project.plugins.apply('dev.zacsweers.metro')
 
-        DependencyExtensionsKt.addImplementationDependency(project, VersionCatalogKt.getDependency(project, 'metro-runtime'))
+        DependencyExtensions.addImplementationDependency(project, VersionCatalog.getDependency(project, 'metro-runtime'))
 
         project.extensions.configure(MetroPluginExtension, (MetroPluginExtension metro) -> {
             metro.generateContributionProviders.set(false) // Temporarily disable

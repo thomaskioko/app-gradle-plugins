@@ -30,9 +30,9 @@ import io.github.thomaskioko.gradle.plugins.extensions.BaseExtension
 import io.github.thomaskioko.gradle.plugins.setup.AndroidTestSetup
 import io.github.thomaskioko.gradle.plugins.setup.DesugarSetup
 import io.github.thomaskioko.gradle.plugins.setup.LintSetup
-import io.github.thomaskioko.gradle.plugins.utils.AndroidDisableTasksKt
-import io.github.thomaskioko.gradle.plugins.utils.ExtensionsKt
-import io.github.thomaskioko.gradle.plugins.utils.VersionCatalogKt
+import io.github.thomaskioko.gradle.plugins.utils.AndroidDisableTasks
+import io.github.thomaskioko.gradle.plugins.utils.Extensions
+import io.github.thomaskioko.gradle.plugins.utils.VersionCatalog
 import org.gradle.api.Action
 import org.gradle.api.Plugin
 import org.gradle.api.Project
@@ -91,7 +91,7 @@ abstract class AndroidPlugin implements Plugin<Project> {
         configureUnitTests(target)
         disableAndroidTests(target)
         if (!isApplication) {
-            AndroidDisableTasksKt.disableAndroidLibraryTasks(target)
+            AndroidDisableTasks.disableAndroidLibraryTasks(target)
         }
     }
 
@@ -102,7 +102,7 @@ abstract class AndroidPlugin implements Plugin<Project> {
         Action<Variant> linuxTestWiring = (Variant variant) -> {
             if (variant.buildType == 'debug') {
                 project.tasks.named(BasePlugin.LINUX_TEST).configure((Task task) -> {
-                    task.dependsOn("test${ExtensionsKt.capitalizeFirst(variant.name)}UnitTest".toString())
+                    task.dependsOn("test${Extensions.capitalizeFirst(variant.name)}UnitTest".toString())
                 })
             }
         }
@@ -127,7 +127,7 @@ abstract class AndroidPlugin implements Plugin<Project> {
 
         DefaultConfig defaultConfig = project.extensions.getByType(CommonExtension).defaultConfig
         if (defaultConfig instanceof ApplicationDefaultConfig) {
-            ((ApplicationDefaultConfig) defaultConfig).targetSdk = Integer.parseInt(VersionCatalogKt.getVersion(project, 'android-target'))
+            ((ApplicationDefaultConfig) defaultConfig).targetSdk = Integer.parseInt(VersionCatalog.getVersion(project, 'android-target'))
         }
 
         if (isLibrary) {
@@ -143,7 +143,7 @@ abstract class AndroidPlugin implements Plugin<Project> {
 
     private static void configureCompileOptions(Project project, CompileOptions options) {
         DesugarSetup.configureCoreLibraryDesugaring(project, options)
-        options.sourceCompatibility = VersionCatalogKt.getJavaTargetVersion(project).get()
-        options.targetCompatibility = VersionCatalogKt.getJavaTargetVersion(project).get()
+        options.sourceCompatibility = VersionCatalog.getJavaTargetVersion(project).get()
+        options.targetCompatibility = VersionCatalog.getJavaTargetVersion(project).get()
     }
 }
