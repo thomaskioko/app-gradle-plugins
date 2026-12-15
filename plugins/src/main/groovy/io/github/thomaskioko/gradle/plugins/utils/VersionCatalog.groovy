@@ -155,7 +155,7 @@ final class VersionCatalog {
      * @return the keys and values of the file, in file order.
      */
     static Map<String, String> parseKeyValueFile(Project project, String fileName) {
-        File file = new File(project.rootDir, fileName)
+        File file = FilesKt.resolve(project.rootDir, fileName)
         if (!file.exists()) return Collections.<String, String>emptyMap()
 
         Map<String, String> values = new LinkedHashMap<String, String>()

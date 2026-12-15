@@ -65,7 +65,7 @@ final class DependencyExtensions {
         }
 
         for (String name : project.extensions.getByType(KotlinMultiplatformExtension).targets.names) {
-            String target = Extensions.capitalizeFirst(name)
+            String target = name.isEmpty() ? name : String.valueOf(Character.toUpperCase(name.charAt(0))) + name.substring(1)
             String targetConfigSuffix = 'Metadata' == target ? 'CommonMainMetadata' : target
             project.dependencies.add('ksp' + targetConfigSuffix, dependency)
         }
