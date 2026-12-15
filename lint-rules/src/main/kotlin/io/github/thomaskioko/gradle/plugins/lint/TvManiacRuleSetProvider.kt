@@ -20,12 +20,12 @@ import com.pinterest.ktlint.rule.engine.core.api.RuleProvider
 import com.pinterest.ktlint.rule.engine.core.api.RuleSetId
 import io.github.thomaskioko.gradle.plugins.lint.codegen.NoManualNavBindingRule
 import io.github.thomaskioko.gradle.plugins.lint.codegen.PresenterCodegenAnnotationRule
-import io.github.thomaskioko.gradle.plugins.lint.metro.InternalPresenterConstructorRule
 import io.github.thomaskioko.gradle.plugins.lint.metro.MetroRedundantInjectRule
 import io.github.thomaskioko.gradle.plugins.lint.navigation.NoCustomNavigatorInterfaceRule
 import io.github.thomaskioko.gradle.plugins.lint.navigation.NoMutatingRouterImportRule
 import io.github.thomaskioko.gradle.plugins.lint.navigation.NoNavigationConstructOutsideNavRule
 import io.github.thomaskioko.gradle.plugins.lint.preview.NoStyleWrapperInPreviewRule
+import io.github.thomaskioko.gradle.plugins.lint.swiftexport.ExportedClassInternalConstructorRule
 import io.github.thomaskioko.gradle.plugins.lint.tests.TestNameFormatRule
 
 /**
@@ -47,9 +47,10 @@ import io.github.thomaskioko.gradle.plugins.lint.tests.TestNameFormatRule
  *   styling wrappers inside `@Preview` composables (configurable via `.editorconfig`).
  * - [MetroRedundantInjectRule] (`tvmaniac:metro-redundant-inject`) removes redundant `@Inject`
  *   on classes that already declare a Metro `@Contributes...` annotation.
- * - [InternalPresenterConstructorRule] (`tvmaniac:injected-presenter-class-internal-constructor`)
- *   requires an `internal` primary constructor on every public class that Metro injects in a
- *   presenter module, so Kotlin/Native does not export its parameter types to Swift.
+ * - [ExportedClassInternalConstructorRule] (`tvmaniac:exported-class-internal-constructor`)
+ *   requires an `internal` constructor on a public class that Metro injects or that holds
+ *   `private` dependencies, and non-public constructor properties on an injected class, in a module
+ *   that the iOS framework exports. Kotlin/Native then does not export their types to Swift.
  * - [PresenterCodegenAnnotationRule] (`tvmaniac:presenter-needs-codegen-annotation`) requires
  *   every Metro-injected `Presenter` class to carry `@NavDestination` or `@AppRoot` so the
  *   codegen processor wires it into the navigation graph.
@@ -74,7 +75,7 @@ public class TvManiacRuleSetProvider : RuleSetProviderV3(RuleSetId(RULE_SET_ID))
         RuleProvider { NoCustomNavigatorInterfaceRule() },
         RuleProvider { NoStyleWrapperInPreviewRule() },
         RuleProvider { MetroRedundantInjectRule() },
-        RuleProvider { InternalPresenterConstructorRule() },
+        RuleProvider { ExportedClassInternalConstructorRule() },
         RuleProvider { PresenterCodegenAnnotationRule() },
         RuleProvider { NoManualNavBindingRule() },
     )

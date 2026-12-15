@@ -13,13 +13,14 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-package io.github.thomaskioko.gradle.plugins.lint.metro
+package io.github.thomaskioko.gradle.plugins.lint.swiftexport
 
 import com.pinterest.ktlint.test.KtLintAssertThat.Companion.assertThatRule
+import com.pinterest.ktlint.test.LintViolation
 import org.junit.jupiter.api.Test
 
-class InternalPresenterConstructorRuleTest {
-    private val assertThat = assertThatRule { InternalPresenterConstructorRule() }
+class ExportedClassInternalConstructorRuleTest {
+    private val assertThat = assertThatRule { ExportedClassInternalConstructorRule() }
 
     @Test
     fun `makes the constructor internal for an injected public class`() {
@@ -43,7 +44,7 @@ class InternalPresenterConstructorRuleTest {
             """.trimIndent()
         assertThat(before)
             .asFileWithPath(MAIN_PATH)
-            .hasLintViolation(line = 3, col = 1, detail = InternalPresenterConstructorRule.errorMessage("SearchPresenter"))
+            .hasLintViolation(line = 3, col = 1, detail = ExportedClassInternalConstructorRule.errorMessage("SearchPresenter"))
             .isFormattedAs(after)
     }
 
@@ -69,7 +70,7 @@ class InternalPresenterConstructorRuleTest {
             """.trimIndent()
         assertThat(before)
             .asFileWithPath(MAIN_PATH)
-            .hasLintViolation(line = 3, col = 1, detail = InternalPresenterConstructorRule.errorMessage("ShowPresenter"))
+            .hasLintViolation(line = 3, col = 1, detail = ExportedClassInternalConstructorRule.errorMessage("ShowPresenter"))
             .isFormattedAs(after)
     }
 
@@ -93,7 +94,7 @@ class InternalPresenterConstructorRuleTest {
             """.trimIndent()
         assertThat(before)
             .asFileWithPath(MAIN_PATH)
-            .hasLintViolation(line = 3, col = 1, detail = InternalPresenterConstructorRule.errorMessage("ShowMapper"))
+            .hasLintViolation(line = 3, col = 1, detail = ExportedClassInternalConstructorRule.errorMessage("ShowMapper"))
             .isFormattedAs(after)
     }
 
@@ -119,8 +120,122 @@ class InternalPresenterConstructorRuleTest {
             """.trimIndent()
         assertThat(before)
             .asFileWithPath("/repo/features/root/presenter/src/iosMain/kotlin/test/DefaultRationale.kt")
-            .hasLintViolation(line = 3, col = 1, detail = InternalPresenterConstructorRule.errorMessage("DefaultRationale"))
+            .hasLintViolation(line = 3, col = 1, detail = ExportedClassInternalConstructorRule.errorMessage("DefaultRationale"))
             .isFormattedAs(after)
+    }
+
+    @Test
+    fun `makes the constructor internal for a class with private dependencies in the framework module`() {
+        val before =
+            """
+            package test
+
+            public class IosPosterDownloader(
+                private val logger: Logger,
+            ) : PosterDownloader
+            """.trimIndent()
+        val after =
+            """
+            package test
+
+            public class IosPosterDownloader internal constructor(
+                private val logger: Logger,
+            ) : PosterDownloader
+            """.trimIndent()
+        assertThat(before)
+            .asFileWithPath("/repo/ios-framework/src/iosMain/kotlin/test/IosPosterDownloader.kt")
+            .hasLintViolation(line = 3, col = 1, detail = ExportedClassInternalConstructorRule.errorMessage("IosPosterDownloader"))
+            .isFormattedAs(after)
+    }
+
+    @Test
+    fun `flags an injected class in a nav module`() {
+        val before =
+            """
+            package test
+
+            @Inject
+            public class ShowRouteFactory(
+                private val repository: ShowRepository,
+            )
+            """.trimIndent()
+        assertThat(before)
+            .asFileWithPath("/repo/features/show-details/nav/src/commonMain/kotlin/test/ShowRouteFactory.kt")
+            .hasLintViolation(line = 3, col = 1, detail = ExportedClassInternalConstructorRule.errorMessage("ShowRouteFactory"))
+    }
+
+    @Test
+    fun `makes a public constructor property of an injected class internal`() {
+        val before =
+            """
+            package test
+
+            @AssistedInject
+            public class ShowPresenter internal constructor(
+                @Assisted val showId: Long,
+                public val repository: ShowRepository,
+            )
+            """.trimIndent()
+        val after =
+            """
+            package test
+
+            @AssistedInject
+            public class ShowPresenter internal constructor(
+                @Assisted internal val showId: Long,
+                internal val repository: ShowRepository,
+            )
+            """.trimIndent()
+        assertThat(before)
+            .asFileWithPath(MAIN_PATH)
+            .hasLintViolations(
+                LintViolation(line = 5, col = 5, detail = ExportedClassInternalConstructorRule.propertyErrorMessage("ShowPresenter", "showId")),
+                LintViolation(line = 6, col = 5, detail = ExportedClassInternalConstructorRule.propertyErrorMessage("ShowPresenter", "repository")),
+            ).isFormattedAs(after)
+    }
+
+    @Test
+    fun `does not flag private or overriding constructor properties`() {
+        assertThat(
+            """
+            package test
+
+            @ContributesBinding(AppScope::class)
+            public class DefaultRationale internal constructor(
+                private val repository: DatastoreRepository,
+                override val title: String,
+            ) : Rationale
+            """.trimIndent(),
+        ).asFileWithPath(MAIN_PATH).hasNoLintViolations()
+    }
+
+    @Test
+    fun `does not flag a class hidden from Swift`() {
+        assertThat(
+            """
+            package test
+
+            @HiddenFromObjC
+            @Inject
+            public class SearchMapper(
+                private val formatter: Formatter,
+            )
+            """.trimIndent(),
+        ).asFileWithPath(MAIN_PATH).hasNoLintViolations()
+    }
+
+    @Test
+    fun `does not flag an injected class in an android source set`() {
+        assertThat(
+            """
+            package test
+
+            @ContributesBinding(AppScope::class)
+            public class AndroidRationale(
+                private val context: Context,
+            ) : Rationale
+            """.trimIndent(),
+        ).asFileWithPath("/repo/features/root/presenter/src/androidMain/kotlin/test/AndroidRationale.kt").hasNoLintViolations()
     }
 
     @Test
