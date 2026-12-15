@@ -24,6 +24,7 @@ import io.github.thomaskioko.gradle.plugins.extensions.AndroidExtension
 import io.github.thomaskioko.gradle.plugins.extensions.BaseExtension
 import io.github.thomaskioko.gradle.plugins.properties.PropertyKeys
 import io.github.thomaskioko.gradle.plugins.properties.scaffoldProperties
+import org.gradle.api.Action
 import org.gradle.api.Project
 import org.gradle.api.plugins.JavaPluginExtension
 import org.gradle.api.provider.Provider
@@ -134,6 +135,10 @@ internal fun KotlinProjectExtension.compilerOptions(configure: KotlinCommonCompi
 
         else -> throw IllegalStateException("Unsupported kotlin extension ${this::class}")
     }
+}
+
+internal fun KotlinProjectExtension.configureCompilerOptions(action: Action<KotlinCommonCompilerOptions>) {
+    compilerOptions { action.execute(this) }
 }
 
 internal fun KotlinMultiplatformAndroidLibraryTarget.jvmCompilerOptions(block: KotlinJvmCompilerOptions.() -> Unit) {

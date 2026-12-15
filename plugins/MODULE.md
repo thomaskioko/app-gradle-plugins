@@ -29,17 +29,6 @@ The root plugin sets the daemon toolchain vendor, configures dependency analysis
 it was applied to the root project and not a module. Every module plugin configures only its own
 module, so the suite works with Gradle's isolated projects turned on.
 
-# Package io.github.thomaskioko.gradle.plugins
-
-The plugin entry points. Each one is registered under an `io.github.thomaskioko.gradle.plugins.*`
-identifier and is applied from a build file.
-
-- `root` on the root project, before anything else
-- `metrics` on the root project, to collect the series of a metrics site
-- `app`, `android`, `jvm` or `multiplatform` on a module, one of the four
-- `base` when a module needs the shared setup without a platform
-- `baseline.profile`, `resource.generator` and `buildconfig` for the modules that need them
-
 # Package io.github.thomaskioko.gradle.plugins.extensions
 
 The `scaffold {}` block and the platform blocks nested inside it. This is where a module says what

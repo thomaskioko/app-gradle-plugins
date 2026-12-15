@@ -57,6 +57,7 @@ import org.gradle.api.Project
 @ScaffoldDsl
 public abstract class AndroidExtension(protected val project: Project) {
 
+    @get:JvmName("getAndroidTestsEnabled")
     internal var androidTestsEnabled: Boolean = false
         private set
 
