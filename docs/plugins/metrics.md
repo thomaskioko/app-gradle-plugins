@@ -174,4 +174,4 @@ workflow, as in `Release Android / build`, because workflows often share job nam
 ```
 
 Full detail in the
-[API reference](../api/plugins/plugins/io.github.thomaskioko.gradle.plugins.extensions/-metrics-extension/index.html).
+[Groovy API reference](../api/plugins-groovy/io/github/thomaskioko/gradle/plugins/extensions/MetricsExtension.html).
