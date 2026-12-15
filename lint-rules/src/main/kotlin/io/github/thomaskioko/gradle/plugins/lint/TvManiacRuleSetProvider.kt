@@ -27,6 +27,7 @@ import io.github.thomaskioko.gradle.plugins.lint.navigation.NoNavigationConstruc
 import io.github.thomaskioko.gradle.plugins.lint.preview.NoStyleWrapperInPreviewRule
 import io.github.thomaskioko.gradle.plugins.lint.swiftexport.ExportedClassInternalConstructorRule
 import io.github.thomaskioko.gradle.plugins.lint.swiftexport.InjectedClassInternalUnlessPresenterRule
+import io.github.thomaskioko.gradle.plugins.lint.swiftexport.KotlinOnlyDeclarationHiddenFromObjcRule
 import io.github.thomaskioko.gradle.plugins.lint.tests.TestNameFormatRule
 
 /**
@@ -55,6 +56,9 @@ import io.github.thomaskioko.gradle.plugins.lint.tests.TestNameFormatRule
  * - [InjectedClassInternalUnlessPresenterRule] (`tvmaniac:injected-class-internal-unless-presenter`)
  *   requires every class that Metro injects in a module that the iOS framework exports to be
  *   `internal`, unless its name ends in `Presenter`.
+ * - [KotlinOnlyDeclarationHiddenFromObjcRule] (`tvmaniac:kotlin-only-declaration-hidden-from-objc`)
+ *   requires `internal` or `@HiddenFromObjC` on public top level functions and properties, and on
+ *   binding containers, in a module that the iOS framework exports.
  * - [PresenterCodegenAnnotationRule] (`tvmaniac:presenter-needs-codegen-annotation`) requires
  *   every Metro-injected `Presenter` class to carry `@NavDestination` or `@AppRoot` so the
  *   codegen processor wires it into the navigation graph.
@@ -81,6 +85,7 @@ public class TvManiacRuleSetProvider : RuleSetProviderV3(RuleSetId(RULE_SET_ID))
         RuleProvider { MetroRedundantInjectRule() },
         RuleProvider { ExportedClassInternalConstructorRule() },
         RuleProvider { InjectedClassInternalUnlessPresenterRule() },
+        RuleProvider { KotlinOnlyDeclarationHiddenFromObjcRule() },
         RuleProvider { PresenterCodegenAnnotationRule() },
         RuleProvider { NoManualNavBindingRule() },
     )
