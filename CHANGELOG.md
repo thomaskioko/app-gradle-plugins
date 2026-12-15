@@ -1,6 +1,17 @@
 Change Log
 ==========
 
+## 0.9.0 *(2026-12-15)*
+
+- Breaking: the `scaffold {}` DSL takes positional arguments only in Kotlin build scripts [#262](https://github.com/thomaskioko/app-gradle-plugins/pull/262)
+- Move the generator plugins to Groovy [#257](https://github.com/thomaskioko/app-gradle-plugins/pull/257)
+- Move the metrics plugin to Groovy [#258](https://github.com/thomaskioko/app-gradle-plugins/pull/258)
+- Move the root and app plugins to Groovy [#260](https://github.com/thomaskioko/app-gradle-plugins/pull/260)
+- Move the module and base plugins to Groovy [#261](https://github.com/thomaskioko/app-gradle-plugins/pull/261)
+- Move the scaffold DSL extensions to Groovy [#262](https://github.com/thomaskioko/app-gradle-plugins/pull/262)
+- Move the setup code to Groovy [#263](https://github.com/thomaskioko/app-gradle-plugins/pull/263)
+- Move the last plugin code to Groovy, with Groovydoc in the javadoc jar [#265](https://github.com/thomaskioko/app-gradle-plugins/pull/265)
+
 ## 0.8.15 *(2026-12-11)*
 
 - Add `sections` to the `metrics {}` block. It maps a section file to the series files it holds, starts with `benchmarks.json`, `size.json` and `build-times.json`, and `sections.put(...)` adds a section, so a new series file needs no new plugin version [#254](https://github.com/thomaskioko/app-gradle-plugins/pull/254)
