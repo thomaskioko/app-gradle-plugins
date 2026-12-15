@@ -1,10 +1,11 @@
 # Lint Rules
 
 This is a small ktlint rule set that enforces the conventions of this codebase. The Spotless convention plugin in `plugins/` loads it
-when `app.enableLintRules=true`. There are seven rules, and they cover:
+when `app.enableLintRules=true`. There are ten rules, and they cover:
 - Navigation layering
 - Compose preview styling
 - Metro Dependency injection cleanup
+- Declarations that the iOS framework exports to Swift
 - Codegen annotation discipline (presenter)
 - Test naming
 
@@ -97,6 +98,100 @@ class FooImpl : Foo
 ```
 
 The rule can autocorrect. It handles both `@Inject` on the class and `@Inject` on the primary constructor (`@Inject constructor(...)`). Either one is removed when the class has a `@Contributes...` annotation.
+
+### Swift export scope
+
+Kotlin/Native writes every public declaration of a module that the iOS framework exports into the Objective-C and Swift header. It also writes each type those declarations use, such as a repository or an interactor from a `data` or `domain` module, and every type those declare in turn. The next three rules keep the dependencies of a presenter out of that header.
+
+The three rules check only these files:
+
+- The file is under `/presenter/src/`, `/nav/src/` or `/ios-framework/src/`.
+- The name of its source set starts with `common`, `ios`, `apple` or `native`, and does not contain `test`. `androidMain` and `jvmMain` never reach Swift.
+
+A declaration is exported when it, and every class that contains it, is neither `private` nor `internal` and has no `@HiddenFromObjC`. Metro injects a class that has `@Inject`, `@AssistedInject`, `@ContributesBinding`, `@ContributesIntoSet` or `@ContributesIntoMap`, or whose primary constructor has `@Inject`.
+
+### `tvmaniac:exported-class-internal-constructor`
+
+This rule keeps constructor parameter types out of the header. Metro generates its factories in the same module, so an `internal` constructor still injects.
+
+```kotlin
+// Forbidden in features/search/presenter/src/commonMain:
+@Inject
+public class SearchShowsPresenter(
+    private val searchRepository: SearchRepository,
+)
+
+// Allowed:
+@Inject
+public class SearchShowsPresenter internal constructor(
+    private val searchRepository: SearchRepository,
+)
+```
+
+For an exported class that is not an interface, the rule reports:
+
+- A primary constructor that has parameters and is neither `internal` nor `private`, when Metro injects the class or a constructor parameter is a `private val` or `private var`.
+- A constructor property of a class that Metro injects, when the property is not `private`, `internal`, `protected` or `override`.
+
+The rule can autocorrect: it makes the constructor or the property `internal`.
+
+### `tvmaniac:injected-class-internal-unless-presenter`
+
+This rule requires every exported class that Metro injects to be `internal`, unless its name ends in `Presenter`. Swift uses only the presenters of these modules. An `internal` constructor does not hide the public functions of a class, so a mapper still exports each type that its functions take.
+
+```kotlin
+// Forbidden in features/statistics/presenter/src/commonMain:
+@Inject
+public class StatisticsStateMapper(
+    private val localizer: Localizer,
+)
+
+// Allowed:
+@Inject
+internal class StatisticsStateMapper(
+    private val localizer: Localizer,
+)
+```
+
+The rule cannot autocorrect, because another module can use the class. Make the class `internal`, or add `@HiddenFromObjC` when another Kotlin module uses it. A Metro graph in another module uses each `@ContributesBinding`, `@ContributesIntoSet` or `@ContributesIntoMap` class that it aggregates, and it does not see an `internal` one.
+
+### `tvmaniac:kotlin-only-declaration-hidden-from-objc`
+
+This rule hides the declarations that only Kotlin uses. Swift gets its state from a presenter and sends it actions, so it needs no top level function or property of these modules, and it creates no binding container. Kotlin/Native exports an extension function on a class as a method of that class, so Swift can call it as `theme.toThemeModel()`. The iOS build fails when Swift calls a hidden declaration: move that mapping into the presenter or into Swift.
+
+```kotlin
+// Forbidden in features/rating-sheet/presenter/src/commonMain:
+public suspend fun Navigator.promptForEpisodeRating(
+    interactor: ShouldPromptForRatingInteractor,
+    episodeId: Long,
+)
+
+// Allowed:
+@OptIn(ExperimentalObjCRefinement::class)
+@HiddenFromObjC
+public suspend fun Navigator.promptForEpisodeRating(
+    interactor: ShouldPromptForRatingInteractor,
+    episodeId: Long,
+)
+```
+
+The rule reports an exported declaration of one of these kinds:
+
+- A top level function, except one with a `reified` type parameter, which Kotlin/Native does not export.
+- A top level property that is not `const`.
+- A class or object that has `@BindingContainer`.
+
+The rule cannot autocorrect, because the fix needs an opt-in and two imports. Make the declaration `internal`, or add `@HiddenFromObjC` with `@OptIn(ExperimentalObjCRefinement::class)` when another Kotlin module uses it.
+
+### Limits of the Swift export rules
+
+ktlint has no type information, so these rules check visibility and names, never the types that a declaration uses. They do not check:
+
+- The `api` modules that the iOS framework exports, such as `core/feature-flags/api`.
+- The public functions and properties of a presenter.
+- The interfaces that Metro contributes to the application graph with `@ContributesTo`. Metro adds each one as a supertype of the graph, so their members are in the header.
+
+Spotless reports only the first lint error of each file, and it shows a format change before the lint errors of its module. Run `spotlessApply`, fix the report, and run `spotlessCheck` again until it passes.
 
 ### `tvmaniac:presenter-needs-codegen-annotation`
 
