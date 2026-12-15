@@ -1,6 +1,10 @@
 Change Log
 ==========
 
+## 0.9.1 *(Unreleased)*
+
+- Add the ktlint rule `tvmaniac:injected-presenter-class-internal-constructor`. It fails a public class that Metro injects in a presenter module when its primary constructor has parameters and is not `internal`, because Kotlin/Native exports the type of each constructor parameter to Swift. The rule can autocorrect the constructor to `internal`. See [the lint rules documentation](https://thomaskioko.github.io/app-gradle-plugins/lint-rules/).
+
 ## 0.9.0 *(2026-12-15)*
 
 ### Breaking changes

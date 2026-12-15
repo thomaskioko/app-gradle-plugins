@@ -1,10 +1,11 @@
 # Lint Rules
 
 This is a small ktlint rule set that enforces the conventions of this codebase. The Spotless convention plugin in `plugins/` loads it
-when `app.enableLintRules=true`. There are seven rules, and they cover:
+when `app.enableLintRules=true`. There are eight rules, and they cover:
 - Navigation layering
 - Compose preview styling
 - Metro Dependency injection cleanup
+- Constructor visibility of injected presenter classes
 - Codegen annotation discipline (presenter)
 - Test naming
 
@@ -97,6 +98,33 @@ class FooImpl : Foo
 ```
 
 The rule can autocorrect. It handles both `@Inject` on the class and `@Inject` on the primary constructor (`@Inject constructor(...)`). Either one is removed when the class has a `@Contributes...` annotation.
+
+### `tvmaniac:injected-presenter-class-internal-constructor`
+
+This rule requires an `internal` primary constructor on every public class that Metro injects in a presenter module. Kotlin/Native exports every public constructor of an exported module to Objective-C and Swift. The framework header then declares each parameter type, such as a repository or an interactor from a `data` or `domain` module, and every type those declare in turn. Metro generates its factories in the same module, so an `internal` constructor still injects.
+
+```kotlin
+// Forbidden in features/search/presenter/src/commonMain:
+@Inject
+public class SearchShowsPresenter(
+    private val searchRepository: SearchRepository,
+)
+
+// Allowed:
+@Inject
+public class SearchShowsPresenter internal constructor(
+    private val searchRepository: SearchRepository,
+)
+```
+
+The rule reports a class that matches all of these:
+
+- The file is under `/presenter/src/`, in a source set whose name does not contain `test`.
+- The class, and every class that contains it, is neither `private` nor `internal`.
+- The class has `@Inject`, `@AssistedInject`, `@ContributesBinding`, `@ContributesIntoSet` or `@ContributesIntoMap`, or its primary constructor has `@Inject`.
+- The primary constructor has at least one parameter and is neither `internal` nor `private`.
+
+The rule can autocorrect: it makes the primary constructor `internal`. It does not check public functions. A public function that takes a `data` or `domain` type still exports that type, in a public class or at the top level. Make a class that Swift does not use `internal`, such as a mapper, and hide a top level function with `@HiddenFromObjC`.
 
 ### `tvmaniac:presenter-needs-codegen-annotation`
 
