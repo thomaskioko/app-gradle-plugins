@@ -54,6 +54,8 @@ scaffold {
 - The task prints each allowed module and its reason on every run, so each one stays in view.
 - The task fails when an allowed module is not exported, so remove the `allowExport` call
   together with its `export()` line.
+- `allowExport` registers the task too, so a call in a module with no XCFramework fails
+  `check` as not exported.
 - Library exports, such as `framework.export(libs.decompose)`, are not checked.
 
 ## Android target

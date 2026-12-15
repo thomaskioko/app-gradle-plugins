@@ -806,7 +806,7 @@ abstract class BaseExtension implements ExtensionAware {
      * @throws IllegalArgumentException when the reason is blank.
      */
     final void allowExport(String path, String reason) {
-        if (reason == null || reason.trim().isEmpty()) {
+        if (reason == null || reason.isBlank()) {
             throw new IllegalArgumentException("allowExport(\"${path}\") needs a reason that says why Swift needs the module.".toString())
         }
         FrameworkExportsSetup.checkFrameworkExports(project).configure((CheckFrameworkExportsTask task) -> {

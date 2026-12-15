@@ -29,28 +29,28 @@ class FrameworkExportsFunctionalTest {
 
     @Test
     fun `should pass and print each allowed module given presenter nav api and allowed exports`() {
-        val project = fixture()
+        val project = fixture(exports = DEFAULT_EXPORTS + ":data:implementation", allowed = TWO_ALLOWED)
 
         val build = project.runner(":framework:checkFrameworkExports").build()
 
         assertEquals(TaskOutcome.SUCCESS, build.task(":framework:checkFrameworkExports")?.outcome)
         assertOutputContains(build.output, "Allowed export :core:test-tags: Swift UI tests read the test tags")
+        assertOutputContains(build.output, "Allowed export :data:implementation: Swift reads the cached shows")
     }
 
     @Test
-    fun `should run the export check given the check task`() {
-        val project = fixture()
+    fun `should fail the check task given an implementation module export and no allowed module`() {
+        val project = fixture(exports = listOf(":feature:presenter", ":data:implementation"), allowed = emptyMap())
 
-        val build = project.runner(":framework:check", "--dry-run").build()
+        val build = project.runner(":framework:check").buildAndFail()
 
-        assertOutputContains(build.output, ":framework:checkFrameworkExports SKIPPED")
+        assertEquals(TaskOutcome.FAILED, build.task(":framework:checkFrameworkExports")?.outcome)
+        assertOutputContains(build.output, "exports modules that are not presenter, nav or api modules:\n  :data:implementation")
     }
 
     @Test
     fun `should fail and name the module and both fixes given an implementation module export`() {
-        val project = fixture(
-            exports = DEFAULT_EXPORTS + ":data:implementation",
-        )
+        val project = fixture(exports = DEFAULT_EXPORTS + ":data:implementation")
 
         val build = project.runner(":framework:checkFrameworkExports").buildAndFail()
 
@@ -62,6 +62,15 @@ class FrameworkExportsFunctionalTest {
     @Test
     fun `should fail the build given an allowed module with a blank reason`() {
         val project = fixture(allowed = mapOf(":core:test-tags" to " "))
+
+        val build = project.runner(":framework:help").buildAndFail()
+
+        assertOutputContains(build.output, "allowExport(\":core:test-tags\") needs a reason that says why Swift needs the module.")
+    }
+
+    @Test
+    fun `should fail the build given an allowed module with a reason of only an em space`() {
+        val project = fixture(allowed = mapOf(":core:test-tags" to "\\u2003"))
 
         val build = project.runner(":framework:help").buildAndFail()
 
@@ -84,10 +93,28 @@ class FrameworkExportsFunctionalTest {
     }
 
     @Test
+    fun `should fail the check task given an allowed module in a module with no framework`() {
+        val project = fixture(exports = emptyList(), withFramework = false)
+
+        val build = project.runner(":framework:check").buildAndFail()
+
+        assertEquals(TaskOutcome.FAILED, build.task(":framework:checkFrameworkExports")?.outcome)
+        assertOutputContains(build.output, "allowExport names modules that the iOS framework of :framework does not export:\n  :core:test-tags")
+    }
+
+    @Test
+    fun `should pass and print the allowed module given an allowExport call before the framework`() {
+        val project = fixture(allowFirst = true)
+
+        val build = project.runner(":framework:checkFrameworkExports").build()
+
+        assertEquals(TaskOutcome.SUCCESS, build.task(":framework:checkFrameworkExports")?.outcome)
+        assertOutputContains(build.output, "Allowed export :core:test-tags: Swift UI tests read the test tags")
+    }
+
+    @Test
     fun `should pass given a library export`() {
-        val project = fixture(
-            libraries = listOf("com.arkivanov.essenty:lifecycle:2.5.0"),
-        )
+        val project = fixture(libraries = listOf("com.arkivanov.essenty:lifecycle:2.5.0"))
 
         val build = project.runner(":framework:checkFrameworkExports").build()
 
@@ -96,25 +123,35 @@ class FrameworkExportsFunctionalTest {
 
     @Test
     fun `should print each allowed module given a reused configuration cache`() {
-        val project = fixture()
+        val project = fixture(exports = DEFAULT_EXPORTS + ":data:implementation", allowed = TWO_ALLOWED)
 
-        project.runner(":framework:checkFrameworkExports", "--configuration-cache").build()
-        val build = project.runner(":framework:checkFrameworkExports", "--configuration-cache").build()
+        val first = project.runner(":framework:checkFrameworkExports", "--configuration-cache").build()
+        val second = project.runner(":framework:checkFrameworkExports", "--configuration-cache").build()
 
-        assertOutputContains(build.output, "Reusing configuration cache.")
-        assertEquals(TaskOutcome.SUCCESS, build.task(":framework:checkFrameworkExports")?.outcome)
-        assertOutputContains(build.output, "Allowed export :core:test-tags: Swift UI tests read the test tags")
+        listOf(first, second).forEach { build ->
+            assertEquals(TaskOutcome.SUCCESS, build.task(":framework:checkFrameworkExports")?.outcome)
+            assertOutputContains(build.output, "Allowed export :core:test-tags: Swift UI tests read the test tags")
+            assertOutputContains(build.output, "Allowed export :data:implementation: Swift reads the cached shows")
+        }
+        assertOutputContains(second.output, "Reusing configuration cache.")
     }
 
     private fun fixture(
         exports: List<String> = DEFAULT_EXPORTS,
         libraries: List<String> = emptyList(),
         allowed: Map<String, String> = mapOf(":core:test-tags" to "Swift UI tests read the test tags"),
+        allowFirst: Boolean = false,
+        withFramework: Boolean = true,
     ): FixtureProject {
         val project = Fixtures.extract("framework-exports", tempFolder.newFolder("project"))
         val exportLines = exports.map { "        framework.export(project(\"$it\"))" } +
             libraries.map { "        framework.export(\"$it\")" }
         val allowLines = allowed.map { (path, reason) -> "    allowExport(\"$path\", \"$reason\")" }
+        val frameworkLines = if (withFramework) {
+            listOf("    addIosTargetsWithXcFramework(\"Fixture\") { framework ->") + exportLines + "    }"
+        } else {
+            listOf("    addIosTargets()")
+        }
         File(project.rootDir, "framework/build.gradle.kts").writeText(
             buildString {
                 appendLine("plugins {")
@@ -122,10 +159,11 @@ class FrameworkExportsFunctionalTest {
                 appendLine("}")
                 appendLine()
                 appendLine("scaffold {")
-                appendLine("    addIosTargetsWithXcFramework(\"Fixture\") { framework ->")
-                exportLines.forEach(::appendLine)
-                appendLine("    }")
-                allowLines.forEach(::appendLine)
+                if (allowFirst) {
+                    (allowLines + frameworkLines).forEach(::appendLine)
+                } else {
+                    (frameworkLines + allowLines).forEach(::appendLine)
+                }
                 appendLine("}")
             },
         )
@@ -138,5 +176,9 @@ class FrameworkExportsFunctionalTest {
 
     private companion object {
         val DEFAULT_EXPORTS = listOf(":feature:presenter", ":feature:nav", ":core:api", ":core:test-tags")
+        val TWO_ALLOWED = mapOf(
+            ":core:test-tags" to "Swift UI tests read the test tags",
+            ":data:implementation" to "Swift reads the cached shows",
+        )
     }
 }
