@@ -28,6 +28,33 @@ scaffold {
 | `addIosTargets()`<br>`addIosTargets(includeX64)` | Adds `iosArm64` and `iosSimulatorArm64`, and `iosX64` when `includeX64` is `true`. It is `false` unless you pass it |
 | `addIosTargetsWithXcFramework(frameworkName)`<br>`addIosTargetsWithXcFramework(frameworkName, configure)`<br>`addIosTargetsWithXcFramework(frameworkName, includeX64)`<br>`addIosTargetsWithXcFramework(frameworkName, includeX64, configure)` | The same, bundled into one static XCFramework. `configure` receives the target as `this` and the framework as its parameter |
 | `configureNativeTargets()`<br>`configureNativeTargets(bundleId)`<br>`configureNativeTargets(bundleId, configure)` | Applies shared compiler and linker options to every native target. The bundle ID is the package name from `package.name` unless you pass it |
+| `allowExport(path, reason)` | Lets the XCFramework export a project module that is not a `presenter`, `nav` or `api` module. See [Framework exports](#framework-exports) |
+
+## Framework exports
+
+`addIosTargetsWithXcFramework` registers the `checkFrameworkExports` task, and `check` depends on
+it. Kotlin/Native writes each public declaration of an exported module into the framework header,
+so the task keeps the `export()` list to the modules that Swift needs.
+
+The task fails when the framework exports a project module whose last path segment is not
+`presenter`, `nav` or `api`. To fix it, export the `presenter`, `nav` or `api` module that Swift
+needs instead, or allow the module with `allowExport(path, reason)`:
+
+```kotlin
+scaffold {
+    addIosTargetsWithXcFramework("Shared") { framework ->
+        framework.export(project(":features:home:presenter"))
+        framework.export(project(":core:test-tags"))
+    }
+    allowExport(":core:test-tags", "Swift UI tests read the test tags")
+}
+```
+
+- A blank reason fails the build.
+- The task prints each allowed module and its reason on every run, so each one stays in view.
+- The task fails when an allowed module is not exported, so remove the `allowExport` call
+  together with its `export()` line.
+- Library exports, such as `framework.export(libs.decompose)`, are not checked.
 
 ## Android target
 

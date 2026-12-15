@@ -7,6 +7,7 @@ Change Log
   - `tvmaniac:exported-class-internal-constructor` fails a public constructor of a class that Metro injects or that holds `private` dependencies, and a public constructor property of an injected class. It can autocorrect both to `internal`.
   - `tvmaniac:injected-class-internal-unless-presenter` fails a public class that Metro injects when its name does not end in `Presenter`.
   - `tvmaniac:kotlin-only-declaration-hidden-from-objc` fails a public top level function or property, or a public binding container, that has no `@HiddenFromObjC`.
+- Add the `checkFrameworkExports` task to each module that calls `addIosTargetsWithXcFramework`, and make `check` depend on it. It fails when the XCFramework exports a project module that is not a `presenter`, `nav` or `api` module, because each exported module puts all of its public declarations into the Swift header. `allowExport(path, reason)` in the `scaffold {}` block allows one such module, and the task prints each allowed module and its reason. Library exports are not checked. A project whose exports do not follow these names fails `check` after the upgrade until it adds `allowExport` calls. See [Framework exports](https://thomaskioko.github.io/app-gradle-plugins/plugins/multiplatform/#framework-exports).
 
 ## 0.9.0 *(2026-12-15)*
 
