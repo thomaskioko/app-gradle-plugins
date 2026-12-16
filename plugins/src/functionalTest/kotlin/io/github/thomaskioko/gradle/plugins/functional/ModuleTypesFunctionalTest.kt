@@ -62,7 +62,7 @@ class ModuleTypesFunctionalTest {
     }
 
     @Test
-    fun `should add nothing given no property and no bundle`() {
+    fun `should add only the serialization runtime given no property and no bundle`() {
         val project = fixture()
         project.removeBundles()
 
@@ -106,7 +106,7 @@ class ModuleTypesFunctionalTest {
         listOf("", "   ", " , ,").forEach { blank ->
             val build = project.runner(NAV_TASK, "-Pscaffold.nav.api=$blank").build()
 
-            assertEquals("Expected nothing for '$blank'", expected(NAV_SETUP), declared(build))
+            assertEquals("Expected only the serialization runtime for '$blank'", expected(NAV_SETUP), declared(build))
         }
     }
 
