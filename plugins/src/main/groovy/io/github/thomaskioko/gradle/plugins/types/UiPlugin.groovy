@@ -31,9 +31,10 @@ import org.gradle.api.Project
  * {@code scaffold.ui.api}, {@code scaffold.ui.implementation} and {@code scaffold.ui.test}, and in
  * the {@code scaffold-ui-*} bundles of its {@code libs} catalog. They go to the {@code api},
  * {@code implementation} and {@code testImplementation} configurations. The implementation and test
- * defaults, and Robolectric, are kept out of the unused dependency report, because some ui modules
- * have no tests or no previews. The module still adds its own {@code scaffold {}} calls and
- * dependencies.</p>
+ * defaults, and Robolectric, are kept out of the unused and the runtime-only advice of the
+ * dependency analysis, because some ui modules use no test tags, no previews or no tests. A library
+ * that is also an api default is then not checked either. The module still adds its own
+ * {@code scaffold {}} calls and dependencies.</p>
  *
  * <h2>Usage</h2>
  * <pre>
@@ -48,7 +49,8 @@ abstract class UiPlugin implements Plugin<Project> {
 
     /**
      * Checks the module path, applies the Android plugin, adds the defaults of the ui type, and keeps
-     * the implementation and test defaults out of the unused dependency report.
+     * the implementation and test defaults, and Robolectric, out of the unused and the runtime-only
+     * advice.
      *
      * @param target the module the plugin is applied to.
      * @throws org.gradle.api.GradleException when the path of the module does not end in {@code :ui}.

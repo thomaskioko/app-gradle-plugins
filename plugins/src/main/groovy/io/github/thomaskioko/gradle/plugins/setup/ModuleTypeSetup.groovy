@@ -97,8 +97,10 @@ final class ModuleTypeSetup {
     }
 
     /**
-     * Keeps the defaults of the given scopes out of the unused dependency report of the module, so
-     * that a module of the type that does not use one of them needs no list of its own. The
+     * Keeps the defaults of the given scopes out of the unused and the runtime-only advice of the
+     * dependency analysis of the module, so that a module of the type that does not use one of them
+     * needs no list of its own. An excluded library is excluded in every configuration of the
+     * module. The
      * defaults are the paths in {@code scaffold.{type}.{scope}}, the libraries of the
      * {@code scaffold-{type}-{scope}} bundles, and the {@code extras} libraries of the {@code libs}
      * catalog. A missing property, bundle or library excludes nothing.

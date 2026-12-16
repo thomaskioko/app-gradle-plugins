@@ -70,9 +70,10 @@ The plugin does five things, in this order:
    declare the Metro and Roborazzi plugins with `apply false`. See [Android](android.md).
 4. Adds the [defaults](#defaults) that your project names, to `api`, `implementation` and
    `testImplementation`.
-5. Keeps the `implementation` and `test` defaults, and Robolectric, out of the unused dependency
-   check of `buildHealth`. Some ui modules have no previews or no tests, and they need no list of
-   their own. The `api` defaults are still checked.
+5. Keeps the `implementation` and `test` defaults, and Robolectric, out of the unused and the
+   runtime-only advice of `buildHealth`. Some ui modules use no test tags, no previews or no
+   tests, and they need no list of their own. The `api` defaults are still checked, unless the
+   same library is also an `implementation` or `test` default.
 
 The module keeps its own `scaffold {}` calls and its own `dependencies {}` block. The plugin
 removes nothing that a module declares.
