@@ -215,7 +215,7 @@ class ModuleTypesFunctionalTest {
     }
 
     @Test
-    fun `should fail with the unknown project error given a path that names no project when the dependencies resolve`() {
+    fun `should fail with the unknown project error given a path that names no project when a task reads the dependencies`() {
         val project = fixture()
 
         val build = project.runner(NAV_TASK, "-Pscaffold.nav.api=:missing").buildAndFail()
@@ -223,6 +223,35 @@ class ModuleTypesFunctionalTest {
         assertTrue(
             "Expected the unknown project error, got:\n${build.output}",
             build.output.contains("Project with path ':missing' could not be found"),
+        )
+    }
+
+    @Test
+    fun `should fail while Gradle resolves the compile classpath given a path that names no project`() {
+        val project = fixture(
+            navBody = """
+                tasks.register("resolveCompileClasspath") {
+                    val classpath = configurations.getByName("jvmCompileClasspath").incoming.files
+                    inputs.files(classpath)
+                    doLast { println("resolved:${'$'}{classpath.files.size}") }
+                }
+            """.trimIndent(),
+        )
+        project.removeBundles()
+
+        val build = project.runner("$NAV:resolveCompileClasspath", "-Pscaffold.nav.api=:missing").buildAndFail()
+
+        assertTrue(
+            "Expected Gradle to fail while it resolves the classpath, got:\n${build.output}",
+            build.output.contains("Could not resolve all dependencies for configuration ':features:home:nav:jvmCompileClasspath'"),
+        )
+        assertTrue(
+            "Expected the unknown project error, got:\n${build.output}",
+            build.output.contains("Project with path ':missing' could not be found"),
+        )
+        assertFalse(
+            "Expected the module to configure, got:\n${build.output}",
+            build.output.contains("A problem occurred configuring project"),
         )
     }
 
