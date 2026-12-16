@@ -124,6 +124,24 @@ class FrameworkExportsFunctionalTest {
     }
 
     @Test
+    fun `should fail and name the module given an implementation module that a transitive export adds`() {
+        val project = fixture(transitiveExport = true, presenterApi = listOf(":data:implementation"))
+
+        val build = project.runner(":framework:checkFrameworkExports").buildAndFail()
+
+        assertOutputContains(build.output, "exports modules that are not presenter, nav or api modules:\n  :data:implementation")
+    }
+
+    @Test
+    fun `should pass given an exported module with an implementation dependency and no transitive export`() {
+        val project = fixture(presenterApi = listOf(":data:implementation"))
+
+        val build = project.runner(":framework:checkFrameworkExports").build()
+
+        assertEquals(TaskOutcome.SUCCESS, build.task(":framework:checkFrameworkExports")?.outcome)
+    }
+
+    @Test
     fun `should print each allowed module given a reused configuration cache`() {
         val project = fixture(exports = DEFAULT_EXPORTS + ":data:implementation", allowed = TWO_ALLOWED)
 
@@ -140,6 +158,8 @@ class FrameworkExportsFunctionalTest {
 
     private fun fixture(
         exports: List<String> = DEFAULT_EXPORTS,
+        presenterApi: List<String> = emptyList(),
+        transitiveExport: Boolean = false,
         libraries: List<String> = emptyList(),
         allowed: Map<String, String> = mapOf(":core:test-tags" to "Swift UI tests read the test tags"),
         allowFirst: Boolean = false,
@@ -150,8 +170,9 @@ class FrameworkExportsFunctionalTest {
         val exportLines = exports.map { "        framework.export(${accessor(it)})" } +
             libraries.map { "        framework.export(\"$it\")" }
         val allowLines = allowed.map { (path, reason) -> "    allowExport(${accessor(path)}, \"$reason\")" }
+        val transitiveLines = if (transitiveExport) listOf("        framework.transitiveExport = true") else emptyList()
         val frameworkLines = if (withFramework) {
-            listOf("    addIosTargetsWithXcFramework(\"Fixture\") { framework ->") + exportLines + "    }"
+            listOf("    addIosTargetsWithXcFramework(\"Fixture\") { framework ->") + transitiveLines + exportLines + "    }"
         } else {
             listOf("    addIosTargets()")
         }
@@ -170,6 +191,18 @@ class FrameworkExportsFunctionalTest {
                 appendLine("}")
             },
         )
+        if (presenterApi.isNotEmpty()) {
+            File(project.rootDir, "feature/presenter/build.gradle.kts").appendText(
+                buildString {
+                    appendLine()
+                    appendLine("kotlin {")
+                    appendLine("    sourceSets.commonMain.dependencies {")
+                    presenterApi.forEach { path -> appendLine("        api(${accessor(path)})") }
+                    appendLine("    }")
+                    appendLine("}")
+                },
+            )
+        }
         return project
     }
 

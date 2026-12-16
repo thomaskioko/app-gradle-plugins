@@ -58,6 +58,9 @@ scaffold {
   together with its `export()` line.
 - `allowExport` registers the task too, so `check` fails when no framework of the module
   exports the allowed module, also in a module with no XCFramework.
+- The task reads the resolved graph of each framework export configuration, not only the
+  `export()` lines. With `transitiveExport = true`, it also checks each project module that an
+  exported module brings in.
 - Library exports, such as `framework.export(libs.decompose)`, are not checked.
 
 ## Android target

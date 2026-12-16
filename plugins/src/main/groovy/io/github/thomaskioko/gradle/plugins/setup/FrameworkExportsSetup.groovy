@@ -16,10 +16,13 @@
 package io.github.thomaskioko.gradle.plugins.setup
 
 import io.github.thomaskioko.gradle.tasks.CheckFrameworkExportsTask
+import org.gradle.api.Plugin
 import org.gradle.api.Project
 import org.gradle.api.Task
+import org.gradle.api.artifacts.Configuration
 import org.gradle.api.artifacts.ConfigurationContainer
-import org.gradle.api.artifacts.ProjectDependency
+import org.gradle.api.artifacts.result.ResolvedComponentResult
+import org.gradle.api.provider.Provider
 import org.gradle.api.tasks.TaskProvider
 import org.gradle.language.base.plugins.LifecycleBasePlugin
 import org.jetbrains.kotlin.gradle.dsl.KotlinMultiplatformExtension
@@ -37,8 +40,8 @@ final class FrameworkExportsSetup {
     }
 
     /**
-     * Registers the task once, gives it the project modules that the frameworks of the module export,
-     * and makes {@code check} depend on it.
+     * Registers the task once, gives it the resolved graph of each framework export configuration of
+     * the module, and makes {@code check} depend on it.
      *
      * @param project the module that builds the framework.
      * @return the task.
@@ -48,30 +51,25 @@ final class FrameworkExportsSetup {
             return project.tasks.named(TASK_NAME, CheckFrameworkExportsTask)
         }
 
-        ConfigurationContainer configurations = project.configurations
         TaskProvider<CheckFrameworkExportsTask> task = project.tasks.register(TASK_NAME, CheckFrameworkExportsTask, (CheckFrameworkExportsTask check) -> {
             check.frameworkProject.set(project.path)
-            check.exportedProjects.set(project.provider(() -> exportedProjects(project, configurations)))
         })
+        project.plugins.withId('org.jetbrains.kotlin.multiplatform', (Plugin ignored) -> addExportGraphs(project, task))
         project.plugins.withType(LifecycleBasePlugin).configureEach((LifecycleBasePlugin ignored) -> {
             project.tasks.named(LifecycleBasePlugin.CHECK_TASK_NAME).configure((Task check) -> check.dependsOn(task))
         })
         return task
     }
 
-    private static List<String> exportedProjects(Project project, ConfigurationContainer configurations) {
-        KotlinMultiplatformExtension multiplatform = project.extensions.findByType(KotlinMultiplatformExtension)
-        if (multiplatform == null) {
-            return new ArrayList<String>()
-        }
-        SortedSet<String> paths = new TreeSet<>()
-        multiplatform.targets.withType(KotlinNativeTarget).each { KotlinNativeTarget target ->
-            target.binaries.withType(Framework).each { Framework framework ->
-                configurations.getByName(framework.exportConfigurationName).allDependencies.withType(ProjectDependency).each { ProjectDependency dependency ->
-                    paths.add(dependency.path)
-                }
-            }
-        }
-        return new ArrayList<String>(paths)
+    private static void addExportGraphs(Project project, TaskProvider<CheckFrameworkExportsTask> task) {
+        ConfigurationContainer configurations = project.configurations
+        KotlinMultiplatformExtension multiplatform = project.extensions.getByType(KotlinMultiplatformExtension)
+        multiplatform.targets.withType(KotlinNativeTarget).configureEach((KotlinNativeTarget target) -> {
+            target.binaries.withType(Framework).configureEach((Framework framework) -> {
+                Provider<ResolvedComponentResult> graph = configurations.named(framework.exportConfigurationName)
+                    .flatMap((Configuration configuration) -> configuration.incoming.resolutionResult.rootComponent)
+                task.configure((CheckFrameworkExportsTask check) -> check.exportGraphs.add(graph))
+            })
+        })
     }
 }

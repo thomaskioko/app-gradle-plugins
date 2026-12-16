@@ -17,6 +17,12 @@ package io.github.thomaskioko.gradle.tasks
 
 import org.gradle.api.DefaultTask
 import org.gradle.api.GradleException
+import org.gradle.api.artifacts.component.ProjectComponentIdentifier
+import org.gradle.api.artifacts.result.DependencyResult
+import org.gradle.api.artifacts.result.ResolvedComponentResult
+import org.gradle.api.artifacts.result.ResolvedDependencyResult
+import org.gradle.api.attributes.Attribute
+import org.gradle.api.attributes.Category
 import org.gradle.api.provider.ListProperty
 import org.gradle.api.provider.MapProperty
 import org.gradle.api.provider.Property
@@ -31,13 +37,18 @@ import org.gradle.api.tasks.UntrackedTask
  * {@code BaseExtension} registers it as {@code checkFrameworkExports}, and {@code check} depends on it.
  *
  * <p>Kotlin/Native writes each public declaration of an exported module into the framework header,
- * so the check keeps the export list to the modules that Swift needs. Library exports are not
- * checked.</p>
+ * so the check keeps the export list to the modules that Swift needs. It reads the resolved graph of
+ * each framework export configuration, so it also sees the modules that {@code transitiveExport}
+ * adds. Library exports are not checked.</p>
  */
 @UntrackedTask(because = 'Prints each allowed export on every run')
 abstract class CheckFrameworkExportsTask extends DefaultTask {
 
     private static final Set<String> EXPORTED_KINDS = Set.of('presenter', 'nav', 'api')
+
+    private static final Attribute<String> CATEGORY = Attribute.of(Category.CATEGORY_ATTRIBUTE.name, String)
+
+    private static final Set<String> PLATFORM_CATEGORIES = Set.of(Category.REGULAR_PLATFORM, Category.ENFORCED_PLATFORM)
 
     /**
      * Creates the task and sets its description and group.
@@ -56,12 +67,12 @@ abstract class CheckFrameworkExportsTask extends DefaultTask {
     abstract Property<String> getFrameworkProject()
 
     /**
-     * The paths of the project modules that the framework exports.
+     * The resolved graph of each framework export configuration of the module.
      *
-     * @return the exported module paths property.
+     * @return the resolved export graphs property.
      */
     @Input
-    abstract ListProperty<String> getExportedProjects()
+    abstract ListProperty<ResolvedComponentResult> getExportGraphs()
 
     /**
      * The modules that {@code allowExport} allows, with the reason for each.
@@ -78,7 +89,7 @@ abstract class CheckFrameworkExportsTask extends DefaultTask {
     @TaskAction
     void check() {
         Map<String, String> allowed = allowedExports.get()
-        List<String> exported = exportedProjects.get()
+        List<String> exported = exportedProjects(exportGraphs.get())
 
         allowed.each { String path, String reason ->
             logger.lifecycle("Allowed export ${path}: ${reason}".toString())
@@ -111,15 +122,36 @@ abstract class CheckFrameworkExportsTask extends DefaultTask {
         return paths.collect { String path -> '  ' + path }.join('\n')
     }
 
-    /**
-     * Tells whether a module path ends in {@code presenter}, {@code nav} or {@code api}.
-     *
-     * @param path the Gradle path of a project module, such as {@code :features:home:presenter}.
-     * @return {@code true} when the last segment of the path is an exported kind.
-     */
+    private static List<String> exportedProjects(List<ResolvedComponentResult> roots) {
+        SortedSet<String> paths = new TreeSet<>()
+        Set<ResolvedComponentResult> visited = new HashSet<>(roots)
+        Deque<ResolvedComponentResult> pending = new ArrayDeque<>(roots)
+        while (!pending.isEmpty()) {
+            pending.removeFirst().dependencies.each { DependencyResult dependency ->
+                if (dependency instanceof ResolvedDependencyResult && !dependency.constraint) {
+                    ResolvedComponentResult selected = ((ResolvedDependencyResult) dependency).selected
+                    if (!isPlatform(selected) && visited.add(selected)) {
+                        if (selected.id instanceof ProjectComponentIdentifier) {
+                            paths.add(((ProjectComponentIdentifier) selected.id).projectPath)
+                        }
+                        pending.addLast(selected)
+                    }
+                }
+            }
+        }
+        return new ArrayList<String>(paths)
+    }
+
+    private static boolean isPlatform(ResolvedComponentResult component) {
+        return component.variants.any { variant -> PLATFORM_CATEGORIES.contains(variant.attributes.getAttribute(CATEGORY)) }
+    }
+
     /**
      * Returns the type-safe project accessor that Gradle generates for a project path, such as
      * {@code projects.core.testTags} for {@code ":core:test-tags"}.
+     *
+     * @param path the Gradle path of a project module, such as {@code :core:test-tags}.
+     * @return the accessor, such as {@code projects.core.testTags}.
      */
     static String accessorFor(String path) {
         return 'projects.' + path.substring(1).split(':').collect { String segment -> camelCase(segment) }.join('.')
@@ -130,6 +162,12 @@ abstract class CheckFrameworkExportsTask extends DefaultTask {
         return words.first() + words.drop(1).collect { String word -> word.capitalize() }.join('')
     }
 
+    /**
+     * Tells whether a module path ends in {@code presenter}, {@code nav} or {@code api}.
+     *
+     * @param path the Gradle path of a project module, such as {@code :features:home:presenter}.
+     * @return {@code true} when the last segment of the path is an exported kind.
+     */
     static boolean isExportedKind(String path) {
         return EXPORTED_KINDS.contains(path.substring(path.lastIndexOf(':') + 1))
     }
