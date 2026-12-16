@@ -79,8 +79,9 @@ A configuration is a test one when its name contains `Test` or starts with `test
 `:navigation:ui`, because the first has an `api` layer but not an `api` group, and the second has
 no feature.
 
-The failure lists one line for each configuration, dependency and broken rule. A dependency that
-rule 1 flags in the main classpath is also in the test classpath, so a JVM module prints it twice:
+The failure lists one line for each configuration, dependency and broken rule. A dependency in
+`implementation` or `api` that rule 1 flags is in the main and the test classpath, so a JVM module
+prints it twice:
 
 ```text
 :features:home:presenter breaks the module rules:
