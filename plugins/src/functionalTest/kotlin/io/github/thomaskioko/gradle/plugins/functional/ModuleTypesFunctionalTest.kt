@@ -35,14 +35,15 @@ class ModuleTypesFunctionalTest {
         val build = project.runner(NAV_TASK, "-Pscaffold.nav.api=:navigation:api,:core:base").build()
 
         assertEquals(
-            listOf(
+            expected(
+                NAV_SETUP,
                 "commonMainApi:project :navigation:api",
                 "commonMainApi:project :core:base",
                 "commonMainApi:com.example.fixture:api-library",
                 "commonMainImplementation:com.example.fixture:implementation-library",
                 "commonTestImplementation:com.example.fixture:test-library",
-            ).sorted(),
-            declared(build).sorted(),
+            ),
+            declared(build),
         )
     }
 
@@ -67,7 +68,7 @@ class ModuleTypesFunctionalTest {
 
         val build = project.runner(NAV_TASK).build()
 
-        assertEquals(emptyList<String>(), declared(build))
+        assertEquals(expected(NAV_SETUP), declared(build))
     }
 
     @Test
@@ -77,7 +78,8 @@ class ModuleTypesFunctionalTest {
         val build = project.runner(NAV_TASK).build()
 
         assertEquals(
-            listOf(
+            expected(
+                NAV_SETUP,
                 "commonMainApi:com.example.fixture:api-library",
                 "commonMainImplementation:com.example.fixture:implementation-library",
                 "commonTestImplementation:com.example.fixture:test-library",
@@ -93,7 +95,7 @@ class ModuleTypesFunctionalTest {
 
         val build = project.runner(NAV_TASK, "-Pscaffold.nav.api=:navigation:api").build()
 
-        assertEquals(listOf("commonMainApi:project :navigation:api"), declared(build))
+        assertEquals(expected(NAV_SETUP, "commonMainApi:project :navigation:api"), declared(build))
     }
 
     @Test
@@ -104,7 +106,7 @@ class ModuleTypesFunctionalTest {
         listOf("", "   ", " , ,").forEach { blank ->
             val build = project.runner(NAV_TASK, "-Pscaffold.nav.api=$blank").build()
 
-            assertEquals("Expected nothing for '$blank'", emptyList<String>(), declared(build))
+            assertEquals("Expected nothing for '$blank'", expected(NAV_SETUP), declared(build))
         }
     }
 
@@ -116,7 +118,7 @@ class ModuleTypesFunctionalTest {
         val build = project.runner(NAV_TASK, "-Pscaffold.nav.api= :navigation:api , ,:core:base ,").build()
 
         assertEquals(
-            listOf("commonMainApi:project :navigation:api", "commonMainApi:project :core:base"),
+            expected(NAV_SETUP, "commonMainApi:project :navigation:api", "commonMainApi:project :core:base"),
             declared(build),
         )
     }
@@ -128,7 +130,7 @@ class ModuleTypesFunctionalTest {
 
         val build = project.runner(NAV_TASK, "-Pscaffold.nav.api=:features:home:nav,:navigation:api").build()
 
-        assertEquals(listOf("commonMainApi:project :navigation:api"), declared(build))
+        assertEquals(expected(NAV_SETUP, "commonMainApi:project :navigation:api"), declared(build))
     }
 
     @Test
@@ -286,14 +288,15 @@ class ModuleTypesFunctionalTest {
         val build = project.runner(PRESENTER_TASK, "-Pscaffold.presenter.api=:navigation:api,:core:base").build()
 
         assertEquals(
-            listOf(
+            expected(
+                PRESENTER_SETUP,
                 "commonMainApi:project :navigation:api",
                 "commonMainApi:project :core:base",
                 "commonMainApi:com.example.fixture:presenter-api-library",
                 "commonMainImplementation:com.example.fixture:presenter-implementation-library",
                 "commonTestImplementation:com.example.fixture:presenter-test-library",
-            ).sorted(),
-            declared(build).sorted(),
+            ),
+            declared(build),
         )
     }
 
@@ -347,9 +350,12 @@ class ModuleTypesFunctionalTest {
             ),
         )
 
-        val build = project.runner("$PRESENTER:codegenApplied").build()
+        val build = project.runner("$PRESENTER:codegenApplied", PRESENTER_TASK).build()
 
         assertTrue("Expected Metro and KSP, got:\n${build.output}", build.output.contains("codegen:true:true"))
+        val declared = declared(build)
+        assertTrue("Expected the codegen annotations, got:\n$declared", declared.contains("commonMainImplementation$CODEGEN_ANNOTATIONS"))
+        assertTrue("Expected the processor on the metadata run, got:\n$declared", declared.contains("kspCommonMainMetadata$CODEGEN_PROCESSOR"))
     }
 
     @Test
@@ -388,15 +394,16 @@ class ModuleTypesFunctionalTest {
         ).build()
 
         assertEquals(
-            listOf(
+            expected(
+                UI_SETUP,
                 "api:project :navigation:api",
                 "api:com.example.fixture:ui-api-library",
                 "implementation:project :core:base",
                 "implementation:com.example.fixture:ui-implementation-library",
                 "testImplementation:project :core:extra",
                 "testImplementation:com.example.fixture:ui-test-library",
-            ).sorted(),
-            declared(build).sorted(),
+            ),
+            declared(build),
         )
     }
 
@@ -407,7 +414,8 @@ class ModuleTypesFunctionalTest {
         val build = project.runner(UI_TASK).build()
 
         assertEquals(
-            listOf(
+            expected(
+                UI_SETUP,
                 "api:com.example.fixture:ui-api-library",
                 "implementation:com.example.fixture:ui-implementation-library",
                 "testImplementation:com.example.fixture:ui-test-library",
@@ -444,8 +452,12 @@ class ModuleTypesFunctionalTest {
             uiBuildFile = uiBuildFile(
                 """
                 tasks.register("uiSetupApplied") {
-                    val applied = listOf("com.google.devtools.ksp", "org.jetbrains.kotlin.plugin.compose", "io.github.takahirom.roborazzi")
-                        .map { plugins.hasPlugin(it) }
+                    val applied = listOf(
+                        "dev.zacsweers.metro",
+                        "com.google.devtools.ksp",
+                        "org.jetbrains.kotlin.plugin.compose",
+                        "io.github.takahirom.roborazzi",
+                    ).map { plugins.hasPlugin(it) }
                     doLast { println("ui-setup:${'$'}applied") }
                 }
                 """.trimIndent(),
@@ -454,11 +466,11 @@ class ModuleTypesFunctionalTest {
 
         val build = project.runner("$UI:uiSetupApplied", UI_TASK).build()
 
-        assertTrue("Expected KSP, Compose and Roborazzi, got:\n${build.output}", build.output.contains("ui-setup:[true, true, true]"))
-        assertTrue(
-            "Expected the Roborazzi test dependencies, got:\n${build.output}",
-            build.output.lines().contains("declared:testImplementation:org.robolectric:robolectric"),
-        )
+        assertTrue("Expected Metro, KSP, Compose and Roborazzi, got:\n${build.output}", build.output.contains("ui-setup:[true, true, true, true]"))
+        val declared = declared(build)
+        assertTrue("Expected the codegen annotations, got:\n$declared", declared.contains("implementation$CODEGEN_ANNOTATIONS"))
+        assertTrue("Expected the processor on ksp, got:\n$declared", declared.contains("ksp$CODEGEN_PROCESSOR"))
+        assertTrue("Expected the Roborazzi test dependencies, got:\n$declared", declared.containsAll(UI_SETUP.filter { it.startsWith("test") }))
     }
 
     @Test
@@ -513,9 +525,9 @@ class ModuleTypesFunctionalTest {
 
     private fun navBuildFile(body: String): String = typeBuildFile("nav", KMP_CONFIGURATIONS, body)
 
-    private fun presenterBuildFile(body: String): String = typeBuildFile("presenter", KMP_CONFIGURATIONS, body)
+    private fun presenterBuildFile(body: String): String = typeBuildFile("presenter", PRESENTER_CONFIGURATIONS, body)
 
-    private fun uiBuildFile(body: String): String = typeBuildFile("ui", ANDROID_CONFIGURATIONS, body)
+    private fun uiBuildFile(body: String): String = typeBuildFile("ui", UI_CONFIGURATIONS, body)
 
     private fun typeBuildFile(type: String, configurations: List<String>, body: String): String = """
         import org.gradle.api.artifacts.ProjectDependency
@@ -539,19 +551,42 @@ class ModuleTypesFunctionalTest {
 
     private fun declared(build: BuildResult): List<String> =
         build.output.lines()
-            .filter { it.startsWith("declared:") && (it.contains(":project ") || it.contains(":com.example.fixture:")) }
+            .filter { it.startsWith("declared:") }
             .map { it.removePrefix("declared:") }
+            .distinct()
+            .sorted()
+
+    private fun expected(setup: List<String>, vararg lines: String): List<String> = (setup + lines).sorted()
 
     private companion object {
         const val NAV = ":features:home:nav"
         const val PRESENTER = ":features:x:presenter"
         const val SERIALIZATION_CORE = ":org.jetbrains.kotlinx:kotlinx-serialization-core"
+        const val METRO_RUNTIME = ":dev.zacsweers.metro:runtime"
+        const val CODEGEN_ANNOTATIONS = ":com.example.codegen:annotations"
+        const val CODEGEN_PROCESSOR = ":com.example.codegen:processor"
         const val UI = ":features:home:ui"
         const val NAV_TASK = "$NAV:declaredDependencies"
         const val PRESENTER_TASK = "$PRESENTER:declaredDependencies"
         const val UI_TASK = "$UI:declaredDependencies"
         val KMP_CONFIGURATIONS = listOf("commonMainApi", "commonMainImplementation", "commonTestImplementation")
-        val ANDROID_CONFIGURATIONS = listOf("api", "implementation", "testImplementation")
+        val PRESENTER_CONFIGURATIONS = KMP_CONFIGURATIONS + "kspCommonMainMetadata"
+        val UI_CONFIGURATIONS = listOf("api", "implementation", "testImplementation", "testRuntimeOnly", "ksp")
+        val NAV_SETUP = listOf("commonMainImplementation$SERIALIZATION_CORE")
+        val PRESENTER_SETUP = listOf(
+            "commonMainImplementation$METRO_RUNTIME",
+            "commonMainImplementation$CODEGEN_ANNOTATIONS",
+            "kspCommonMainMetadata$CODEGEN_PROCESSOR",
+        )
+        val UI_SETUP = listOf(
+            "api:org.jetbrains.kotlin:kotlin-stdlib",
+            "implementation$METRO_RUNTIME",
+            "implementation$CODEGEN_ANNOTATIONS",
+            "ksp$CODEGEN_PROCESSOR",
+            "testImplementation:androidx.compose.ui:ui-test-junit4",
+            "testImplementation:org.robolectric:robolectric",
+            "testRuntimeOnly:io.github.takahirom.roborazzi:roborazzi",
+        )
         const val JVM_BUILD_FILE = "plugins {\n    id(\"io.github.thomaskioko.gradle.plugins.jvm\")\n}\n"
         val ALL_MODULES = listOf(NAV, PRESENTER, UI, ":navigation:api", ":core:base", ":core:extra")
     }

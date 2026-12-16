@@ -133,8 +133,8 @@ dependencies {
     testPluginExtras(libs.spotless.gradle.plugin)
     testPluginExtras(libs.metro.gradle.plugin)
     testPluginExtras(libs.baselineprofile.gradlePlugin)
-    testPluginExtras("io.github.takahirom.roborazzi:roborazzi-gradle-plugin:1.74.0")
-    testPluginExtras("org.jetbrains.kotlin:kotlin-serialization:${libs.versions.kotlin.get()}")
+    testPluginExtras(libs.roborazzi.gradle.plugin)
+    testPluginExtras(libs.kotlin.serialization.gradle.plugin)
     testLintRules("${project.group}:lint-rules:${project.version}")
 }
 

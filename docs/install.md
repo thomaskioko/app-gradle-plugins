@@ -112,11 +112,13 @@ plugins {
 
 ## Applied plugins
 
-Three declarations cover the whole suite, because these plugins ship together. Naming
-`com.android.library` puts every Android plugin on the classpath. Naming one Kotlin plugin puts
-the other Kotlin plugins that ship with the Kotlin Gradle plugin there too. The Kotlin
-serialization plugin ships as a separate artifact, so it needs its own declaration. See
-[Kotlin serialization](#kotlin-serialization).
+Three declarations cover the Spotless, Android and Kotlin plugins, because these plugins ship
+together. Naming `com.android.library` puts every Android plugin on the classpath. Naming one
+Kotlin plugin puts the other Kotlin plugins that ship with the Kotlin Gradle plugin there too.
+The Kotlin serialization, Metro and Roborazzi plugins ship as separate artifacts, so each needs
+its own declaration. The nav plugin needs the serialization plugin, the presenter plugin needs
+Metro, and the ui plugin needs Metro and Roborazzi. See [Kotlin serialization](#kotlin-serialization)
+and the [module type plugins](plugins/module-types.md).
 
 Applied to every module: Spotless and dependency analysis.
 
