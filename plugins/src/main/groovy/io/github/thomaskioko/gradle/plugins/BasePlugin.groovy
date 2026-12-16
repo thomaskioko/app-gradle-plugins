@@ -18,6 +18,7 @@ package io.github.thomaskioko.gradle.plugins
 import io.github.thomaskioko.gradle.plugins.extensions.BaseExtension
 import io.github.thomaskioko.gradle.plugins.graph.Graph
 import io.github.thomaskioko.gradle.plugins.properties.ScaffoldProperties
+import io.github.thomaskioko.gradle.plugins.setup.ModuleRulesSetup
 import io.github.thomaskioko.gradle.plugins.utils.Extensions
 import io.github.thomaskioko.gradle.plugins.utils.VersionCatalog
 import kotlin.text.StringsKt
@@ -51,7 +52,8 @@ import org.jetbrains.kotlin.gradle.tasks.KotlinCompilationTask
  * configures the JVM and Kotlin toolchains, sets the project-wide compiler flags (explicit API mode,
  * language version, progressive mode, opt-ins, JVM target), and turns on reproducible JAR output.
  * It also registers the module's {@link #LINUX_TEST}, {@link #IOS_TEST} and {@link #ALL_TEST}
- * aggregate tasks and its {@code graphDump} and {@code graphUpdate} tasks.</p>
+ * aggregate tasks, its {@code graphDump} and {@code graphUpdate} tasks, and its
+ * {@code checkModuleRules} task, which {@code check} and {@link #LINUX_TEST} depend on.</p>
  *
  * <h2>Usage</h2>
  * <pre>
@@ -109,6 +111,7 @@ abstract class BasePlugin implements Plugin<Project> {
         configureJava(target)
         configureKotlin(target)
         configureTests(target)
+        ModuleRulesSetup.checkModuleRules(target)
         Graph.configureGraphTasks(target)
     }
 
