@@ -62,7 +62,9 @@ final class ModuleTypeSetup {
      * <p>For each scope, {@code scaffold.{type}.{scope}} holds project paths separated by commas, and
      * the {@code scaffold-{type}-{scope}} bundle of the {@code libs} catalog holds libraries. The
      * scopes are {@code api}, {@code implementation} and {@code test}. A missing property, a blank
-     * property or a missing bundle adds nothing, and the path of the module itself is skipped.</p>
+     * property or a missing bundle adds nothing, and the path of the module itself is skipped. A
+     * path is looked up when Gradle reads the dependencies of the module, so a path that names no
+     * project fails then, with the error of Gradle.</p>
      *
      * @param project the module that applies the type plugin.
      * @param type the module type.
@@ -72,7 +74,7 @@ final class ModuleTypeSetup {
         KMP_SCOPES.each { List<String> scope ->
             String property = "scaffold.${type}.${scope[0]}"
             projectPaths(project, property).each { String path ->
-                project.dependencies.add(scope[1], project.dependencies.project([path: path]))
+                project.dependencies.addProvider(scope[1], project.provider { project.dependencies.project([path: path]) })
             }
             Provider<ExternalModuleDependencyBundle> bundle = VersionCatalog.getBundleDependenciesOrNull(project, "scaffold-${type}-${scope[0]}")
             VersionCatalog.addIfNotNull(project.dependencies, scope[1], bundle)

@@ -20,7 +20,9 @@ The plugin does four things, in this order:
 
 1. Fails when the path of the module does not end in `:nav`. See [Layer check](#layer-check).
 2. Applies the [Multiplatform](multiplatform.md) plugin.
-3. Calls `scaffold { useSerialization() }`.
+3. Calls `scaffold { useSerialization() }`. The root project must declare the Kotlin serialization
+   plugin with `apply false`, and the catalog must have a `kotlin-serialization-core` library. See
+   [Kotlin serialization](../install.md#kotlin-serialization).
 4. Adds the [defaults](#defaults) that your project names.
 
 The module keeps its own `scaffold {}` calls and its own `dependencies {}` block. The plugin
@@ -62,10 +64,13 @@ scaffold-nav-implementation = ["kotlinx-datetime"]
 - Each entry must start with `:`. An entry such as `navigation:api` fails the build with
   `scaffold.nav.api entry 'navigation:api' must be a project path that starts with ':'`.
 - Spaces around an entry are removed, and empty entries are skipped. A blank value adds nothing.
-- A property that names the module itself is skipped, so `:navigation:api` in `scaffold.nav.api`
-  never makes the `:navigation:api` module depend on itself.
+- Only the entry that equals the path of the module itself is skipped. With
+  `scaffold.nav.api=:features:home:nav,:navigation:api`, the `:features:home:nav` module gets
+  `:navigation:api` and never depends on itself.
 - A property or a bundle that you leave out adds nothing.
-- A path that names no project fails when Gradle resolves the dependencies of the module.
+- A path that names no project does not fail the configuration of the module. It fails when Gradle
+  reads the dependencies of the module, for example when it resolves them, with the error of Gradle:
+  `Project with path ':missing' could not be found`.
 
 A name is a contract. Renaming a property or a bundle needs a new minor version of the plugins.
 

@@ -17,6 +17,7 @@ package io.github.thomaskioko.gradle.plugins.functional
 
 import org.gradle.testkit.runner.BuildResult
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -168,9 +169,13 @@ class ModuleTypesFunctionalTest {
             """.trimIndent(),
         )
 
-        val build = project.runner(":features:home:nav:serializationApplied").build()
+        val build = project.runner(":features:home:nav:serializationApplied", NAV_TASK).build()
 
         assertTrue("Expected the serialization plugin, got:\n${build.output}", build.output.contains("serialization:true"))
+        assertTrue(
+            "Expected the serialization runtime in commonMainImplementation, got:\n${build.output}",
+            build.output.lines().contains("declared:commonMainImplementation$SERIALIZATION_CORE"),
+        )
     }
 
     @Test
@@ -182,6 +187,42 @@ class ModuleTypesFunctionalTest {
         assertTrue(
             "Expected the layer message, got:\n${build.output}",
             build.output.contains("The nav plugin applies only to a module whose path ends in ':nav', and $PRESENTER does not."),
+        )
+    }
+
+    @Test
+    fun `should fail with the layer message only given a presenter module that applies the nav plugin and a catalog that breaks the platform plugin`() {
+        val project = fixture(presenterBuildFile = navBuildFile(""))
+        val catalog = File(project.rootDir, "gradle/libs.versions.toml")
+        catalog.writeText(catalog.readLines().filterNot { it.startsWith("android-compile") }.joinToString("\n"))
+
+        val build = project.runner("$PRESENTER:help").buildAndFail()
+
+        assertTrue(
+            "Expected the layer message, got:\n${build.output}",
+            build.output.contains("The nav plugin applies only to a module whose path ends in ':nav', and $PRESENTER does not."),
+        )
+        assertFalse("Expected no platform error, got:\n${build.output}", build.output.contains("android-compile"))
+    }
+
+    @Test
+    fun `should configure the module given a path that names no project`() {
+        val project = fixture()
+
+        val build = project.runner("$NAV:help", "-Pscaffold.nav.api=:missing").build()
+
+        assertTrue("Expected the help task to run, got:\n${build.output}", build.output.contains("Welcome to Gradle"))
+    }
+
+    @Test
+    fun `should fail with the unknown project error given a path that names no project when the dependencies resolve`() {
+        val project = fixture()
+
+        val build = project.runner(NAV_TASK, "-Pscaffold.nav.api=:missing").buildAndFail()
+
+        assertTrue(
+            "Expected the unknown project error, got:\n${build.output}",
+            build.output.contains("Project with path ':missing' could not be found"),
         )
     }
 
