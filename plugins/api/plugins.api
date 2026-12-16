@@ -115,6 +115,7 @@ public abstract class io/github/thomaskioko/gradle/plugins/extensions/BaseExtens
 	public final fun addIosTargetsWithXcFramework (Ljava/lang/String;Z)V
 	public final fun addIosTargetsWithXcFramework (Ljava/lang/String;ZLio/github/thomaskioko/gradle/plugins/extensions/XcFrameworkConfiguration;)V
 	public final fun addJvmTarget ()V
+	public final fun allowExport (Lorg/gradle/api/artifacts/ProjectDependency;Ljava/lang/String;)V
 	public final fun android (Lorg/gradle/api/Action;)V
 	public final fun configureNativeTargets ()V
 	public final fun configureNativeTargets (Ljava/lang/String;)V

@@ -28,6 +28,40 @@ scaffold {
 | `addIosTargets()`<br>`addIosTargets(includeX64)` | Adds `iosArm64` and `iosSimulatorArm64`, and `iosX64` when `includeX64` is `true`. It is `false` unless you pass it |
 | `addIosTargetsWithXcFramework(frameworkName)`<br>`addIosTargetsWithXcFramework(frameworkName, configure)`<br>`addIosTargetsWithXcFramework(frameworkName, includeX64)`<br>`addIosTargetsWithXcFramework(frameworkName, includeX64, configure)` | The same, bundled into one static XCFramework. `configure` receives the target as `this` and the framework as its parameter |
 | `configureNativeTargets()`<br>`configureNativeTargets(bundleId)`<br>`configureNativeTargets(bundleId, configure)` | Applies shared compiler and linker options to every native target. The bundle ID is the package name from `package.name` unless you pass it |
+| `allowExport(module, reason)` | Lets the XCFramework export a project module that is not a `presenter`, `nav` or `api` module. See [Framework exports](#framework-exports) |
+
+## Framework exports
+
+`addIosTargetsWithXcFramework` registers the `checkFrameworkExports` task, and `check` depends on
+it. Kotlin/Native writes each public declaration of an exported module into the framework header,
+so the task keeps the `export()` list to the modules that Swift needs.
+
+The task fails when the framework exports a project module whose last path segment is not
+`presenter`, `nav` or `api`. To fix it, export the `presenter`, `nav` or `api` module that Swift
+needs instead, or allow the module with `allowExport(module, reason)`:
+
+```kotlin
+scaffold {
+    addIosTargetsWithXcFramework("Shared") { framework ->
+        framework.export(projects.features.home.presenter)
+        framework.export(projects.core.testTags)
+    }
+    allowExport(projects.core.testTags, "Swift UI tests read the test tags")
+}
+```
+
+- `allowExport` takes the same type-safe project accessor as the `export()` line, so the
+  settings need `enableFeaturePreview("TYPESAFE_PROJECT_ACCESSORS")`.
+- A reason with no visible character fails the build.
+- The task prints each allowed module and its reason on every run, so each one stays in view.
+- The task fails when an allowed module is not exported, so remove the `allowExport` call
+  together with its `export()` line.
+- `allowExport` registers the task too, so `check` fails when no framework of the module
+  exports the allowed module, also in a module with no XCFramework.
+- The task reads the resolved graph of each framework export configuration, not only the
+  `export()` lines. With `transitiveExport = true`, it also checks each project module that an
+  exported module brings in.
+- Library exports, such as `framework.export(libs.decompose)`, are not checked.
 
 ## Android target
 
