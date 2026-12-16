@@ -30,8 +30,10 @@ import org.gradle.api.Project
  * useRoborazzi() } }}, and adds the dependencies that the consumer names in
  * {@code scaffold.ui.api}, {@code scaffold.ui.implementation} and {@code scaffold.ui.test}, and in
  * the {@code scaffold-ui-*} bundles of its {@code libs} catalog. They go to the {@code api},
- * {@code implementation} and {@code testImplementation} configurations. The module still adds its
- * own {@code scaffold {}} calls and dependencies.</p>
+ * {@code implementation} and {@code testImplementation} configurations. The implementation and test
+ * defaults, and Robolectric, are kept out of the unused dependency report, because some ui modules
+ * have no tests or no previews. The module still adds its own {@code scaffold {}} calls and
+ * dependencies.</p>
  *
  * <h2>Usage</h2>
  * <pre>
@@ -45,7 +47,8 @@ abstract class UiPlugin implements Plugin<Project> {
     private static final String TYPE = 'ui'
 
     /**
-     * Checks the module path, applies the Android plugin, and adds the defaults of the ui type.
+     * Checks the module path, applies the Android plugin, adds the defaults of the ui type, and keeps
+     * the implementation and test defaults out of the unused dependency report.
      *
      * @param target the module the plugin is applied to.
      * @throws org.gradle.api.GradleException when the path of the module does not end in {@code :ui}.
@@ -61,5 +64,6 @@ abstract class UiPlugin implements Plugin<Project> {
             android.useRoborazzi()
         }
         ModuleTypeSetup.addDefaults(target, TYPE)
+        ModuleTypeSetup.excludeFromUnusedReport(target, TYPE, ['implementation', 'test'], ['robolectric'])
     }
 }

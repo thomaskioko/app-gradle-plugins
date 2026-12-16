@@ -59,7 +59,7 @@ plugins {
 }
 ```
 
-The plugin does four things, in this order:
+The plugin does five things, in this order:
 
 1. Fails when the path of the module does not end in `:ui`. See [Layer check](#layer-check).
 2. Applies the [Android](android.md) plugin. A ui module is an Android library, not a
@@ -70,6 +70,9 @@ The plugin does four things, in this order:
    declare the Metro and Roborazzi plugins with `apply false`. See [Android](android.md).
 4. Adds the [defaults](#defaults) that your project names, to `api`, `implementation` and
    `testImplementation`.
+5. Keeps the `implementation` and `test` defaults, and Robolectric, out of the unused dependency
+   check of `buildHealth`. Some ui modules have no previews or no tests, and they need no list of
+   their own. The `api` defaults are still checked.
 
 The module keeps its own `scaffold {}` calls and its own `dependencies {}` block. The plugin
 removes nothing that a module declares.
@@ -143,6 +146,7 @@ dependencies {
 }
 ```
 
-The plugin does not hide a default from the unused dependency check. When `buildHealth` reports a
-default that a module does not use, remove the default from the property or the bundle, and let
-the modules that use it declare it.
+The nav and presenter plugins do not hide a default from the unused dependency check. When
+`buildHealth` reports a default that a module does not use, remove the default from the property
+or the bundle, and let the modules that use it declare it. The ui plugin hides its
+`implementation` and `test` defaults. See [Ui](#ui).
