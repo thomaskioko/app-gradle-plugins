@@ -15,6 +15,7 @@
  */
 package io.github.thomaskioko.gradle.plugins.setup
 
+import io.github.thomaskioko.gradle.plugins.AndroidPlugin
 import io.github.thomaskioko.gradle.plugins.utils.GradlePropertiesExtensions
 import io.github.thomaskioko.gradle.plugins.utils.VersionCatalog
 import org.gradle.api.GradleException
@@ -37,6 +38,12 @@ final class ModuleTypeSetup {
         ['test', 'commonTestImplementation'],
     ]
 
+    private static final List<List<String>> ANDROID_SCOPES = [
+        ['api', 'api'],
+        ['implementation', 'implementation'],
+        ['test', 'testImplementation'],
+    ]
+
     private ModuleTypeSetup() {
     }
 
@@ -56,8 +63,11 @@ final class ModuleTypeSetup {
     }
 
     /**
-     * Adds the dependencies that the consumer names for the type to the Kotlin Multiplatform
-     * configurations of the module.
+     * Adds the dependencies that the consumer names for the type to the configurations of the
+     * module: {@code commonMainApi}, {@code commonMainImplementation} and
+     * {@code commonTestImplementation} for a Kotlin Multiplatform module, and {@code api},
+     * {@code implementation} and {@code testImplementation} for a module that applies the Android
+     * plugin.
      *
      * <p>For each scope, {@code scaffold.{type}.{scope}} holds project paths separated by commas, and
      * the {@code scaffold-{type}-{scope}} bundle of the {@code libs} catalog holds libraries. The
@@ -71,7 +81,8 @@ final class ModuleTypeSetup {
      * @throws GradleException when an entry of a property does not start with {@code :}.
      */
     static void addDefaults(Project project, String type) {
-        KMP_SCOPES.each { List<String> scope ->
+        List<List<String>> scopes = project.plugins.hasPlugin(AndroidPlugin) ? ANDROID_SCOPES : KMP_SCOPES
+        scopes.each { List<String> scope ->
             String property = "scaffold.${type}.${scope[0]}"
             projectPaths(project, property).each { String path ->
                 project.dependencies.addProvider(scope[1], project.provider { project.dependencies.project([path: path]) })
