@@ -1,6 +1,6 @@
 # Plugins
 
-This section describes the twelve plugins we publish. You apply `root` once, then one plugin per
+This section describes the fourteen plugins we publish. You apply `root` once, then one plugin per
 module. The rest are applied for you, or you opt into them.
 
 | Plugin | Identifier | Apply it |
@@ -16,11 +16,13 @@ module. The rest are applied for you, or you opt into them.
 | [Resource generator](resource-generator.md) | `io.github.thomaskioko.gradle.plugins.resource.generator` | On the module holding the strings |
 | [Build config](buildconfig.md) | `io.github.thomaskioko.gradle.plugins.buildconfig` | On a module needing compile-time constants |
 | [Nav](module-types.md#nav) | `io.github.thomaskioko.gradle.plugins.nav` | On a navigation module, whose path ends in `:nav` |
+| [Presenter](module-types.md#presenter) | `io.github.thomaskioko.gradle.plugins.presenter` | On a presenter module, whose path ends in `:presenter` |
+| [Ui](module-types.md#ui) | `io.github.thomaskioko.gradle.plugins.ui` | On a screen module, whose path ends in `:ui` |
 | [Metrics](metrics.md) | `io.github.thomaskioko.gradle.plugins.metrics` | On the root project, to collect metric series |
 
 Pick exactly one of App, Android, JVM and Multiplatform per module. Each one applies Base, and
 Base creates the `scaffold {}` block. A [module type plugin](module-types.md) takes the place of
-Multiplatform: it applies Multiplatform for you.
+Multiplatform, or of Android for the ui plugin: it applies that plugin for you.
 
 The suite's own ktlint rules are not a plugin. One property turns them on, see [Lint](lint.md).
 

@@ -66,6 +66,9 @@ app-android = { id = "io.github.thomaskioko.gradle.plugins.android", version.ref
 app-application = { id = "io.github.thomaskioko.gradle.plugins.app", version.ref = "app-gradle-plugins" }
 app-jvm = { id = "io.github.thomaskioko.gradle.plugins.jvm", version.ref = "app-gradle-plugins" }
 app-kmp = { id = "io.github.thomaskioko.gradle.plugins.multiplatform", version.ref = "app-gradle-plugins" }
+app-nav = { id = "io.github.thomaskioko.gradle.plugins.nav", version.ref = "app-gradle-plugins" }
+app-presenter = { id = "io.github.thomaskioko.gradle.plugins.presenter", version.ref = "app-gradle-plugins" }
+app-ui = { id = "io.github.thomaskioko.gradle.plugins.ui", version.ref = "app-gradle-plugins" }
 app-baseline-profile = { id = "io.github.thomaskioko.gradle.plugins.baseline.profile", version.ref = "app-gradle-plugins" }
 app-buildconfig = { id = "io.github.thomaskioko.gradle.plugins.buildconfig", version.ref = "app-gradle-plugins" }
 app-resource-generator = { id = "io.github.thomaskioko.gradle.plugins.resource.generator", version.ref = "app-gradle-plugins" }
@@ -101,6 +104,9 @@ plugins {
     alias(libs.plugins.app.android) apply false
     alias(libs.plugins.app.jvm) apply false
     alias(libs.plugins.app.kmp) apply false
+    alias(libs.plugins.app.nav) apply false
+    alias(libs.plugins.app.presenter) apply false
+    alias(libs.plugins.app.ui) apply false
 }
 ```
 
@@ -121,8 +127,9 @@ Applied by the plugin you chose: `com.android.application` for `app`, `com.andro
 Applied only when you ask for them in `scaffold {}`: KSP, Metro, Compose, Kotlin serialization,
 Roborazzi, dependency guard, baseline profiles, Google Services and Crashlytics. Each option's
 documentation says what it applies and what it reads from the catalog. The
-[nav plugin](plugins/module-types.md#nav) is the exception: it asks for Kotlin serialization
-itself.
+[module type plugins](plugins/module-types.md) are the exception. The nav plugin asks for Kotlin
+serialization, the presenter plugin asks for the code generation, and the ui plugin asks for the
+code generation, Compose and Roborazzi.
 
 ### Kotlin serialization
 
