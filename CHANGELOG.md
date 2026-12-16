@@ -3,6 +3,7 @@ Change Log
 
 ## 0.9.1 *(Unreleased)*
 
+- Add the nav type plugin, which sets up a nav module with one plugin id. See [Module types](https://thomaskioko.github.io/app-gradle-plugins/plugins/module-types/).
 - Add three ktlint rules for the presenter, nav and `ios-framework` modules that the iOS framework exports, because Kotlin/Native writes each type of a public declaration into the Swift header. They check only the source sets that the iOS framework compiles. See [the lint rules documentation](https://thomaskioko.github.io/app-gradle-plugins/lint-rules/).
   - `tvmaniac:exported-class-internal-constructor` fails a public constructor of a class that Metro injects or that holds `private` dependencies, and a public constructor property of an injected class. It can autocorrect both to `internal`.
   - `tvmaniac:injected-class-internal-unless-presenter` fails a public class that Metro injects when its name does not end in `Presenter`.

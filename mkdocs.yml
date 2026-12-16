@@ -79,6 +79,7 @@ nav:
       - Android: plugins/android.md
       - JVM: plugins/jvm.md
       - Multiplatform: plugins/multiplatform.md
+      - Module types: plugins/module-types.md
       - Base: plugins/base.md
       - Spotless: plugins/spotless.md
       - Lint: plugins/lint.md
