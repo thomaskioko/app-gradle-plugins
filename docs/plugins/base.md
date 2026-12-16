@@ -56,8 +56,8 @@ tests. Every module the diagram reaches has to apply one of the suite's plugins.
 
 `checkModuleRules` fails when a project module that this module depends on directly breaks one of
 six rules. It reads the direct dependencies of each compile classpath: every resolvable
-configuration whose name contains `compileClasspath`, and every Kotlin/Native configuration whose
-name ends in `CompileKlibraries`. A module that only gets another module through the `api()`
+configuration whose name contains `compileClasspath`, in any letter case, and every Kotlin/Native
+configuration whose name ends in `CompileKlibraries`. A module that only gets another module through the `api()`
 dependency of a third module is not checked for it. Platforms, constraints and external libraries
 are skipped.
 
@@ -79,15 +79,17 @@ A configuration is a test one when its name contains `Test` or starts with `test
 `:navigation:ui`, because the first has an `api` layer but not an `api` group, and the second has
 no feature.
 
-The failure lists one line for each broken rule, with the module, the configuration, the
-dependency and the rule:
+The failure lists one line for each configuration, dependency and broken rule. A dependency that
+rule 1 flags in the main classpath is also in the test classpath, so a JVM module prints it twice:
 
 ```text
 :features:home:presenter breaks the module rules:
   :features:home:presenter (compileClasspath) -> :data:shows:implementation breaks rule 1: Only an entry point uses an implementation module.
+  :features:home:presenter (testCompileClasspath) -> :data:shows:implementation breaks rule 1: Only an entry point uses an implementation module.
 ```
 
-An entry point skips every rule. A module is an entry point when it applies the
+An entry point skips rules 1 and 2, which are about `implementation` and `testing` modules, and
+keeps rules 3 to 6. A module is an entry point when it applies the
 [App plugin](app.md), calls `addIosTargetsWithXcFramework`, or calls `testGraph()` in `scaffold {}`
 to say that it is the integration test graph. The check has no way to allow one dependency that
 breaks a rule: move the dependency to the module that may use it.

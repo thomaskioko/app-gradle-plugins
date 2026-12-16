@@ -208,6 +208,76 @@ class ModuleRulesFunctionalTest {
     }
 
     @Test
+    fun `should pass given an implementation module that a constraint names and another module brings in through api`() {
+        val project = fixture(
+            UI to listOf(main(KIT)),
+            KIT to listOf(api(IMPLEMENTATION)),
+            extra = mapOf(UI to "dependencies {\n    constraints {\n        implementation(project(\"$IMPLEMENTATION\"))\n    }\n}\n"),
+        )
+
+        val build = project.runner("$UI:checkModuleRules").build()
+
+        assertEquals(TaskOutcome.SUCCESS, build.task("$UI:checkModuleRules")?.outcome)
+    }
+
+    @Test
+    fun `should fail with rule 1 given a compile classpath that is registered and never realized`() {
+        val project = fixture(
+            PRESENTER to emptyList(),
+            extra = mapOf(
+                PRESENTER to """
+                    val auditDependencies = configurations.dependencyScope("auditDependencies")
+                    dependencies.add("auditDependencies", project("$IMPLEMENTATION"))
+                    configurations.register("auditCompileClasspath") {
+                        isCanBeConsumed = false
+                        isCanBeResolved = true
+                        extendsFrom(auditDependencies.get())
+                    }
+                """.trimIndent() + "\n",
+            ),
+        )
+
+        val build = project.runner("$PRESENTER:checkModuleRules").buildAndFail()
+
+        assertOutputContains(build.output, "$PRESENTER (auditCompileClasspath) -> $IMPLEMENTATION breaks rule 1")
+    }
+
+    @Test
+    fun `should fail with rule 1 given an implementation module whose variant has no category`() {
+        val project = fixture(
+            PRESENTER to listOf(main(BOM)),
+            overrides = mapOf(
+                BOM to """
+                    val plainElements = configurations.consumable("plainElements") {
+                        attributes {
+                            attribute(
+                                org.gradle.api.attributes.Usage.USAGE_ATTRIBUTE,
+                                objects.named(org.gradle.api.attributes.Usage::class.java, org.gradle.api.attributes.Usage.JAVA_API),
+                            )
+                        }
+                    }
+                """.trimIndent() + "\n",
+            ),
+        )
+
+        val build = project.runner("$PRESENTER:checkModuleRules").buildAndFail()
+
+        assertOutputContains(build.output, "$PRESENTER (compileClasspath) -> $BOM breaks rule 1")
+    }
+
+    @Test
+    fun `should fail with rule 1 given an implementation module in iosMain`() {
+        val project = fixture(
+            PRESENTER to listOf(iosMain(IMPLEMENTATION)),
+            ios = setOf(PRESENTER, IMPLEMENTATION),
+        )
+
+        val build = project.runner("$PRESENTER:checkModuleRules").buildAndFail()
+
+        assertOutputContains(build.output, "CompileKlibraries) -> $IMPLEMENTATION breaks rule 1")
+    }
+
+    @Test
     fun `should pass given a testing module in commonTest`() {
         val project = fixture(
             PRESENTER to listOf(commonTest(TESTING)),
@@ -251,6 +321,42 @@ class ModuleRulesFunctionalTest {
     }
 
     @Test
+    fun `should fail with rule 5 given a ui module that is a test graph and uses a domain module`() {
+        val project = fixture(UI to listOf(main(DOMAIN_THEME)), testGraph = setOf(UI))
+
+        val build = project.runner("$UI:checkModuleRules").buildAndFail()
+
+        assertOutputContains(build.output, "$UI (compileClasspath) -> $DOMAIN_THEME breaks rule 5")
+    }
+
+    @Test
+    fun `should fail with rule 3 given an api module that is a test graph and uses a presenter module`() {
+        val project = fixture(DATA_API to listOf(main(PRESENTER)), testGraph = setOf(DATA_API))
+
+        val build = project.runner("$DATA_API:checkModuleRules").buildAndFail()
+
+        assertOutputContains(build.output, "$DATA_API (compileClasspath) -> $PRESENTER breaks rule 3")
+    }
+
+    @Test
+    fun `should pass given an app module that uses an implementation module and a testing module in main code`() {
+        val project = Fixtures.extract("module-rules-entry-points", tempFolder.newFolder("project"))
+
+        val build = project.runner(":app:checkModuleRules").build()
+
+        assertEquals(TaskOutcome.SUCCESS, build.task(":app:checkModuleRules")?.outcome)
+    }
+
+    @Test
+    fun `should pass given an XCFramework module that uses an implementation module and a testing module in main code`() {
+        val project = Fixtures.extract("module-rules-entry-points", tempFolder.newFolder("project"))
+
+        val build = project.runner(":framework:checkModuleRules").build()
+
+        assertEquals(TaskOutcome.SUCCESS, build.task(":framework:checkModuleRules")?.outcome)
+    }
+
+    @Test
     fun `should fail with rules 1 and 2 given a module with no test graph that uses an implementation module and a testing module`() {
         val project = fixture(INFRA to listOf(main(IMPLEMENTATION), main(TESTING)))
 
@@ -261,8 +367,8 @@ class ModuleRulesFunctionalTest {
     }
 
     @Test
-    fun `should list each broken rule once given two broken dependencies in main and test classpaths`() {
-        val project = fixture(PRESENTER to listOf(main(IMPLEMENTATION), main(SETTINGS_PRESENTER)))
+    fun `should list the broken rules in sorted order given two broken dependencies in main code`() {
+        val project = fixture(PRESENTER to listOf(main(SETTINGS_PRESENTER), main(IMPLEMENTATION)))
 
         val build = project.runner("$PRESENTER:checkModuleRules").buildAndFail()
 
@@ -275,7 +381,7 @@ class ModuleRulesFunctionalTest {
     }
 
     @Test
-    fun `should make check depend on the module rules check`() {
+    fun `should make check depend on the module rules check given a presenter module that breaks a rule`() {
         val project = fixture(PRESENTER to listOf(main(IMPLEMENTATION)))
 
         val build = project.runner("$PRESENTER:check").buildAndFail()
@@ -284,7 +390,7 @@ class ModuleRulesFunctionalTest {
     }
 
     @Test
-    fun `should make linuxTest depend on the module rules check`() {
+    fun `should make linuxTest depend on the module rules check given a presenter module that keeps the rules`() {
         val project = fixture(PRESENTER to listOf(main(DATA_API)))
 
         val build = project.runner("$PRESENTER:linuxTest", "--dry-run").build()
@@ -307,7 +413,10 @@ class ModuleRulesFunctionalTest {
     private fun fixture(
         vararg modules: Pair<String, List<String>>,
         kmp: Set<String> = emptySet(),
+        ios: Set<String> = emptySet(),
         testGraph: Set<String> = emptySet(),
+        extra: Map<String, String> = emptyMap(),
+        overrides: Map<String, String> = emptyMap(),
     ): FixtureProject {
         val project = Fixtures.extract("module-rules", tempFolder.newFolder("project"))
         val dependencies = modules.toMap()
@@ -316,10 +425,11 @@ class ModuleRulesFunctionalTest {
             directory.mkdirs()
             File(directory, "build.gradle.kts").writeText(
                 when {
+                    path in overrides -> overrides.getValue(path)
                     path == BOM -> platformBuildFile()
-                    path in kmp -> kmpBuildFile(dependencies[path].orEmpty(), path in testGraph)
+                    path in kmp || path in ios -> kmpBuildFile(dependencies[path].orEmpty(), path in testGraph, path in ios)
                     else -> jvmBuildFile(dependencies[path].orEmpty(), path in testGraph)
-                },
+                } + extra[path].orEmpty(),
             )
         }
         return project
@@ -337,24 +447,26 @@ class ModuleRulesFunctionalTest {
         }
         appendLine()
         appendLine("dependencies {")
-        dependencies.filterNot { it.startsWith(COMMON_TEST) }.forEach { appendLine("    $it") }
+        dependencies.filterNot { it.startsWithSourceSet() }.forEach { appendLine("    $it") }
         appendLine("}")
     }
 
-    private fun kmpBuildFile(dependencies: List<String>, testGraph: Boolean): String = buildString {
+    private fun kmpBuildFile(dependencies: List<String>, testGraph: Boolean, ios: Boolean): String = buildString {
         appendLine("plugins {")
         appendLine("    id(\"io.github.thomaskioko.gradle.plugins.multiplatform\")")
         appendLine("}")
         appendLine()
         appendLine("scaffold {")
-        appendLine("    addJvmTarget()")
+        appendLine(if (ios) "    addIosTargets()" else "    addJvmTarget()")
         if (testGraph) appendLine("    testGraph()")
         appendLine("}")
         appendLine()
         appendLine("kotlin {")
-        appendLine("    sourceSets.commonTest.dependencies {")
-        dependencies.filter { it.startsWith(COMMON_TEST) }.forEach { appendLine("        ${it.removePrefix(COMMON_TEST)}") }
-        appendLine("    }")
+        SOURCE_SETS.filter { sourceSet -> dependencies.any { it.startsWith("$sourceSet:") } }.forEach { sourceSet ->
+            appendLine("    sourceSets.$sourceSet.dependencies {")
+            dependencies.filter { it.startsWith("$sourceSet:") }.forEach { appendLine("        ${it.removePrefix("$sourceSet:")}") }
+            appendLine("    }")
+        }
         appendLine("}")
     }
 
@@ -366,7 +478,11 @@ class ModuleRulesFunctionalTest {
 
     private fun test(path: String) = "testImplementation(project(\"$path\"))"
 
-    private fun commonTest(path: String) = "${COMMON_TEST}implementation(project(\"$path\"))"
+    private fun commonTest(path: String) = "commonTest:implementation(project(\"$path\"))"
+
+    private fun iosMain(path: String) = "iosMain:implementation(project(\"$path\"))"
+
+    private fun String.startsWithSourceSet() = SOURCE_SETS.any { startsWith("$it:") }
 
     private fun assertOutputContains(output: String, expected: String) {
         assertTrue("Expected '$expected' in the build output, got:\n$output", output.contains(expected))
@@ -377,7 +493,7 @@ class ModuleRulesFunctionalTest {
     }
 
     private companion object {
-        const val COMMON_TEST = "commonTest:"
+        val SOURCE_SETS = listOf("commonTest", "iosMain")
         const val PRESENTER = ":features:home:presenter"
         const val MORE_PRESENTER = ":features:home:more:presenter"
         const val NAV = ":features:home:nav"

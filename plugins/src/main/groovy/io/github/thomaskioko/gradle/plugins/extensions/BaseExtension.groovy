@@ -831,10 +831,11 @@ abstract class BaseExtension implements ExtensionAware {
      *
      * <p>Every module has a {@code checkModuleRules} task, and {@code check} depends on it. The task
      * fails when a project module that the module depends on directly breaks a module rule, such as
-     * "only an entry point uses an {@code implementation} module". An entry point skips every rule: a
-     * module that applies the app plugin, a module that calls
-     * {@link #addIosTargetsWithXcFramework}, and a module that calls this method. The call takes no
-     * argument and allows no single dependency, so it marks what the module is.</p>
+     * "only an entry point uses an {@code implementation} module". An entry point skips rules 1 and 2,
+     * which are about {@code implementation} and {@code testing} modules, and keeps rules 3 to 6. A
+     * module is an entry point when it applies the app plugin, calls
+     * {@link #addIosTargetsWithXcFramework}, or calls this method. The call takes no argument and
+     * allows no single dependency, so it marks what the module is.</p>
      *
      * <h2>Usage</h2>
      * <pre>

@@ -21,6 +21,7 @@ import org.gradle.api.artifacts.component.ProjectComponentIdentifier
 import org.gradle.api.artifacts.result.DependencyResult
 import org.gradle.api.artifacts.result.ResolvedComponentResult
 import org.gradle.api.artifacts.result.ResolvedDependencyResult
+import org.gradle.api.artifacts.result.ResolvedVariantResult
 import org.gradle.api.attributes.Attribute
 import org.gradle.api.attributes.Category
 import org.gradle.api.provider.MapProperty
@@ -52,8 +53,8 @@ import org.gradle.api.tasks.UntrackedTask
  *       module.</li>
  * </ol>
  *
- * <p>Rules 3 to 6 apply to main configurations only. An entry point skips every rule. The task has
- * no way to allow one dependency.</p>
+ * <p>Rules 3 to 6 apply to main configurations only. An entry point skips rules 1 and 2 and keeps rules
+ * 3 to 6. The task has no way to allow one dependency.</p>
  */
 @UntrackedTask(because = 'It has no output: it only passes or fails from the resolved graphs')
 abstract class CheckModuleRulesTask extends DefaultTask {
@@ -98,7 +99,8 @@ abstract class CheckModuleRulesTask extends DefaultTask {
     abstract Property<String> getModulePath()
 
     /**
-     * Tells whether the module is an entry point. An entry point skips every rule.
+     * Tells whether the module is an entry point. An entry point skips rules 1 and 2 and keeps rules
+     * 3 to 6.
      *
      * @return the entry point property.
      */
@@ -115,24 +117,21 @@ abstract class CheckModuleRulesTask extends DefaultTask {
 
     /**
      * Fails with one line for each rule that a direct project dependency of a compile classpath
-     * breaks. Does nothing in an entry point.
+     * breaks.
      */
     @TaskAction
     void check() {
-        if (entryPoint.get()) {
-            return
-        }
-
         String module = modulePath.get()
+        boolean entry = entryPoint.get()
         SortedSet<String> violations = new TreeSet<>()
         compileGraphs.get().each { String configuration, ResolvedComponentResult root ->
             boolean testConfiguration = isTestConfiguration(configuration)
             root.dependencies.each { DependencyResult dependency ->
                 if (dependency instanceof ResolvedDependencyResult && !dependency.constraint) {
                     ResolvedComponentResult selected = ((ResolvedDependencyResult) dependency).selected
-                    if (selected.id instanceof ProjectComponentIdentifier && !isPlatform(selected)) {
+                    if (selected.id instanceof ProjectComponentIdentifier && !isPlatform(((ResolvedDependencyResult) dependency).resolvedVariant)) {
                         String target = ((ProjectComponentIdentifier) selected.id).projectPath
-                        brokenRules(module, target, testConfiguration).each { int rule ->
+                        brokenRules(module, target, testConfiguration, entry).each { int rule ->
                             violations.add(
                                 "  ${module} (${configuration}) -> ${target} breaks rule ${rule}: ${RULES.get(rule - 1)}".toString(),
                             )
@@ -153,9 +152,10 @@ abstract class CheckModuleRulesTask extends DefaultTask {
      * @param from the path of the module that declares the dependency.
      * @param to the path of the module that it depends on.
      * @param testConfiguration {@code true} when the dependency is in a test compile classpath.
+     * @param entryPoint {@code true} when the module is an entry point, which skips rules 1 and 2.
      * @return the rule numbers, from 1 to 6, in order. The list is empty when the dependency keeps every rule.
      */
-    static List<Integer> brokenRules(String from, String to, boolean testConfiguration) {
+    static List<Integer> brokenRules(String from, String to, boolean testConfiguration, boolean entryPoint) {
         List<Integer> broken = new ArrayList<>()
         if (from == to) {
             return broken
@@ -167,10 +167,10 @@ abstract class CheckModuleRulesTask extends DefaultTask {
         String toFeature = featureOf(to)
         boolean otherFeature = toFeature != null && toFeature != fromFeature
 
-        if (toLayer == 'implementation') {
+        if (toLayer == 'implementation' && !entryPoint) {
             broken.add(1)
         }
-        if (toLayer == 'testing' && !testConfiguration && fromLayer != 'testing') {
+        if (toLayer == 'testing' && !testConfiguration && fromLayer != 'testing' && !entryPoint) {
             broken.add(2)
         }
         if (testConfiguration) {
@@ -212,7 +212,8 @@ abstract class CheckModuleRulesTask extends DefaultTask {
         return List.of(path.substring(1).split(':'))
     }
 
-    private static boolean isPlatform(ResolvedComponentResult component) {
-        return component.variants.any { variant -> PLATFORM_CATEGORIES.contains(variant.attributes.getAttribute(CATEGORY)) }
+    private static boolean isPlatform(ResolvedVariantResult variant) {
+        String category = variant.attributes.getAttribute(CATEGORY)
+        return category != null && PLATFORM_CATEGORIES.contains(category)
     }
 }
