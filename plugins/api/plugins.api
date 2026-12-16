@@ -123,6 +123,7 @@ public abstract class io/github/thomaskioko/gradle/plugins/extensions/BaseExtens
 	public final fun ignoreAll ()V
 	public final fun ignoreUnusedDependencies ([Ljava/lang/String;)V
 	public final fun optIn ([Ljava/lang/String;)V
+	public final fun testGraph ()V
 	public final fun useCodegen ()V
 	public final fun useDependencyGuard ([Ljava/lang/String;)V
 	public final fun useFeatureFlagCodegen ()V

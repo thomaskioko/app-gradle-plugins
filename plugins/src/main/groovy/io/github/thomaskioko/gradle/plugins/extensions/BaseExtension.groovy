@@ -27,6 +27,7 @@ import io.github.thomaskioko.gradle.plugins.setup.FeatureFlagCodegenSetup
 import io.github.thomaskioko.gradle.plugins.setup.FrameworkExportsSetup
 import io.github.thomaskioko.gradle.plugins.setup.KotlinInjectSetup
 import io.github.thomaskioko.gradle.plugins.setup.MetroSetup
+import io.github.thomaskioko.gradle.plugins.setup.ModuleRulesSetup
 import io.github.thomaskioko.gradle.plugins.setup.SerializationSetup
 import io.github.thomaskioko.gradle.plugins.setup.SetupDependencyGuard
 import io.github.thomaskioko.gradle.plugins.utils.Extensions
@@ -731,6 +732,9 @@ abstract class BaseExtension implements ExtensionAware {
      * when the framework exports a project module that is not a {@code presenter}, {@code nav} or
      * {@code api} module, unless {@link #allowExport} allows it.</p>
      *
+     * <p>Marks the module as an entry point of the {@code checkModuleRules} task, so the module may use
+     * {@code implementation} modules.</p>
+     *
      * <h2>Usage</h2>
      * <pre>
      * scaffold {
@@ -779,6 +783,7 @@ abstract class BaseExtension implements ExtensionAware {
         })
 
         FrameworkExportsSetup.checkFrameworkExports(project)
+        ModuleRulesSetup.markEntryPoint(project)
     }
 
     /**
@@ -818,6 +823,29 @@ abstract class BaseExtension implements ExtensionAware {
         FrameworkExportsSetup.checkFrameworkExports(project).configure((CheckFrameworkExportsTask task) -> {
             task.allowedExports.put(path, reason)
         })
+    }
+
+    /**
+     * Marks the module as the integration test graph, which may use {@code implementation} and
+     * {@code testing} modules.
+     *
+     * <p>Every module has a {@code checkModuleRules} task, and {@code check} depends on it. The task
+     * fails when a project module that the module depends on directly breaks a module rule, such as
+     * "only an entry point uses an {@code implementation} module". An entry point skips rules 1 and 2,
+     * which are about {@code implementation} and {@code testing} modules, and keeps rules 3 to 6. A
+     * module is an entry point when it applies the app plugin, calls
+     * {@link #addIosTargetsWithXcFramework}, or calls this method. The call takes no argument and
+     * allows no single dependency, so it marks what the module is.</p>
+     *
+     * <h2>Usage</h2>
+     * <pre>
+     * scaffold {
+     *   testGraph()
+     * }
+     * </pre>
+     */
+    final void testGraph() {
+        ModuleRulesSetup.markEntryPoint(project)
     }
 
     private static boolean isInvisible(String text) {

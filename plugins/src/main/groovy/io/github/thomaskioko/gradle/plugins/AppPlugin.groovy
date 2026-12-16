@@ -26,6 +26,7 @@ import io.github.thomaskioko.gradle.plugins.extensions.AppExtension
 import io.github.thomaskioko.gradle.plugins.extensions.BaseExtension
 import io.github.thomaskioko.gradle.plugins.properties.PropertyKeys
 import io.github.thomaskioko.gradle.plugins.properties.ScaffoldProperties
+import io.github.thomaskioko.gradle.plugins.setup.ModuleRulesSetup
 import io.github.thomaskioko.gradle.plugins.setup.SetupDependencyGuard
 import io.github.thomaskioko.gradle.plugins.utils.AndroidDisableTasks
 import io.github.thomaskioko.gradle.plugins.utils.GradlePropertiesExtensions
@@ -81,6 +82,7 @@ abstract class AppPlugin implements Plugin<Project> {
         target.plugins.apply(AndroidPlugin)
 
         target.extensions.getByType(BaseExtension).extensions.create('app', AppExtension)
+        ModuleRulesSetup.markEntryPoint(target)
 
         if (!GradlePropertiesExtensions.isDebugOnlyBuild(target)) {
             SetupDependencyGuard.setupDependencyGuard(target, 'releaseRuntimeClasspath')

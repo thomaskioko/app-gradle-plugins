@@ -20,6 +20,8 @@ apply it yourself. The App, Android, JVM and Multiplatform plugins apply it for 
   Multiplatform plugins attach the module's tests to them. `./gradlew linuxTest` runs the task in
   every module that has it
 - Registers `graphDump` and `graphUpdate`, described under [Module graph](#module-graph)
+- Registers `checkModuleRules`, described under [Module rules](#module-rules). `check` and
+  `linuxTest` depend on it
 
 ## Options
 
@@ -36,6 +38,7 @@ These options are available in `scaffold {}` on any module.
 | `optIn(vararg classes)` | Adds compiler opt-in entries to every Kotlin compilation |
 | `ignoreUnusedDependencies(vararg dependencyPaths)` | Excludes named project dependencies from the unused dependency check |
 | `ignoreAll()` | Silences every dependency analysis category for this module |
+| `testGraph()` | Marks the module as the integration test graph, an entry point of [Module rules](#module-rules) |
 
 ## Module graph
 
@@ -48,6 +51,55 @@ shows up as a diff in review.
 The diagram counts `api` and `implementation` dependencies, the `commonMain` ones included. It
 leaves out modules whose path ends in `:testing`, which hold the fakes a module publishes for
 tests. Every module the diagram reaches has to apply one of the suite's plugins.
+
+## Module rules
+
+`checkModuleRules` fails when a project module that this module depends on directly breaks one of
+six rules. It reads the direct dependencies of each compile classpath: every resolvable
+configuration whose name contains `compileClasspath`, in any letter case, and every Kotlin/Native
+configuration whose name ends in `CompileKlibraries`. A module that only gets another module through the `api()`
+dependency of a third module is not checked for it. Platforms, constraints and external libraries
+are skipped.
+
+The layer of a module is the last segment of its path, so `:features:home:presenter` is a
+`presenter` module. Its feature is the second segment when the first is `features`, here `home`.
+Its group is the first segment.
+
+| Rule | What it says | Where it applies |
+|---|---|---|
+| 1 | Only an entry point uses an `implementation` module | Main and test code |
+| 2 | A `testing` module is used only from a test source set, by another `testing` module, or by an entry point | Main code |
+| 3 | An `api` module uses no `implementation`, `testing`, `presenter`, `nav` or `ui` module | Main code |
+| 4 | A `presenter` module uses no `presenter` module of another feature | Main code |
+| 5 | A `ui` module uses no module of the `data`, `domain` or `api` group, and no `ui` module of another feature | Main code |
+| 6 | A `nav` module uses no `presenter`, `ui` or `implementation` module | Main code |
+
+A configuration is a test one when its name contains `Test` or starts with `test`, such as
+`jvmTestCompileClasspath` or `debugUnitTestCompileClasspath`. Rule 5 allows `:i18n:api` and
+`:navigation:ui`, because the first has an `api` layer but not an `api` group, and the second has
+no feature.
+
+The failure lists one line for each configuration, dependency and broken rule. A dependency in
+`implementation` or `api` that rule 1 flags is in the main and the test classpath, so a JVM module
+prints it twice:
+
+```text
+:features:home:presenter breaks the module rules:
+  :features:home:presenter (compileClasspath) -> :data:shows:implementation breaks rule 1: Only an entry point uses an implementation module.
+  :features:home:presenter (testCompileClasspath) -> :data:shows:implementation breaks rule 1: Only an entry point uses an implementation module.
+```
+
+An entry point skips rules 1 and 2, which are about `implementation` and `testing` modules, and
+keeps rules 3 to 6. A module is an entry point when it applies the
+[App plugin](app.md), calls `addIosTargetsWithXcFramework`, or calls `testGraph()` in `scaffold {}`
+to say that it is the integration test graph. The check has no way to allow one dependency that
+breaks a rule: move the dependency to the module that may use it.
+
+```kotlin
+scaffold {
+    testGraph()
+}
+```
 
 ## Targets
 
