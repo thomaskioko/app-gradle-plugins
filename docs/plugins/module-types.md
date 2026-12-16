@@ -72,8 +72,9 @@ The plugin does five things, in this order:
    `testImplementation`.
 5. Keeps the `implementation` and `test` defaults, and Robolectric, out of the unused and the
    runtime-only advice of `buildHealth`. Some ui modules use no test tags, no previews or no
-   tests, and they need no list of their own. The `api` defaults are still checked, unless the
-   same library is also an `implementation` or `test` default.
+   tests, and they need no list of their own. Each exclusion applies to the whole module, so an
+   `api` default is still checked only when it is neither Robolectric nor an `implementation` or
+   `test` default.
 
 The module keeps its own `scaffold {}` calls and its own `dependencies {}` block. The plugin
 removes nothing that a module declares.
