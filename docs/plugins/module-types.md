@@ -9,6 +9,10 @@ dependencies that your project names for the type. The module then writes only w
 | [Nav](#nav) | `io.github.thomaskioko.gradle.plugins.nav` | On a module whose path ends in `:nav` |
 | [Presenter](#presenter) | `io.github.thomaskioko.gradle.plugins.presenter` | On a module whose path ends in `:presenter` |
 | [Ui](#ui) | `io.github.thomaskioko.gradle.plugins.ui` | On a module whose path ends in `:ui` |
+| [Domain](#domain) | `io.github.thomaskioko.gradle.plugins.domain` | On a module whose path starts with `:domain` |
+| [Api](#api) | `io.github.thomaskioko.gradle.plugins.api` | On a module whose path ends in `:api` |
+| [Implementation](#implementation) | `io.github.thomaskioko.gradle.plugins.implementation` | On a module whose path ends in `:implementation` |
+| [Testing](#testing) | `io.github.thomaskioko.gradle.plugins.testing` | On a module whose path ends in `:testing` |
 
 ## Nav
 
@@ -79,6 +83,114 @@ The plugin does five things, in this order:
 The module keeps its own `scaffold {}` calls and its own `dependencies {}` block. The plugin
 removes nothing that a module declares.
 
+## Domain
+
+```kotlin
+plugins {
+    id("io.github.thomaskioko.gradle.plugins.domain")
+}
+```
+
+The plugin does four things, in this order:
+
+1. Fails when the first segment of the path of the module is not `domain`. A path such as
+   `:domain:show:details` passes, and `:features:home:domain` fails. See [Layer check](#layer-check).
+2. Applies the [Multiplatform](multiplatform.md) plugin.
+3. Calls `scaffold { useMetro() }`. The root project must declare the Metro plugin with
+   `apply false`, and the catalog must have a `metro-runtime` library. See [Base](base.md).
+4. Adds the [defaults](#defaults) that your project names, to `commonMainApi`,
+   `commonMainImplementation` and `commonTestImplementation`.
+
+The module keeps its own `scaffold {}` calls and its own `dependencies {}` block. The plugin
+removes nothing that a module declares.
+
+## Api
+
+```kotlin
+plugins {
+    id("io.github.thomaskioko.gradle.plugins.api")
+}
+```
+
+The plugin does three things, in this order:
+
+1. Fails when the path of the module does not end in `:api`. See [Layer check](#layer-check).
+2. Applies the [Multiplatform](multiplatform.md) plugin without its Android target. The module
+   builds the JVM and the iOS targets, and the Android library plugin is not applied.
+3. Adds the [defaults](#defaults) that your project names, to `commonMainApi`,
+   `commonMainImplementation` and `commonTestImplementation`.
+
+A module that has an Android target can still depend on an api module. A functional test builds a
+module with an Android target on top of a module with only a JVM and iOS targets: Gradle resolves
+the JVM jar of the dependency on the Android compile classpath, and the Kotlin code of the
+dependent module compiles against it.
+
+A module that needs its own Android target, for example because it has Android resources, applies
+the [Multiplatform](multiplatform.md) plugin instead.
+
+The module keeps its own `scaffold {}` calls and its own `dependencies {}` block. The plugin
+removes nothing that a module declares.
+
+## Implementation
+
+```kotlin
+plugins {
+    id("io.github.thomaskioko.gradle.plugins.implementation")
+}
+```
+
+The plugin does five things, in this order:
+
+1. Fails when the path of the module does not end in `:implementation`. See
+   [Layer check](#layer-check).
+2. Applies the [Multiplatform](multiplatform.md) plugin.
+3. Calls `scaffold { useMetro() }`. The root project must declare the Metro plugin with
+   `apply false`, and the catalog must have a `metro-runtime` library. See [Base](base.md).
+4. Adds the [defaults](#defaults) that your project names, to `commonMainApi`,
+   `commonMainImplementation` and `commonTestImplementation`.
+5. Adds the [sibling api module](#sibling-api-module) to `commonMainApi`, when it exists.
+
+The module keeps its own `scaffold {}` calls and its own `dependencies {}` block. The plugin
+removes nothing that a module declares.
+
+## Testing
+
+```kotlin
+plugins {
+    id("io.github.thomaskioko.gradle.plugins.testing")
+}
+```
+
+The plugin does four things, in this order:
+
+1. Fails when the path of the module does not end in `:testing`. See [Layer check](#layer-check).
+2. Applies the [Multiplatform](multiplatform.md) plugin without its Android target, as the
+   [Api](#api) plugin does.
+3. Adds the [defaults](#defaults) that your project names, to `commonMainApi`,
+   `commonMainImplementation` and `commonTestImplementation`.
+4. Adds the [sibling api module](#sibling-api-module) to `commonMainApi`, when it exists.
+
+The module keeps its own `scaffold {}` calls and its own `dependencies {}` block. The plugin
+removes nothing that a module declares.
+
+## Sibling api module
+
+The implementation and testing plugins give a module the `api` module of the same feature. They
+check one file, `../api/build.gradle.kts`, which is the build file of the folder next to the module
+folder. No other project is read. This layout gets the dependency:
+
+```text
+data/show/
+├── api/build.gradle.kts
+├── implementation/build.gradle.kts
+└── testing/build.gradle.kts
+```
+
+For `:data:show:implementation` and `:data:show:testing`, the plugin adds `:data:show:api` to
+`commonMainApi`. The project path of the sibling is the path of the module with its last segment
+replaced by `api`, so the folders must match the project paths. A module with no `api/` folder next to
+it gets nothing, and declares what it needs.
+
 ## Layer check
 
 The plugin reads only the path of the module. A module of another layer fails when you apply the
@@ -88,8 +200,14 @@ plugin, before the plugin applies anything else:
 The nav plugin applies only to a module whose path ends in ':nav', and :features:home:presenter does not.
 ```
 
-The same check runs in the presenter and ui plugins. To fix it, apply the plugin of the layer that
-the path names, or rename the module.
+The same check runs in every plugin of this page. The domain plugin checks the first segment of the
+path, and the others check the last segment:
+
+```text
+The domain plugin applies only to a module whose path starts with ':domain', and :features:home:domain does not.
+```
+
+To fix it, apply the plugin of the layer that the path names, or rename the module.
 
 ## Defaults
 
@@ -97,14 +215,15 @@ The plugin names no module and no library. Your project gives the defaults, in G
 and in the `libs` version catalog. Each type reads three scopes, and the configuration depends on
 the platform plugin of the type:
 
-| Scope | Gradle property | Catalog bundle | Configuration of a nav or presenter module | Configuration of a ui module |
+| Scope | Gradle property | Catalog bundle | Configuration of a Multiplatform module | Configuration of a ui module |
 |---|---|---|---|---|
 | api | `scaffold.{type}.api` | `scaffold-{type}-api` | `commonMainApi` | `api` |
 | implementation | `scaffold.{type}.implementation` | `scaffold-{type}-implementation` | `commonMainImplementation` | `implementation` |
 | test | `scaffold.{type}.test` | `scaffold-{type}-test` | `commonTestImplementation` | `testImplementation` |
 
-`{type}` is `nav`, `presenter` or `ui`. For a presenter module, `scaffold.presenter.api` holds the
-project paths that go to `commonMainApi`.
+`{type}` is `nav`, `presenter`, `ui`, `domain`, `api`, `implementation` or `testing`. A ui module is the
+only Android module. For a presenter module, `scaffold.presenter.api` holds the project paths that go
+to `commonMainApi`.
 
 A property holds project paths, separated by commas:
 
@@ -148,7 +267,7 @@ dependencies {
 }
 ```
 
-The nav and presenter plugins do not hide a default from the unused dependency check. When
+The plugins of this page, except ui, do not hide a default from the unused dependency check. When
 `buildHealth` reports a default that a module does not use, remove the default from the property
 or the bundle, and let the modules that use it declare it. The ui plugin hides its
 `implementation` and `test` defaults. See [Ui](#ui).

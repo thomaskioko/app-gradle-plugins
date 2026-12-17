@@ -69,6 +69,10 @@ app-kmp = { id = "io.github.thomaskioko.gradle.plugins.multiplatform", version.r
 app-nav = { id = "io.github.thomaskioko.gradle.plugins.nav", version.ref = "app-gradle-plugins" }
 app-presenter = { id = "io.github.thomaskioko.gradle.plugins.presenter", version.ref = "app-gradle-plugins" }
 app-ui = { id = "io.github.thomaskioko.gradle.plugins.ui", version.ref = "app-gradle-plugins" }
+app-domain = { id = "io.github.thomaskioko.gradle.plugins.domain", version.ref = "app-gradle-plugins" }
+app-api = { id = "io.github.thomaskioko.gradle.plugins.api", version.ref = "app-gradle-plugins" }
+app-implementation = { id = "io.github.thomaskioko.gradle.plugins.implementation", version.ref = "app-gradle-plugins" }
+app-testing = { id = "io.github.thomaskioko.gradle.plugins.testing", version.ref = "app-gradle-plugins" }
 app-baseline-profile = { id = "io.github.thomaskioko.gradle.plugins.baseline.profile", version.ref = "app-gradle-plugins" }
 app-buildconfig = { id = "io.github.thomaskioko.gradle.plugins.buildconfig", version.ref = "app-gradle-plugins" }
 app-resource-generator = { id = "io.github.thomaskioko.gradle.plugins.resource.generator", version.ref = "app-gradle-plugins" }
@@ -107,6 +111,10 @@ plugins {
     alias(libs.plugins.app.nav) apply false
     alias(libs.plugins.app.presenter) apply false
     alias(libs.plugins.app.ui) apply false
+    alias(libs.plugins.app.domain) apply false
+    alias(libs.plugins.app.api) apply false
+    alias(libs.plugins.app.implementation) apply false
+    alias(libs.plugins.app.testing) apply false
 }
 ```
 
@@ -116,8 +124,8 @@ Three declarations cover the Spotless, Android and Kotlin plugins, because these
 together. Naming `com.android.library` puts every Android plugin on the classpath. Naming one
 Kotlin plugin puts the other Kotlin plugins that ship with the Kotlin Gradle plugin there too.
 The Kotlin serialization, Metro and Roborazzi plugins ship as separate artifacts, so each needs
-its own declaration. The nav plugin needs the serialization plugin, the presenter plugin needs
-Metro, and the ui plugin needs Metro and Roborazzi. See [Kotlin serialization](#kotlin-serialization)
+its own declaration. The nav plugin needs the serialization plugin, the presenter, domain and
+implementation plugins need Metro, and the ui plugin needs Metro and Roborazzi. See [Kotlin serialization](#kotlin-serialization)
 and the [module type plugins](plugins/module-types.md).
 
 Applied to every module: Spotless and dependency analysis.
@@ -130,8 +138,8 @@ Applied only when you ask for them in `scaffold {}`: KSP, Metro, Compose, Kotlin
 Roborazzi, dependency guard, baseline profiles, Google Services and Crashlytics. Each option's
 documentation says what it applies and what it reads from the catalog. The
 [module type plugins](plugins/module-types.md) are the exception. The nav plugin asks for Kotlin
-serialization, the presenter plugin asks for the code generation, and the ui plugin asks for the
-code generation, Compose and Roborazzi.
+serialization, the presenter plugin asks for the code generation, the domain and implementation
+plugins ask for Metro, and the ui plugin asks for the code generation, Compose and Roborazzi.
 
 ### Kotlin serialization
 
