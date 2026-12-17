@@ -1,6 +1,6 @@
 # Plugins
 
-This section describes the fourteen plugins we publish. You apply `root` once, then one plugin per
+This section describes the eighteen plugins we publish. You apply `root` once, then one plugin per
 module. The rest are applied for you, or you opt into them.
 
 | Plugin | Identifier | Apply it |
@@ -18,6 +18,10 @@ module. The rest are applied for you, or you opt into them.
 | [Nav](module-types.md#nav) | `io.github.thomaskioko.gradle.plugins.nav` | On a navigation module, whose path ends in `:nav` |
 | [Presenter](module-types.md#presenter) | `io.github.thomaskioko.gradle.plugins.presenter` | On a presenter module, whose path ends in `:presenter` |
 | [Ui](module-types.md#ui) | `io.github.thomaskioko.gradle.plugins.ui` | On a screen module, whose path ends in `:ui` |
+| [Domain](module-types.md#domain) | `io.github.thomaskioko.gradle.plugins.domain` | On a use case module, whose path starts with `:domain` |
+| [Api](module-types.md#api) | `io.github.thomaskioko.gradle.plugins.api` | On an api module, whose path ends in `:api` |
+| [Implementation](module-types.md#implementation) | `io.github.thomaskioko.gradle.plugins.implementation` | On an implementation module, whose path ends in `:implementation` |
+| [Testing](module-types.md#testing) | `io.github.thomaskioko.gradle.plugins.testing` | On a module of fakes, whose path ends in `:testing` |
 | [Metrics](metrics.md) | `io.github.thomaskioko.gradle.plugins.metrics` | On the root project, to collect metric series |
 
 Pick exactly one of App, Android, JVM and Multiplatform per module. Each one applies Base, and
