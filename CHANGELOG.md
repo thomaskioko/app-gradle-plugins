@@ -10,14 +10,14 @@ Change Log
   - Add `testGraph()` to the `scaffold {}` block of a module that wires `implementation` or `testing` modules for its tests. The app plugin and `addIosTargetsWithXcFramework` make a module an entry point already
 - `checkFrameworkExports` runs on each module that calls `addIosTargetsWithXcFramework`, and `check` depends on it. It fails when the XCFramework exports a project module that is not a `presenter`, `nav` or `api` module [#268](https://github.com/thomaskioko/app-gradle-plugins/pull/268)
   - Remove the `export()` line of the module, or add `allowExport(projects.core.testTags, "Swift UI tests read the test tags")` to the `scaffold {}` block, with the accessor of the module and the reason it is exported
-- Three ktlint rules check the declarations that the iOS framework exports to Swift, when `app.enableLintRules=true` [#267](https://github.com/thomaskioko/app-gradle-plugins/pull/267)
-  - `tvmaniac:exported-class-internal-constructor` fails a public constructor of a class that Metro injects or that holds `private` dependencies. Run `spotlessApply` to make it `internal`
+- Three ktlint rules check the public declarations that the iOS framework exports to Swift, in the main `common`, `ios`, `apple` and `native` source sets of `presenter`, `nav` and `ios-framework` modules, when `app.enableLintRules=true` [#267](https://github.com/thomaskioko/app-gradle-plugins/pull/267)
+  - `tvmaniac:exported-class-internal-constructor` fails a public constructor of a class that Metro injects or that holds `private` dependencies, and a public constructor property of an injected class. Run `spotlessApply` to make them `internal`
   - `tvmaniac:injected-class-internal-unless-presenter` fails a public class that Metro injects when its name does not end in `Presenter`. Make the class `internal`
   - `tvmaniac:kotlin-only-declaration-hidden-from-objc` fails a public top level function or property, or a public binding container, without `@HiddenFromObjC`. Add the annotation, or make the declaration `internal`
 
 ### Added
 
-- The [module type plugins](https://thomaskioko.github.io/app-gradle-plugins/plugins/module-types/) `nav`, `presenter`, `ui`, `domain`, `api`, `implementation` and `testing`, with defaults from the `scaffold.{type}.*` properties and `scaffold-{type}-*` bundles [#271](https://github.com/thomaskioko/app-gradle-plugins/pull/271), [#280](https://github.com/thomaskioko/app-gradle-plugins/pull/280), [#281](https://github.com/thomaskioko/app-gradle-plugins/pull/281), [#275](https://github.com/thomaskioko/app-gradle-plugins/pull/275) to [#278](https://github.com/thomaskioko/app-gradle-plugins/pull/278)
+- The [module type plugins](https://thomaskioko.github.io/app-gradle-plugins/plugins/module-types/) `nav`, `presenter`, `ui`, `domain`, `api`, `implementation` and `testing`, with the id `io.github.thomaskioko.gradle.plugins.{type}`, defaults from the `scaffold.{type}.*` properties and `scaffold-{type}-*` bundles, and no Android target in `api` and `testing` [#271](https://github.com/thomaskioko/app-gradle-plugins/pull/271), [#280](https://github.com/thomaskioko/app-gradle-plugins/pull/280), [#281](https://github.com/thomaskioko/app-gradle-plugins/pull/281), [#275](https://github.com/thomaskioko/app-gradle-plugins/pull/275) to [#278](https://github.com/thomaskioko/app-gradle-plugins/pull/278)
 
 ## 0.9.0 *(2026-12-15)*
 
