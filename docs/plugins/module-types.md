@@ -116,7 +116,9 @@ The plugin does three things, in this order:
 
 1. Fails when the path of the module does not end in `:api`. See [Layer check](#layer-check).
 2. Applies the [Multiplatform](multiplatform.md) plugin without its Android target. The module
-   builds the JVM and the iOS targets, and the Android library plugin is not applied.
+   builds the JVM and the iOS targets, and the Android library plugin is not applied. The module
+   still applies the multiplatform plugin, so `withPlugin` on its id fires and the module graph
+   draws the module as multiplatform.
 3. Adds the [defaults](#defaults) that your project names, to `commonMainApi`,
    `commonMainImplementation` and `commonTestImplementation`.
 

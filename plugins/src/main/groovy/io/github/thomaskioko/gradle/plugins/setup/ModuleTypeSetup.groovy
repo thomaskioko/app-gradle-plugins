@@ -85,12 +85,14 @@ final class ModuleTypeSetup {
     /**
      * Applies the multiplatform plugin without its Android target. The {@code api} and {@code testing}
      * plugins use this method, so one change here decides whether those modules get an Android
-     * target.
+     * target. The module then applies {@link io.github.thomaskioko.gradle.plugins.KotlinMultiplatformPlugin}
+     * like any other multiplatform module.
      *
      * @param project the module that applies the type plugin.
      */
     static void applyMultiplatformWithoutAndroid(Project project) {
-        KotlinMultiplatformPlugin.applyTo(project, false)
+        project.pluginManager.apply(WithoutAndroidTargetPlugin)
+        project.pluginManager.apply(KotlinMultiplatformPlugin)
     }
 
     /**

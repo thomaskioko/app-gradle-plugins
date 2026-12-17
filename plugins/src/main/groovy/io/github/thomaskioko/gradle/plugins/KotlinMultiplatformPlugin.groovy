@@ -24,6 +24,7 @@ import com.android.build.api.variant.HostTest
 import com.android.build.api.variant.Variant
 import io.github.thomaskioko.gradle.plugins.setup.LintSetup
 import io.github.thomaskioko.gradle.plugins.setup.TestSetup
+import io.github.thomaskioko.gradle.plugins.setup.WithoutAndroidTargetPlugin
 import io.github.thomaskioko.gradle.plugins.utils.Extensions
 import io.github.thomaskioko.gradle.plugins.utils.KmpDisableTasks
 import io.github.thomaskioko.gradle.plugins.utils.VersionCatalog
@@ -84,28 +85,14 @@ abstract class KotlinMultiplatformPlugin implements Plugin<Project> {
 
     /**
      * Applies the Kotlin Multiplatform plugin and leaves the target list to the module, which
-     * declares it through {@code scaffold {}}.
+     * declares it through {@code scaffold {}}. The module gets an Android target unless it applied
+     * {@link WithoutAndroidTargetPlugin} first, as the {@code api} and {@code testing} plugins do.
      *
      * @param target the shared module the plugin is applied to.
      */
     @Override
     void apply(Project target) {
-        applyTo(target, true)
-    }
-
-    /**
-     * Applies the same setup as {@link #apply}, and applies the Android KMP library plugin only when
-     * {@code withAndroidTarget} is {@code true}. Without the Android target, the module keeps the JVM and
-     * iOS targets, and the Android steps are skipped, so a module that has an Android target can
-     * still depend on it.
-     *
-     * <p>This method is for the type plugins of this suite. A module applies the plugin by its id,
-     * and that keeps the Android target.</p>
-     *
-     * @param target the shared module to configure.
-     * @param withAndroidTarget whether the module gets an Android target.
-     */
-    static void applyTo(Project target, boolean withAndroidTarget) {
+        boolean withAndroidTarget = !target.plugins.hasPlugin(WithoutAndroidTargetPlugin)
         target.plugins.apply('org.jetbrains.kotlin.multiplatform')
         if (withAndroidTarget) {
             target.plugins.apply('com.android.kotlin.multiplatform.library')

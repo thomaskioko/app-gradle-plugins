@@ -54,4 +54,15 @@ class ModuleGraphFunctionalTest {
         assertFalse("Expected no :core:testing node, got:\n$readme", readme.contains(":core:testing"))
         assertFalse(project.rootDir.resolve("core/testing/README.md").exists())
     }
+
+    @Test
+    fun `graphUpdate draws an api module as multiplatform given a multiplatform module that depends on it`() {
+        val project = Fixtures.extract("module-graph", tempFolder.newFolder("project"))
+
+        project.runner("graphUpdate").build()
+
+        val readme = project.rootDir.resolve("shared/README.md").readText()
+        assertTrue("Expected :data:api as multiplatform, got:\n$readme", readme.contains(":data:api[api]:::multiplatform"))
+        assertFalse("Expected no unknown node, got:\n$readme", readme.contains(":::unknown"))
+    }
 }

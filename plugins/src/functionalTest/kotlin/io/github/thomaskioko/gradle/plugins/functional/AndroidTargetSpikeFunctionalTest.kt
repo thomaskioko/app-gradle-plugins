@@ -27,21 +27,19 @@ class AndroidTargetSpikeFunctionalTest {
     val tempFolder = TemporaryFolder()
 
     @Test
-    fun `should resolve the android compile classpath given a dependency with a jvm and ios target and no android target`() {
+    fun `should resolve the jvm jars of both dependencies given an android target that depends on them`() {
         val project = Fixtures.extract("android-target-spike", tempFolder.newFolder("project"))
 
-        val build = project.runner(":consumer:resolveAndroidCompileClasspath").build()
+        val build = project.runner(
+            ":consumer:resolveAndroidCompileClasspath",
+            ":consumer:resolveAndroidHostTestRuntimeClasspath",
+        ).build()
 
-        assertTrue("Expected the jvm jar of the producer on the classpath, got:\n${build.output}", build.output.contains("producer-jvm.jar"))
-    }
-
-    @Test
-    fun `should resolve the jvm jar of an api module given an android target that depends on it`() {
-        val project = Fixtures.extract("android-target-spike", tempFolder.newFolder("project"))
-
-        val build = project.runner(":consumer:resolveAndroidCompileClasspath").build()
-
-        assertTrue("Expected the jvm jar of the api module on the classpath, got:\n${build.output}", build.output.contains("api-jvm.jar"))
+        listOf("resolved:", "resolvedRuntime:").forEach { prefix ->
+            val line = build.output.lines().first { it.startsWith(prefix) }
+            assertTrue("Expected the jvm jar of the producer after $prefix, got:\n${build.output}", line.contains("producer-jvm.jar"))
+            assertTrue("Expected the jvm jar of the api module after $prefix, got:\n${build.output}", line.contains("api-jvm.jar"))
+        }
     }
 
     @Test

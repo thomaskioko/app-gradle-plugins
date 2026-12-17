@@ -708,8 +708,14 @@ class ModuleTypesFunctionalTest {
                     tasks.register("platformApplied") {
                         val android = plugins.hasPlugin("com.android.kotlin.multiplatform.library")
                         val metro = plugins.hasPlugin("dev.zacsweers.metro")
-                        val jvm = plugins.hasPlugin("org.jetbrains.kotlin.multiplatform")
-                        doLast { println("platform:jvm=${'$'}jvm:android=${'$'}android:metro=${'$'}metro") }
+                        val kotlinMultiplatform = plugins.hasPlugin("org.jetbrains.kotlin.multiplatform")
+                        val suiteMultiplatform = plugins.hasPlugin("io.github.thomaskioko.gradle.plugins.multiplatform")
+                        doLast {
+                            println(
+                                "platform:kotlinMultiplatform=${'$'}kotlinMultiplatform:suiteMultiplatform=${'$'}suiteMultiplatform" +
+                                    ":android=${'$'}android:metro=${'$'}metro",
+                            )
+                        }
                     }
                     """.trimIndent(),
                 ),
@@ -858,17 +864,17 @@ class ModuleTypesFunctionalTest {
             DOMAIN,
             "domain",
             listOf("commonMainImplementation$METRO_RUNTIME"),
-            "platform:jvm=true:android=true:metro=true",
+            "platform:kotlinMultiplatform=true:suiteMultiplatform=true:android=true:metro=true",
         )
-        val API_LAYER = Layer("api", FOO_API, "api-module", emptyList(), "platform:jvm=true:android=false:metro=false")
+        val API_LAYER = Layer("api", FOO_API, "api-module", emptyList(), "platform:kotlinMultiplatform=true:suiteMultiplatform=true:android=false:metro=false")
         val IMPLEMENTATION_LAYER = Layer(
             "implementation",
             BAR_IMPLEMENTATION,
             "implementation-module",
             listOf("commonMainImplementation$METRO_RUNTIME"),
-            "platform:jvm=true:android=true:metro=true",
+            "platform:kotlinMultiplatform=true:suiteMultiplatform=true:android=true:metro=true",
         )
-        val TESTING_LAYER = Layer("testing", BAR_TESTING, "testing-module", emptyList(), "platform:jvm=true:android=false:metro=false")
+        val TESTING_LAYER = Layer("testing", BAR_TESTING, "testing-module", emptyList(), "platform:kotlinMultiplatform=true:suiteMultiplatform=true:android=false:metro=false")
         const val JVM_BUILD_FILE = "plugins {\n    id(\"io.github.thomaskioko.gradle.plugins.jvm\")\n}\n"
         val ALL_MODULES = listOf(
             NAV, PRESENTER, UI, ":navigation:api", ":core:base", ":core:extra",

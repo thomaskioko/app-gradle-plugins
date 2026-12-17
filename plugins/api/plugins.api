@@ -41,7 +41,6 @@ public abstract class io/github/thomaskioko/gradle/plugins/KotlinMultiplatformPl
 	public fun <init> ()V
 	public synthetic fun apply (Ljava/lang/Object;)V
 	public fun apply (Lorg/gradle/api/Project;)V
-	public static fun applyTo (Lorg/gradle/api/Project;Z)V
 }
 
 public final class io/github/thomaskioko/gradle/plugins/MetricsPlugin : org/gradle/api/Plugin {
