@@ -37,7 +37,7 @@ metro-runtime = { module = "dev.zacsweers.metro:runtime", version.ref = "metro" 
 codegen-annotations = { module = "com.example.codegen:annotations", version = "1.0" }
 codegen-processor = { module = "com.example.codegen:processor", version = "1.0" }
 androidx-compose-ui-test = { module = "androidx.compose.ui:ui-test-junit4", version = "1.13.1" }
-robolectric = { module = "org.robolectric:robolectric", version = "4.16" }
+robolectric = { module = "org.robolectric:robolectric", version = "4.18.1" }
 roborazzi = { module = "io.github.takahirom.roborazzi:roborazzi", version = "1.82.0" }
 
 [bundles]
