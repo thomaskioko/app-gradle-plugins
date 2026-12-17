@@ -255,6 +255,11 @@ gradlePlugin {
         implementationClass = "io.github.thomaskioko.gradle.plugins.types.ImplementationPlugin"
     }
 
+    plugins.create("testingPlugin") {
+        id = "io.github.thomaskioko.gradle.plugins.testing"
+        implementationClass = "io.github.thomaskioko.gradle.plugins.types.TestingPlugin"
+    }
+
     plugins.create("basePlugin") {
         id = "io.github.thomaskioko.gradle.plugins.base"
         implementationClass = "io.github.thomaskioko.gradle.plugins.BasePlugin"

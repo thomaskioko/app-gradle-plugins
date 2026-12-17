@@ -30,6 +30,9 @@ fixture-api-module-test = { module = "com.example.fixture:api-module-test-librar
 fixture-implementation-module-api = { module = "com.example.fixture:implementation-module-api-library", version = "1.0" }
 fixture-implementation-module-implementation = { module = "com.example.fixture:implementation-module-implementation-library", version = "1.0" }
 fixture-implementation-module-test = { module = "com.example.fixture:implementation-module-test-library", version = "1.0" }
+fixture-testing-module-api = { module = "com.example.fixture:testing-module-api-library", version = "1.0" }
+fixture-testing-module-implementation = { module = "com.example.fixture:testing-module-implementation-library", version = "1.0" }
+fixture-testing-module-test = { module = "com.example.fixture:testing-module-test-library", version = "1.0" }
 metro-runtime = { module = "dev.zacsweers.metro:runtime", version.ref = "metro" }
 codegen-annotations = { module = "com.example.codegen:annotations", version = "1.0" }
 codegen-processor = { module = "com.example.codegen:processor", version = "1.0" }
@@ -56,3 +59,6 @@ scaffold-api-test = ["fixture-api-module-test"]
 scaffold-implementation-api = ["fixture-implementation-module-api"]
 scaffold-implementation-implementation = ["fixture-implementation-module-implementation"]
 scaffold-implementation-test = ["fixture-implementation-module-test"]
+scaffold-testing-api = ["fixture-testing-module-api"]
+scaffold-testing-implementation = ["fixture-testing-module-implementation"]
+scaffold-testing-test = ["fixture-testing-module-test"]

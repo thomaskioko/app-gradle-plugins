@@ -22,7 +22,7 @@ import org.gradle.api.Project
 /**
  * Marks a module that applies the multiplatform plugin without its Android target.
  *
- * <p>The {@code api} plugin applies this plugin before
+ * <p>The {@code api} and {@code testing} plugins apply this plugin before
  * {@link io.github.thomaskioko.gradle.plugins.KotlinMultiplatformPlugin}, which checks for it and
  * skips the Android target. The plugin does nothing else and has no id.</p>
  */

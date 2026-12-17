@@ -608,6 +608,51 @@ class ModuleTypesFunctionalTest {
         assertConfigurationCache(IMPLEMENTATION_LAYER)
     }
 
+    @Test
+    fun `should add each path of the properties and each bundle given a testing module`() {
+        assertDefaults(TESTING_LAYER)
+    }
+
+    @Test
+    fun `should keep the dependencies of the module given a testing module that adds its own`() {
+        assertOwnDependencies(TESTING_LAYER)
+    }
+
+    @Test
+    fun `should apply neither metro nor the android target given a testing module`() {
+        assertPlatform(TESTING_LAYER)
+    }
+
+    @Test
+    fun `should fail naming the plugin and the path given a presenter module that applies the testing plugin`() {
+        assertFailsOnPresenter(TESTING_LAYER, "The testing plugin applies only to a module whose path ends in ':testing', and $PRESENTER does not.")
+    }
+
+    @Test
+    fun `should add the sibling api to commonMainApi given a testing module with an api folder next to it`() {
+        val project = fixture(buildFiles = mapOf(FOO_TESTING to TESTING_LAYER.buildFile("")))
+        project.removeBundles()
+
+        val build = project.runner("$FOO_TESTING:declaredDependencies").build()
+
+        assertEquals(expected(TESTING_LAYER.setup, "commonMainApi:project $FOO_API"), declared(build))
+    }
+
+    @Test
+    fun `should add no sibling api given a testing module with no api folder next to it`() {
+        val project = fixture(buildFiles = mapOf(BAR_TESTING to TESTING_LAYER.buildFile("")))
+        project.removeBundles()
+
+        val build = project.runner("$BAR_TESTING:declaredDependencies").build()
+
+        assertEquals(expected(TESTING_LAYER.setup), declared(build))
+    }
+
+    @Test
+    fun `should reuse the configuration cache given a second run of a testing module`() {
+        assertConfigurationCache(TESTING_LAYER)
+    }
+
     private fun assertDefaults(layer: Layer) {
         val project = fixture(buildFiles = mapOf(layer.path to layer.buildFile("")))
 
@@ -794,7 +839,9 @@ class ModuleTypesFunctionalTest {
         const val FEATURE_DOMAIN = ":features:home:domain"
         const val FOO_API = ":data:foo:api"
         const val FOO_IMPLEMENTATION = ":data:foo:implementation"
+        const val FOO_TESTING = ":data:foo:testing"
         const val BAR_IMPLEMENTATION = ":data:bar:implementation"
+        const val BAR_TESTING = ":data:bar:testing"
         val KMP_CONFIGURATIONS = listOf("commonMainApi", "commonMainImplementation", "commonTestImplementation")
         val PRESENTER_CONFIGURATIONS = KMP_CONFIGURATIONS + "kspCommonMainMetadata"
         val UI_CONFIGURATIONS = listOf("api", "implementation", "testImplementation", "testRuntimeOnly", "ksp")
@@ -828,10 +875,11 @@ class ModuleTypesFunctionalTest {
             listOf("commonMainImplementation$METRO_RUNTIME"),
             "platform:kotlinMultiplatform=true:suiteMultiplatform=true:android=true:metro=true",
         )
+        val TESTING_LAYER = Layer("testing", BAR_TESTING, "testing-module", emptyList(), "platform:kotlinMultiplatform=true:suiteMultiplatform=true:android=false:metro=false")
         const val JVM_BUILD_FILE = "plugins {\n    id(\"io.github.thomaskioko.gradle.plugins.jvm\")\n}\n"
         val ALL_MODULES = listOf(
             NAV, PRESENTER, UI, ":navigation:api", ":core:base", ":core:extra",
-            DOMAIN, FEATURE_DOMAIN, FOO_API, FOO_IMPLEMENTATION, BAR_IMPLEMENTATION,
+            DOMAIN, FEATURE_DOMAIN, FOO_API, FOO_IMPLEMENTATION, FOO_TESTING, BAR_IMPLEMENTATION, BAR_TESTING,
         )
     }
 }
