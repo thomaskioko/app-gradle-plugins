@@ -29,6 +29,11 @@ import org.gradle.api.Project
 @InternalPluginApi
 abstract class WithoutAndroidTargetPlugin implements Plugin<Project> {
 
+    /**
+     * Does nothing. The presence of the plugin is the mark.
+     *
+     * @param target the module the plugin is applied to.
+     */
     @Override
     void apply(Project target) {
     }
