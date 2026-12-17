@@ -172,6 +172,12 @@ public abstract interface class io/github/thomaskioko/gradle/plugins/extensions/
 	public abstract fun execute (Lorg/jetbrains/kotlin/gradle/plugin/mpp/KotlinNativeTarget;Lorg/jetbrains/kotlin/gradle/plugin/mpp/Framework;)V
 }
 
+public abstract class io/github/thomaskioko/gradle/plugins/types/ApiPlugin : org/gradle/api/Plugin {
+	public fun <init> ()V
+	public synthetic fun apply (Ljava/lang/Object;)V
+	public fun apply (Lorg/gradle/api/Project;)V
+}
+
 public abstract class io/github/thomaskioko/gradle/plugins/types/DomainPlugin : org/gradle/api/Plugin {
 	public fun <init> ()V
 	public synthetic fun apply (Ljava/lang/Object;)V

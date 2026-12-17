@@ -19,6 +19,7 @@ import com.autonomousapps.DependencyAnalysisSubExtension
 import com.autonomousapps.extension.Issue
 import com.autonomousapps.extension.ProjectIssueHandler
 import io.github.thomaskioko.gradle.plugins.AndroidPlugin
+import io.github.thomaskioko.gradle.plugins.KotlinMultiplatformPlugin
 import io.github.thomaskioko.gradle.plugins.utils.GradlePropertiesExtensions
 import io.github.thomaskioko.gradle.plugins.utils.VersionCatalog
 import org.gradle.api.GradleException
@@ -79,6 +80,19 @@ final class ModuleTypeSetup {
         if (first != group) {
             throw new GradleException("The ${group} plugin applies only to a module whose path starts with ':${group}', and ${project.path} does not.")
         }
+    }
+
+    /**
+     * Applies the multiplatform plugin without its Android target. The {@code api}
+     * plugin uses this method, so one change here decides whether its modules get an Android
+     * target. The module then applies {@link io.github.thomaskioko.gradle.plugins.KotlinMultiplatformPlugin}
+     * like any other multiplatform module.
+     *
+     * @param project the module that applies the type plugin.
+     */
+    static void applyMultiplatformWithoutAndroid(Project project) {
+        project.pluginManager.apply(WithoutAndroidTargetPlugin)
+        project.pluginManager.apply(KotlinMultiplatformPlugin)
     }
 
     /**
