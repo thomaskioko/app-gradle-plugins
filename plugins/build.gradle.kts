@@ -133,6 +133,7 @@ dependencies {
     testPluginExtras(libs.spotless.gradle.plugin)
     testPluginExtras(libs.metro.gradle.plugin)
     testPluginExtras(libs.baselineprofile.gradlePlugin)
+    testPluginExtras(libs.roborazzi.gradle.plugin)
     testPluginExtras(libs.kotlin.serialization.gradle.plugin)
     testLintRules("${project.group}:lint-rules:${project.version}")
 }
@@ -232,6 +233,11 @@ gradlePlugin {
     plugins.create("presenterPlugin") {
         id = "io.github.thomaskioko.gradle.plugins.presenter"
         implementationClass = "io.github.thomaskioko.gradle.plugins.types.PresenterPlugin"
+    }
+
+    plugins.create("uiPlugin") {
+        id = "io.github.thomaskioko.gradle.plugins.ui"
+        implementationClass = "io.github.thomaskioko.gradle.plugins.types.UiPlugin"
     }
 
     plugins.create("basePlugin") {
