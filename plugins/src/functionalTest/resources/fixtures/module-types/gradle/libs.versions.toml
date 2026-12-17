@@ -38,7 +38,7 @@ codegen-annotations = { module = "com.example.codegen:annotations", version = "1
 codegen-processor = { module = "com.example.codegen:processor", version = "1.0" }
 androidx-compose-ui-test = { module = "androidx.compose.ui:ui-test-junit4", version = "1.13.1" }
 robolectric = { module = "org.robolectric:robolectric", version = "4.16" }
-roborazzi = { module = "io.github.takahirom.roborazzi:roborazzi", version = "1.74.0" }
+roborazzi = { module = "io.github.takahirom.roborazzi:roborazzi", version = "1.82.0" }
 
 [bundles]
 scaffold-nav-api = ["fixture-api"]
