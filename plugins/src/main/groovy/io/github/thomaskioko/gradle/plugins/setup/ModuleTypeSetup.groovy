@@ -67,6 +67,21 @@ final class ModuleTypeSetup {
     }
 
     /**
+     * Fails when the first segment of the module path is not the given group. It reads only the path
+     * of the module, so it runs before the platform plugin is applied.
+     *
+     * @param project the module that applies the type plugin.
+     * @param group the first segment of the path that the type plugin accepts.
+     * @throws GradleException when the path does not start with {@code :group}.
+     */
+    static void checkGroup(Project project, String group) {
+        String first = project.path.tokenize(':').find() ?: ''
+        if (first != group) {
+            throw new GradleException("The ${group} plugin applies only to a module whose path starts with ':${group}', and ${project.path} does not.")
+        }
+    }
+
+    /**
      * Adds the dependencies that the consumer names for the type to the configurations of the
      * module: {@code commonMainApi}, {@code commonMainImplementation} and
      * {@code commonTestImplementation} for a Kotlin Multiplatform module, and {@code api},

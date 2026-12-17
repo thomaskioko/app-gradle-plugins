@@ -498,17 +498,152 @@ class ModuleTypesFunctionalTest {
         assertTrue("Expected a reused cache, got:\n${second.output}", second.output.contains("Reusing configuration cache."))
     }
 
+    @Test
+    fun `should add each path of the properties and each bundle given a domain module`() {
+        assertDefaults(DOMAIN_LAYER)
+    }
+
+    @Test
+    fun `should keep the dependencies of the module given a domain module that adds its own`() {
+        assertOwnDependencies(DOMAIN_LAYER)
+    }
+
+    @Test
+    fun `should apply metro and the android target given a domain module`() {
+        assertPlatform(DOMAIN_LAYER)
+    }
+
+    @Test
+    fun `should fail naming the plugin and the path given a presenter module that applies the domain plugin`() {
+        assertFailsOnPresenter(DOMAIN_LAYER, "The domain plugin applies only to a module whose path starts with ':domain', and $PRESENTER does not.")
+    }
+
+    @Test
+    fun `should fail given a module that ends in domain and starts with another segment`() {
+        val project = fixture(buildFiles = mapOf(FEATURE_DOMAIN to DOMAIN_LAYER.buildFile("")))
+
+        val build = project.runner("$FEATURE_DOMAIN:help").buildAndFail()
+
+        assertTrue(
+            "Expected the first segment message, got:\n${build.output}",
+            build.output.contains("The domain plugin applies only to a module whose path starts with ':domain', and $FEATURE_DOMAIN does not."),
+        )
+    }
+
+    @Test
+    fun `should reuse the configuration cache given a second run of a domain module`() {
+        assertConfigurationCache(DOMAIN_LAYER)
+    }
+
+    private fun assertDefaults(layer: Layer) {
+        val project = fixture(buildFiles = mapOf(layer.path to layer.buildFile("")))
+
+        val build = project.runner(
+            layer.task,
+            "-Pscaffold.${layer.type}.api=:navigation:api,:core:base",
+            "-Pscaffold.${layer.type}.implementation=:core:extra",
+            "-Pscaffold.${layer.type}.test=:core:base",
+        ).build()
+
+        assertEquals(
+            expected(
+                layer.setup,
+                "commonMainApi:project :navigation:api",
+                "commonMainApi:project :core:base",
+                "commonMainApi:com.example.fixture:${layer.library}-api-library",
+                "commonMainImplementation:project :core:extra",
+                "commonMainImplementation:com.example.fixture:${layer.library}-implementation-library",
+                "commonTestImplementation:project :core:base",
+                "commonTestImplementation:com.example.fixture:${layer.library}-test-library",
+            ),
+            declared(build),
+        )
+    }
+
+    private fun assertOwnDependencies(layer: Layer) {
+        val project = fixture(
+            buildFiles = mapOf(
+                layer.path to layer.buildFile(
+                    """
+                    dependencies {
+                        add("commonMainImplementation", project(":core:extra"))
+                        add("commonMainApi", project(":navigation:api"))
+                    }
+                    """.trimIndent(),
+                ),
+            ),
+        )
+
+        val build = project.runner(layer.task, "-Pscaffold.${layer.type}.api=:navigation:api,:core:base").build()
+
+        val declared = declared(build)
+        assertTrue(declared.contains("commonMainImplementation:project :core:extra"))
+        assertTrue(declared.contains("commonMainApi:project :core:base"))
+        assertTrue(declared.contains("commonMainApi:project :navigation:api"))
+        assertTrue(declared.contains("commonMainApi:com.example.fixture:${layer.library}-api-library"))
+    }
+
+    private fun assertPlatform(layer: Layer) {
+        val project = fixture(
+            buildFiles = mapOf(
+                layer.path to layer.buildFile(
+                    """
+                    tasks.register("platformApplied") {
+                        val android = plugins.hasPlugin("com.android.kotlin.multiplatform.library")
+                        val metro = plugins.hasPlugin("dev.zacsweers.metro")
+                        val kotlinMultiplatform = plugins.hasPlugin("org.jetbrains.kotlin.multiplatform")
+                        val suiteMultiplatform = plugins.hasPlugin("io.github.thomaskioko.gradle.plugins.multiplatform")
+                        doLast {
+                            println(
+                                "platform:kotlinMultiplatform=${'$'}kotlinMultiplatform:suiteMultiplatform=${'$'}suiteMultiplatform" +
+                                    ":android=${'$'}android:metro=${'$'}metro",
+                            )
+                        }
+                    }
+                    """.trimIndent(),
+                ),
+            ),
+        )
+
+        val build = project.runner("${layer.path}:platformApplied", layer.task).build()
+
+        assertTrue(
+            "Expected ${layer.expectedPlatform}, got:\n${build.output}",
+            build.output.contains(layer.expectedPlatform),
+        )
+    }
+
+    private fun assertFailsOnPresenter(layer: Layer, message: String) {
+        val project = fixture(buildFiles = mapOf(PRESENTER to layer.buildFile("")))
+
+        val build = project.runner("$PRESENTER:help").buildAndFail()
+
+        assertTrue("Expected the layer message, got:\n${build.output}", build.output.contains(message))
+    }
+
+    private fun assertConfigurationCache(layer: Layer) {
+        val project = fixture(buildFiles = mapOf(layer.path to layer.buildFile("")))
+        val arguments = arrayOf(layer.task, "-Pscaffold.${layer.type}.api=:navigation:api", "--configuration-cache")
+
+        val first = project.runner(*arguments).build()
+        val second = project.runner(*arguments).build()
+
+        assertEquals(declared(first), declared(second))
+        assertTrue("Expected a reused cache, got:\n${second.output}", second.output.contains("Reusing configuration cache."))
+    }
+
     private fun fixture(
         navBody: String = "",
         presenterBuildFile: String = JVM_BUILD_FILE,
         uiBuildFile: String = JVM_BUILD_FILE,
+        buildFiles: Map<String, String> = emptyMap(),
     ): FixtureProject {
         val project = Fixtures.extract("module-types", tempFolder.newFolder("project"))
         ALL_MODULES.forEach { path ->
             val directory = File(project.rootDir, path.removePrefix(":").replace(":", "/"))
             directory.mkdirs()
             File(directory, "build.gradle.kts").writeText(
-                when (path) {
+                buildFiles[path] ?: when (path) {
                     NAV -> navBuildFile(navBody)
                     PRESENTER -> presenterBuildFile
                     UI -> uiBuildFile
@@ -529,6 +664,8 @@ class ModuleTypesFunctionalTest {
     private fun presenterBuildFile(body: String): String = typeBuildFile("presenter", PRESENTER_CONFIGURATIONS, body)
 
     private fun uiBuildFile(body: String): String = typeBuildFile("ui", UI_CONFIGURATIONS, body)
+
+    private fun Layer.buildFile(body: String): String = typeBuildFile(type, KMP_CONFIGURATIONS, body)
 
     private fun typeBuildFile(type: String, configurations: List<String>, body: String): String = """
         import org.gradle.api.artifacts.ProjectDependency
@@ -559,6 +696,16 @@ class ModuleTypesFunctionalTest {
 
     private fun expected(setup: List<String>, vararg lines: String): List<String> = (setup + lines).sorted()
 
+    private class Layer(
+        val type: String,
+        val path: String,
+        val library: String,
+        val setup: List<String>,
+        val expectedPlatform: String,
+    ) {
+        val task = "$path:declaredDependencies"
+    }
+
     private companion object {
         const val NAV = ":features:home:nav"
         const val PRESENTER = ":features:x:presenter"
@@ -570,6 +717,8 @@ class ModuleTypesFunctionalTest {
         const val NAV_TASK = "$NAV:declaredDependencies"
         const val PRESENTER_TASK = "$PRESENTER:declaredDependencies"
         const val UI_TASK = "$UI:declaredDependencies"
+        const val DOMAIN = ":domain:foo"
+        const val FEATURE_DOMAIN = ":features:home:domain"
         val KMP_CONFIGURATIONS = listOf("commonMainApi", "commonMainImplementation", "commonTestImplementation")
         val PRESENTER_CONFIGURATIONS = KMP_CONFIGURATIONS + "kspCommonMainMetadata"
         val UI_CONFIGURATIONS = listOf("api", "implementation", "testImplementation", "testRuntimeOnly", "ksp")
@@ -588,7 +737,14 @@ class ModuleTypesFunctionalTest {
             "testImplementation:org.robolectric:robolectric",
             "testRuntimeOnly:io.github.takahirom.roborazzi:roborazzi",
         )
+        val DOMAIN_LAYER = Layer(
+            "domain",
+            DOMAIN,
+            "domain",
+            listOf("commonMainImplementation$METRO_RUNTIME"),
+            "platform:kotlinMultiplatform=true:suiteMultiplatform=true:android=true:metro=true",
+        )
         const val JVM_BUILD_FILE = "plugins {\n    id(\"io.github.thomaskioko.gradle.plugins.jvm\")\n}\n"
-        val ALL_MODULES = listOf(NAV, PRESENTER, UI, ":navigation:api", ":core:base", ":core:extra")
+        val ALL_MODULES = listOf(NAV, PRESENTER, UI, ":navigation:api", ":core:base", ":core:extra", DOMAIN, FEATURE_DOMAIN)
     }
 }
