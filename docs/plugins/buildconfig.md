@@ -33,6 +33,11 @@ The three literal helpers write into `stringFields`, `booleanFields` and `intFie
 read and set those directly, which helps if you generate constants in a loop instead of naming
 them one at a time.
 
+`buildConfigField` writes its value into `stringFields` too. To tell a secret from a literal, read
+`secretFieldNames`: the names of every `buildConfigField`, with or without a value, and never a
+value. A tool that exports the build model, such as a generator of Bazel files, uses it to keep
+secret values out of the files it writes.
+
 The generated file is added to `commonMain`, and every Kotlin compilation waits for it. You don't
 have to order anything by hand.
 

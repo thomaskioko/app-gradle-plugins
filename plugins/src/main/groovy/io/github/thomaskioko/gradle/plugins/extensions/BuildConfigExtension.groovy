@@ -20,6 +20,7 @@ import org.gradle.api.provider.ListProperty
 import org.gradle.api.provider.MapProperty
 import org.gradle.api.provider.Property
 import org.gradle.api.provider.Provider
+import org.gradle.api.provider.SetProperty
 
 /**
  * Configures the generated {@code BuildConfig} class produced by the {@code buildconfig} plugin.
@@ -47,6 +48,8 @@ abstract class BuildConfigExtension {
 
     private final ListProperty<String> missingKeys
 
+    private final SetProperty<String> secretFieldNames
+
     private Properties localProperties
 
     /**
@@ -61,6 +64,7 @@ abstract class BuildConfigExtension {
         getBooleanFields().convention(Collections.<String, Boolean>emptyMap())
         getIntFields().convention(Collections.<String, Integer>emptyMap())
         missingKeys = project.objects.listProperty(String).convention(Collections.<String>emptyList())
+        secretFieldNames = project.objects.setProperty(String).convention(Collections.<String>emptySet())
     }
 
     /**
@@ -95,6 +99,19 @@ abstract class BuildConfigExtension {
     @InternalPluginApi
     final Provider<List<String>> getMissingKeys() {
         return missingKeys.map((List<String> keys) -> keys)
+    }
+
+    /**
+     * Names of every {@link #buildConfigField} entry, with or without a value. Each name stays in the
+     * set after it is given, also when a later call writes a literal under the same name.
+     * {@link #stringField} adds no name, even when an environment variable has the same name. The
+     * set holds names only, never values, so a tool that reads the build model, such as an export to
+     * another build system, can tell a secret from a literal.
+     *
+     * @return a read-only view of the names.
+     */
+    final Provider<Set<String>> getSecretFieldNames() {
+        return secretFieldNames.map((Set<String> names) -> names)
     }
 
     /**
@@ -179,6 +196,7 @@ abstract class BuildConfigExtension {
      *   and is not set as an environment variable.
      */
     final void buildConfigField(String name) {
+        secretFieldNames.add(name)
         String localValue = loadLocalProperties().getProperty(name)
         if (localValue != null) {
             getStringFields().put(name, localValue)
