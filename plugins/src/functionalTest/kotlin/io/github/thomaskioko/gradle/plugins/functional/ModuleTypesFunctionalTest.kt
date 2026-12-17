@@ -383,6 +383,121 @@ class ModuleTypesFunctionalTest {
         assertTrue("Expected a reused cache, got:\n${second.output}", second.output.contains("Reusing configuration cache."))
     }
 
+    @Test
+    fun `should add each path of the property to api implementation and testImplementation given a ui module`() {
+        val project = fixture(uiBuildFile = uiBuildFile(""))
+
+        val build = project.runner(
+            UI_TASK,
+            "-Pscaffold.ui.api=:navigation:api",
+            "-Pscaffold.ui.implementation=:core:base",
+            "-Pscaffold.ui.test=:core:extra",
+        ).build()
+
+        assertEquals(
+            expected(
+                UI_SETUP,
+                "api:project :navigation:api",
+                "api:com.example.fixture:ui-api-library",
+                "implementation:project :core:base",
+                "implementation:com.example.fixture:ui-implementation-library",
+                "testImplementation:project :core:extra",
+                "testImplementation:com.example.fixture:ui-test-library",
+            ),
+            declared(build),
+        )
+    }
+
+    @Test
+    fun `should add only the bundles given a ui module and no property`() {
+        val project = fixture(uiBuildFile = uiBuildFile(""))
+
+        val build = project.runner(UI_TASK).build()
+
+        assertEquals(
+            expected(
+                UI_SETUP,
+                "api:com.example.fixture:ui-api-library",
+                "implementation:com.example.fixture:ui-implementation-library",
+                "testImplementation:com.example.fixture:ui-test-library",
+            ),
+            declared(build),
+        )
+    }
+
+    @Test
+    fun `should keep the dependencies of the module given a ui module that adds its own`() {
+        val project = fixture(
+            uiBuildFile = uiBuildFile(
+                """
+                dependencies {
+                    add("implementation", project(":core:extra"))
+                    add("api", project(":navigation:api"))
+                }
+                """.trimIndent(),
+            ),
+        )
+
+        val build = project.runner(UI_TASK, "-Pscaffold.ui.api=:navigation:api,:core:base").build()
+
+        val declared = declared(build)
+        assertTrue(declared.contains("implementation:project :core:extra"))
+        assertTrue(declared.contains("api:project :core:base"))
+        assertTrue(declared.contains("api:project :navigation:api"))
+        assertTrue(declared.contains("api:com.example.fixture:ui-api-library"))
+    }
+
+    @Test
+    fun `should apply the codegen the compose compiler and roborazzi given a ui module`() {
+        val project = fixture(
+            uiBuildFile = uiBuildFile(
+                """
+                tasks.register("uiSetupApplied") {
+                    val applied = listOf(
+                        "dev.zacsweers.metro",
+                        "com.google.devtools.ksp",
+                        "org.jetbrains.kotlin.plugin.compose",
+                        "io.github.takahirom.roborazzi",
+                    ).map { plugins.hasPlugin(it) }
+                    doLast { println("ui-setup:${'$'}applied") }
+                }
+                """.trimIndent(),
+            ),
+        )
+
+        val build = project.runner("$UI:uiSetupApplied", UI_TASK).build()
+
+        assertTrue("Expected Metro, KSP, Compose and Roborazzi, got:\n${build.output}", build.output.contains("ui-setup:[true, true, true, true]"))
+        val declared = declared(build)
+        assertTrue("Expected the codegen annotations, got:\n$declared", declared.contains("implementation$CODEGEN_ANNOTATIONS"))
+        assertTrue("Expected the processor on ksp, got:\n$declared", declared.contains("ksp$CODEGEN_PROCESSOR"))
+        assertTrue("Expected the Roborazzi test dependencies, got:\n$declared", declared.containsAll(UI_SETUP.filter { it.startsWith("test") }))
+    }
+
+    @Test
+    fun `should fail naming the plugin and the path given a presenter module that applies the ui plugin`() {
+        val project = fixture(presenterBuildFile = uiBuildFile(""))
+
+        val build = project.runner("$PRESENTER:help").buildAndFail()
+
+        assertTrue(
+            "Expected the layer message, got:\n${build.output}",
+            build.output.contains("The ui plugin applies only to a module whose path ends in ':ui', and $PRESENTER does not."),
+        )
+    }
+
+    @Test
+    fun `should reuse the configuration cache given a second run of a ui module`() {
+        val project = fixture(uiBuildFile = uiBuildFile(""))
+        val arguments = arrayOf(UI_TASK, "-Pscaffold.ui.api=:navigation:api", "--configuration-cache")
+
+        val first = project.runner(*arguments).build()
+        val second = project.runner(*arguments).build()
+
+        assertEquals(declared(first), declared(second))
+        assertTrue("Expected a reused cache, got:\n${second.output}", second.output.contains("Reusing configuration cache."))
+    }
+
     private fun fixture(
         navBody: String = "",
         presenterBuildFile: String = JVM_BUILD_FILE,
@@ -412,6 +527,8 @@ class ModuleTypesFunctionalTest {
     private fun navBuildFile(body: String): String = typeBuildFile("nav", KMP_CONFIGURATIONS, body)
 
     private fun presenterBuildFile(body: String): String = typeBuildFile("presenter", PRESENTER_CONFIGURATIONS, body)
+
+    private fun uiBuildFile(body: String): String = typeBuildFile("ui", UI_CONFIGURATIONS, body)
 
     private fun typeBuildFile(type: String, configurations: List<String>, body: String): String = """
         import org.gradle.api.artifacts.ProjectDependency
@@ -452,13 +569,24 @@ class ModuleTypesFunctionalTest {
         const val UI = ":features:home:ui"
         const val NAV_TASK = "$NAV:declaredDependencies"
         const val PRESENTER_TASK = "$PRESENTER:declaredDependencies"
+        const val UI_TASK = "$UI:declaredDependencies"
         val KMP_CONFIGURATIONS = listOf("commonMainApi", "commonMainImplementation", "commonTestImplementation")
         val PRESENTER_CONFIGURATIONS = KMP_CONFIGURATIONS + "kspCommonMainMetadata"
+        val UI_CONFIGURATIONS = listOf("api", "implementation", "testImplementation", "testRuntimeOnly", "ksp")
         val NAV_SETUP = listOf("commonMainImplementation$SERIALIZATION_CORE")
         val PRESENTER_SETUP = listOf(
             "commonMainImplementation$METRO_RUNTIME",
             "commonMainImplementation$CODEGEN_ANNOTATIONS",
             "kspCommonMainMetadata$CODEGEN_PROCESSOR",
+        )
+        val UI_SETUP = listOf(
+            "api:org.jetbrains.kotlin:kotlin-stdlib",
+            "implementation$METRO_RUNTIME",
+            "implementation$CODEGEN_ANNOTATIONS",
+            "ksp$CODEGEN_PROCESSOR",
+            "testImplementation:androidx.compose.ui:ui-test-junit4",
+            "testImplementation:org.robolectric:robolectric",
+            "testRuntimeOnly:io.github.takahirom.roborazzi:roborazzi",
         )
         const val JVM_BUILD_FILE = "plugins {\n    id(\"io.github.thomaskioko.gradle.plugins.jvm\")\n}\n"
         val ALL_MODULES = listOf(NAV, PRESENTER, UI, ":navigation:api", ":core:base", ":core:extra")

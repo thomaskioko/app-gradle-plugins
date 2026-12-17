@@ -18,9 +18,15 @@ fixture-test = { module = "com.example.fixture:test-library", version = "1.0" }
 fixture-presenter-api = { module = "com.example.fixture:presenter-api-library", version = "1.0" }
 fixture-presenter-implementation = { module = "com.example.fixture:presenter-implementation-library", version = "1.0" }
 fixture-presenter-test = { module = "com.example.fixture:presenter-test-library", version = "1.0" }
+fixture-ui-api = { module = "com.example.fixture:ui-api-library", version = "1.0" }
+fixture-ui-implementation = { module = "com.example.fixture:ui-implementation-library", version = "1.0" }
+fixture-ui-test = { module = "com.example.fixture:ui-test-library", version = "1.0" }
 metro-runtime = { module = "dev.zacsweers.metro:runtime", version.ref = "metro" }
 codegen-annotations = { module = "com.example.codegen:annotations", version = "1.0" }
 codegen-processor = { module = "com.example.codegen:processor", version = "1.0" }
+androidx-compose-ui-test = { module = "androidx.compose.ui:ui-test-junit4", version = "1.9.0" }
+robolectric = { module = "org.robolectric:robolectric", version = "4.16" }
+roborazzi = { module = "io.github.takahirom.roborazzi:roborazzi", version = "1.74.0" }
 
 [bundles]
 scaffold-nav-api = ["fixture-api"]
@@ -29,3 +35,6 @@ scaffold-nav-test = ["fixture-test"]
 scaffold-presenter-api = ["fixture-presenter-api"]
 scaffold-presenter-implementation = ["fixture-presenter-implementation"]
 scaffold-presenter-test = ["fixture-presenter-test"]
+scaffold-ui-api = ["fixture-ui-api"]
+scaffold-ui-implementation = ["fixture-ui-implementation"]
+scaffold-ui-test = ["fixture-ui-test"]

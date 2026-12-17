@@ -15,11 +15,16 @@
  */
 package io.github.thomaskioko.gradle.plugins.setup
 
+import com.autonomousapps.DependencyAnalysisSubExtension
+import com.autonomousapps.extension.Issue
+import com.autonomousapps.extension.ProjectIssueHandler
+import io.github.thomaskioko.gradle.plugins.AndroidPlugin
 import io.github.thomaskioko.gradle.plugins.utils.GradlePropertiesExtensions
 import io.github.thomaskioko.gradle.plugins.utils.VersionCatalog
 import org.gradle.api.GradleException
 import org.gradle.api.Project
 import org.gradle.api.artifacts.ExternalModuleDependencyBundle
+import org.gradle.api.artifacts.MinimalExternalModuleDependency
 import org.gradle.api.provider.Provider
 
 /**
@@ -35,6 +40,12 @@ final class ModuleTypeSetup {
         ['api', 'commonMainApi'],
         ['implementation', 'commonMainImplementation'],
         ['test', 'commonTestImplementation'],
+    ]
+
+    private static final List<List<String>> ANDROID_SCOPES = [
+        ['api', 'api'],
+        ['implementation', 'implementation'],
+        ['test', 'testImplementation'],
     ]
 
     private ModuleTypeSetup() {
@@ -56,8 +67,11 @@ final class ModuleTypeSetup {
     }
 
     /**
-     * Adds the dependencies that the consumer names for the type to the Kotlin Multiplatform
-     * configurations of the module.
+     * Adds the dependencies that the consumer names for the type to the configurations of the
+     * module: {@code commonMainApi}, {@code commonMainImplementation} and
+     * {@code commonTestImplementation} for a Kotlin Multiplatform module, and {@code api},
+     * {@code implementation} and {@code testImplementation} for a module that applies the Android
+     * plugin.
      *
      * <p>For each scope, {@code scaffold.{type}.{scope}} holds project paths separated by commas, and
      * the {@code scaffold-{type}-{scope}} bundle of the {@code libs} catalog holds libraries. The
@@ -71,7 +85,8 @@ final class ModuleTypeSetup {
      * @throws GradleException when an entry of a property does not start with {@code :}.
      */
     static void addDefaults(Project project, String type) {
-        KMP_SCOPES.each { List<String> scope ->
+        List<List<String>> scopes = project.plugins.hasPlugin(AndroidPlugin) ? ANDROID_SCOPES : KMP_SCOPES
+        scopes.each { List<String> scope ->
             String property = "scaffold.${type}.${scope[0]}"
             projectPaths(project, property).each { String path ->
                 project.dependencies.addProvider(scope[1], project.provider { project.dependencies.project([path: path]) })
@@ -79,6 +94,45 @@ final class ModuleTypeSetup {
             Provider<ExternalModuleDependencyBundle> bundle = VersionCatalog.getBundleDependenciesOrNull(project, "scaffold-${type}-${scope[0]}")
             VersionCatalog.addIfNotNull(project.dependencies, scope[1], bundle)
         }
+    }
+
+    /**
+     * Keeps the defaults of the given scopes out of the unused and the runtime-only advice of the
+     * dependency analysis of the module, so that a module of the type that does not use one of them
+     * needs no list of its own. An excluded library is excluded in every configuration of the
+     * module. The
+     * defaults are the paths in {@code scaffold.{type}.{scope}}, the libraries of the
+     * {@code scaffold-{type}-{scope}} bundles, and the {@code extras} libraries of the {@code libs}
+     * catalog. A missing property, bundle or library excludes nothing.
+     *
+     * @param project the module that applies the type plugin.
+     * @param type the module type.
+     * @param scopes the scopes to exclude: {@code api}, {@code implementation} or {@code test}.
+     * @param extras the catalog names of the libraries that the type plugin adds itself.
+     */
+    static void excludeFromUnusedReport(Project project, String type, List<String> scopes, List<String> extras) {
+        List<String> excluded = []
+        scopes.each { String scope ->
+            excluded.addAll(projectPaths(project, "scaffold.${type}.${scope}"))
+            Provider<ExternalModuleDependencyBundle> bundle = VersionCatalog.getBundleDependenciesOrNull(project, "scaffold-${type}-${scope}")
+            bundle?.get()?.each { MinimalExternalModuleDependency library -> excluded.add(library.module.toString()) }
+        }
+        extras.each { String name ->
+            Provider<MinimalExternalModuleDependency> library = VersionCatalog.getDependencyOrNull(project, name)
+            if (library != null) {
+                excluded.add(library.get().module.toString())
+            }
+        }
+        if (excluded.isEmpty()) {
+            return
+        }
+        String[] identifiers = excluded.toArray(new String[0])
+        project.extensions.configure(DependencyAnalysisSubExtension, (DependencyAnalysisSubExtension analysis) -> {
+            analysis.issues((ProjectIssueHandler issues) -> {
+                issues.onUnusedDependencies((Issue issue) -> { issue.exclude(identifiers) })
+                issues.onRuntimeOnly((Issue issue) -> { issue.exclude(identifiers) })
+            })
+        })
     }
 
     private static List<String> projectPaths(Project project, String property) {
