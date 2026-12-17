@@ -35,14 +35,15 @@ class ModuleTypesFunctionalTest {
         val build = project.runner(NAV_TASK, "-Pscaffold.nav.api=:navigation:api,:core:base").build()
 
         assertEquals(
-            listOf(
+            expected(
+                NAV_SETUP,
                 "commonMainApi:project :navigation:api",
                 "commonMainApi:project :core:base",
                 "commonMainApi:com.example.fixture:api-library",
                 "commonMainImplementation:com.example.fixture:implementation-library",
                 "commonTestImplementation:com.example.fixture:test-library",
-            ).sorted(),
-            declared(build).sorted(),
+            ),
+            declared(build),
         )
     }
 
@@ -61,13 +62,13 @@ class ModuleTypesFunctionalTest {
     }
 
     @Test
-    fun `should add nothing given no property and no bundle`() {
+    fun `should add only the serialization runtime given no property and no bundle`() {
         val project = fixture()
         project.removeBundles()
 
         val build = project.runner(NAV_TASK).build()
 
-        assertEquals(emptyList<String>(), declared(build))
+        assertEquals(expected(NAV_SETUP), declared(build))
     }
 
     @Test
@@ -77,7 +78,8 @@ class ModuleTypesFunctionalTest {
         val build = project.runner(NAV_TASK).build()
 
         assertEquals(
-            listOf(
+            expected(
+                NAV_SETUP,
                 "commonMainApi:com.example.fixture:api-library",
                 "commonMainImplementation:com.example.fixture:implementation-library",
                 "commonTestImplementation:com.example.fixture:test-library",
@@ -93,7 +95,7 @@ class ModuleTypesFunctionalTest {
 
         val build = project.runner(NAV_TASK, "-Pscaffold.nav.api=:navigation:api").build()
 
-        assertEquals(listOf("commonMainApi:project :navigation:api"), declared(build))
+        assertEquals(expected(NAV_SETUP, "commonMainApi:project :navigation:api"), declared(build))
     }
 
     @Test
@@ -104,7 +106,7 @@ class ModuleTypesFunctionalTest {
         listOf("", "   ", " , ,").forEach { blank ->
             val build = project.runner(NAV_TASK, "-Pscaffold.nav.api=$blank").build()
 
-            assertEquals("Expected nothing for '$blank'", emptyList<String>(), declared(build))
+            assertEquals("Expected only the serialization runtime for '$blank'", expected(NAV_SETUP), declared(build))
         }
     }
 
@@ -116,7 +118,7 @@ class ModuleTypesFunctionalTest {
         val build = project.runner(NAV_TASK, "-Pscaffold.nav.api= :navigation:api , ,:core:base ,").build()
 
         assertEquals(
-            listOf("commonMainApi:project :navigation:api", "commonMainApi:project :core:base"),
+            expected(NAV_SETUP, "commonMainApi:project :navigation:api", "commonMainApi:project :core:base"),
             declared(build),
         )
     }
@@ -128,7 +130,7 @@ class ModuleTypesFunctionalTest {
 
         val build = project.runner(NAV_TASK, "-Pscaffold.nav.api=:features:home:nav,:navigation:api").build()
 
-        assertEquals(listOf("commonMainApi:project :navigation:api"), declared(build))
+        assertEquals(expected(NAV_SETUP, "commonMainApi:project :navigation:api"), declared(build))
     }
 
     @Test
@@ -280,7 +282,112 @@ class ModuleTypesFunctionalTest {
         assertTrue("Expected a reused cache, got:\n${second.output}", second.output.contains("Reusing configuration cache."))
     }
 
-    private fun fixture(navBody: String = "", presenterBuildFile: String = JVM_BUILD_FILE): FixtureProject {
+    @Test
+    fun `should add each path of the api property and each bundle given a presenter module`() {
+        val project = fixture(presenterBuildFile = presenterBuildFile(""))
+
+        val build = project.runner(PRESENTER_TASK, "-Pscaffold.presenter.api=:navigation:api,:core:base").build()
+
+        assertEquals(
+            expected(
+                PRESENTER_SETUP,
+                "commonMainApi:project :navigation:api",
+                "commonMainApi:project :core:base",
+                "commonMainApi:com.example.fixture:presenter-api-library",
+                "commonMainImplementation:com.example.fixture:presenter-implementation-library",
+                "commonTestImplementation:com.example.fixture:presenter-test-library",
+            ),
+            declared(build),
+        )
+    }
+
+    @Test
+    fun `should add each path of the implementation and test properties given a presenter module`() {
+        val project = fixture(presenterBuildFile = presenterBuildFile(""))
+
+        val build = project.runner(
+            PRESENTER_TASK,
+            "-Pscaffold.presenter.implementation=:core:base",
+            "-Pscaffold.presenter.test=:core:extra",
+        ).build()
+
+        assertTrue(declared(build).contains("commonMainImplementation:project :core:base"))
+        assertTrue(declared(build).contains("commonTestImplementation:project :core:extra"))
+    }
+
+    @Test
+    fun `should keep the dependencies of the module given a presenter module that adds its own`() {
+        val project = fixture(
+            presenterBuildFile = presenterBuildFile(
+                """
+                dependencies {
+                    add("commonMainImplementation", project(":core:extra"))
+                    add("commonMainApi", project(":navigation:api"))
+                }
+                """.trimIndent(),
+            ),
+        )
+
+        val build = project.runner(PRESENTER_TASK, "-Pscaffold.presenter.api=:navigation:api,:core:base").build()
+
+        val declared = declared(build)
+        assertTrue(declared.contains("commonMainImplementation:project :core:extra"))
+        assertTrue(declared.contains("commonMainApi:project :core:base"))
+        assertTrue(declared.contains("commonMainApi:project :navigation:api"))
+        assertTrue(declared.contains("commonMainApi:com.example.fixture:presenter-api-library"))
+    }
+
+    @Test
+    fun `should apply the codegen given a presenter module`() {
+        val project = fixture(
+            presenterBuildFile = presenterBuildFile(
+                """
+                tasks.register("codegenApplied") {
+                    val metro = plugins.hasPlugin("dev.zacsweers.metro")
+                    val ksp = plugins.hasPlugin("com.google.devtools.ksp")
+                    doLast { println("codegen:${'$'}metro:${'$'}ksp") }
+                }
+                """.trimIndent(),
+            ),
+        )
+
+        val build = project.runner("$PRESENTER:codegenApplied", PRESENTER_TASK).build()
+
+        assertTrue("Expected Metro and KSP, got:\n${build.output}", build.output.contains("codegen:true:true"))
+        val declared = declared(build)
+        assertTrue("Expected the codegen annotations, got:\n$declared", declared.contains("commonMainImplementation$CODEGEN_ANNOTATIONS"))
+        assertTrue("Expected the processor on the metadata run, got:\n$declared", declared.contains("kspCommonMainMetadata$CODEGEN_PROCESSOR"))
+    }
+
+    @Test
+    fun `should fail naming the plugin and the path given a ui module that applies the presenter plugin`() {
+        val project = fixture(uiBuildFile = presenterBuildFile(""))
+
+        val build = project.runner("$UI:help").buildAndFail()
+
+        assertTrue(
+            "Expected the layer message, got:\n${build.output}",
+            build.output.contains("The presenter plugin applies only to a module whose path ends in ':presenter', and $UI does not."),
+        )
+    }
+
+    @Test
+    fun `should reuse the configuration cache given a second run of a presenter module`() {
+        val project = fixture(presenterBuildFile = presenterBuildFile(""))
+        val arguments = arrayOf(PRESENTER_TASK, "-Pscaffold.presenter.api=:navigation:api", "--configuration-cache")
+
+        val first = project.runner(*arguments).build()
+        val second = project.runner(*arguments).build()
+
+        assertEquals(declared(first), declared(second))
+        assertTrue("Expected a reused cache, got:\n${second.output}", second.output.contains("Reusing configuration cache."))
+    }
+
+    private fun fixture(
+        navBody: String = "",
+        presenterBuildFile: String = JVM_BUILD_FILE,
+        uiBuildFile: String = JVM_BUILD_FILE,
+    ): FixtureProject {
         val project = Fixtures.extract("module-types", tempFolder.newFolder("project"))
         ALL_MODULES.forEach { path ->
             val directory = File(project.rootDir, path.removePrefix(":").replace(":", "/"))
@@ -289,6 +396,7 @@ class ModuleTypesFunctionalTest {
                 when (path) {
                     NAV -> navBuildFile(navBody)
                     PRESENTER -> presenterBuildFile
+                    UI -> uiBuildFile
                     else -> JVM_BUILD_FILE
                 },
             )
@@ -301,17 +409,21 @@ class ModuleTypesFunctionalTest {
         catalog.writeText(catalog.readText().substringBefore("[bundles]"))
     }
 
-    private fun navBuildFile(body: String): String = """
+    private fun navBuildFile(body: String): String = typeBuildFile("nav", KMP_CONFIGURATIONS, body)
+
+    private fun presenterBuildFile(body: String): String = typeBuildFile("presenter", PRESENTER_CONFIGURATIONS, body)
+
+    private fun typeBuildFile(type: String, configurations: List<String>, body: String): String = """
         import org.gradle.api.artifacts.ProjectDependency
 
         plugins {
-            id("io.github.thomaskioko.gradle.plugins.nav")
+            id("io.github.thomaskioko.gradle.plugins.$type")
         }
 
         $body
 
         tasks.register("declaredDependencies") {
-            val declared = listOf("commonMainApi", "commonMainImplementation", "commonTestImplementation").flatMap { name ->
+            val declared = listOf(${configurations.joinToString { "\"$it\"" }}).flatMap { name ->
                 configurations.getByName(name).dependencies.map { dependency ->
                     val coordinates = if (dependency is ProjectDependency) "project ${'$'}{dependency.path}" else "${'$'}{dependency.group}:${'$'}{dependency.name}"
                     "declared:${'$'}name:${'$'}coordinates"
@@ -323,15 +435,32 @@ class ModuleTypesFunctionalTest {
 
     private fun declared(build: BuildResult): List<String> =
         build.output.lines()
-            .filter { it.startsWith("declared:") && !it.endsWith(SERIALIZATION_CORE) }
+            .filter { it.startsWith("declared:") }
             .map { it.removePrefix("declared:") }
+            .distinct()
+            .sorted()
+
+    private fun expected(setup: List<String>, vararg lines: String): List<String> = (setup + lines).sorted()
 
     private companion object {
         const val NAV = ":features:home:nav"
         const val PRESENTER = ":features:x:presenter"
         const val SERIALIZATION_CORE = ":org.jetbrains.kotlinx:kotlinx-serialization-core"
+        const val METRO_RUNTIME = ":dev.zacsweers.metro:runtime"
+        const val CODEGEN_ANNOTATIONS = ":com.example.codegen:annotations"
+        const val CODEGEN_PROCESSOR = ":com.example.codegen:processor"
+        const val UI = ":features:home:ui"
         const val NAV_TASK = "$NAV:declaredDependencies"
+        const val PRESENTER_TASK = "$PRESENTER:declaredDependencies"
+        val KMP_CONFIGURATIONS = listOf("commonMainApi", "commonMainImplementation", "commonTestImplementation")
+        val PRESENTER_CONFIGURATIONS = KMP_CONFIGURATIONS + "kspCommonMainMetadata"
+        val NAV_SETUP = listOf("commonMainImplementation$SERIALIZATION_CORE")
+        val PRESENTER_SETUP = listOf(
+            "commonMainImplementation$METRO_RUNTIME",
+            "commonMainImplementation$CODEGEN_ANNOTATIONS",
+            "kspCommonMainMetadata$CODEGEN_PROCESSOR",
+        )
         const val JVM_BUILD_FILE = "plugins {\n    id(\"io.github.thomaskioko.gradle.plugins.jvm\")\n}\n"
-        val ALL_MODULES = listOf(NAV, PRESENTER, ":navigation:api", ":core:base", ":core:extra")
+        val ALL_MODULES = listOf(NAV, PRESENTER, UI, ":navigation:api", ":core:base", ":core:extra")
     }
 }

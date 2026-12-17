@@ -21,6 +21,7 @@ rootProject.name = "fixture-module-types"
 
 include(":features:home:nav")
 include(":features:x:presenter")
+include(":features:home:ui")
 include(":navigation:api")
 include(":core:base")
 include(":core:extra")
