@@ -96,6 +96,21 @@ final class ModuleTypeSetup {
     }
 
     /**
+     * Adds the {@code api} module next to this module to {@code commonMainApi}, when the file
+     * {@code ../api/build.gradle.kts} exists. The sibling path is the path of the module with its last
+     * segment replaced by {@code api}. The method reads only that file and no other project.
+     *
+     * @param project the {@code implementation} module.
+     */
+    static void addSiblingApi(Project project) {
+        if (!new File(project.projectDir.parentFile, 'api/build.gradle.kts').isFile()) {
+            return
+        }
+        String path = project.path.substring(0, project.path.lastIndexOf(':')) + ':api'
+        project.dependencies.addProvider('commonMainApi', project.provider { project.dependencies.project([path: path]) })
+    }
+
+    /**
      * Adds the dependencies that the consumer names for the type to the configurations of the
      * module: {@code commonMainApi}, {@code commonMainImplementation} and
      * {@code commonTestImplementation} for a Kotlin Multiplatform module, and {@code api},
