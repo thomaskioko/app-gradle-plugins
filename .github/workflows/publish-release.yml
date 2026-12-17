@@ -31,11 +31,10 @@ jobs:
           VERSION=${GITHUB_REF_NAME#v}
           echo "VERSION_NAME=$VERSION" >> $GITHUB_ENV
 
-      - name: Extract release notes from CHANGELOG
-        run: |
-          echo "RELEASE_NOTES<<EOF" >> $GITHUB_ENV
-          echo "$(awk '/^## ${{ env.VERSION_NAME }}/{flag=1;next}/^## /{flag=0}flag' CHANGELOG.md)" >> $GITHUB_ENV
-          echo "EOF" >> $GITHUB_ENV
+      - name: Check that a draft release exists for the tag
+        run: gh release view "$GITHUB_REF_NAME" --json isDraft -q .isDraft | grep -qx true
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Publish to Maven Central
         run: |
@@ -59,4 +58,3 @@ jobs:
         uses: softprops/action-gh-release@v3
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
-          body: ${{ env.RELEASE_NOTES }}
