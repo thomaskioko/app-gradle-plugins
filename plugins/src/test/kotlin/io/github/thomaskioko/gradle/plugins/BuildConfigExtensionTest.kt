@@ -70,14 +70,16 @@ class BuildConfigExtensionTest {
     }
 
     @Test
-    fun `should not list a string field given an environment variable with its name`() {
+    fun `should list each secret field name and no string field given an environment variable with the string field name`() {
         val project = ProjectBuilder.builder().build()
+        project.rootDir.resolve("local.properties").writeText("TVMANIAC_TEST_KEY=abc123\n")
         val extension = buildConfig(project)
         val environmentName = System.getenv().keys.first()
 
+        extension.buildConfigField("TVMANIAC_TEST_KEY")
         extension.stringField(environmentName, "literal")
         extension.buildConfigField("TVMANIAC_MISSING_KEY")
 
-        assertEquals(setOf("TVMANIAC_MISSING_KEY"), extension.secretFieldNames.get())
+        assertEquals(setOf("TVMANIAC_TEST_KEY", "TVMANIAC_MISSING_KEY"), extension.secretFieldNames.get())
     }
 }

@@ -102,10 +102,11 @@ abstract class BuildConfigExtension {
     }
 
     /**
-     * Names of every {@link #buildConfigField} entry, with or without a value. A {@link #stringField}
-     * name is never in the set, even when an environment variable has the same name. The set holds
-     * names only, never values, so a tool that reads the build model, such as an export to another
-     * build system, can tell a secret from a literal.
+     * Names of every {@link #buildConfigField} entry, with or without a value. Each name stays in the
+     * set after it is given, also when a later call writes a literal under the same name.
+     * {@link #stringField} adds no name, even when an environment variable has the same name. The
+     * set holds names only, never values, so a tool that reads the build model, such as an export to
+     * another build system, can tell a secret from a literal.
      *
      * @return a read-only view of the names.
      */
