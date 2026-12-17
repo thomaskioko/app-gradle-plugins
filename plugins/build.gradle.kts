@@ -250,6 +250,11 @@ gradlePlugin {
         implementationClass = "io.github.thomaskioko.gradle.plugins.types.ApiPlugin"
     }
 
+    plugins.create("implementationPlugin") {
+        id = "io.github.thomaskioko.gradle.plugins.implementation"
+        implementationClass = "io.github.thomaskioko.gradle.plugins.types.ImplementationPlugin"
+    }
+
     plugins.create("basePlugin") {
         id = "io.github.thomaskioko.gradle.plugins.base"
         implementationClass = "io.github.thomaskioko.gradle.plugins.BasePlugin"
