@@ -196,6 +196,73 @@ class ModuleRulesFunctionalTest {
     }
 
     @Test
+    fun `should fail with rule 3 given an api module that uses a domain module`() {
+        val project = fixture(DATA_API to listOf(main(DOMAIN_THEME)))
+
+        val build = project.runner("$DATA_API:checkModuleRules").buildAndFail()
+
+        assertOutputContains(build.output, "$DATA_API (compileClasspath) -> $DOMAIN_THEME breaks rule 3")
+        assertOutputContains(build.output, "An api module uses no implementation, testing, presenter, nav, ui or domain module")
+    }
+
+    @Test
+    fun `should fail with rule 4 given a presenter module that uses the ui module of its own feature`() {
+        val project = fixture(PRESENTER to listOf(main(UI)))
+
+        val build = project.runner("$PRESENTER:checkModuleRules").buildAndFail()
+
+        assertOutputContains(build.output, "$PRESENTER (compileClasspath) -> $UI breaks rule 4")
+        assertOutputContains(build.output, "A presenter module uses no ui module, and no presenter module of another feature")
+    }
+
+    @Test
+    fun `should pass given a presenter module that uses a nav module`() {
+        val project = fixture(PRESENTER to listOf(main(NAV)))
+
+        val build = project.runner("$PRESENTER:checkModuleRules").build()
+
+        assertEquals(TaskOutcome.SUCCESS, build.task("$PRESENTER:checkModuleRules")?.outcome)
+    }
+
+    @Test
+    fun `should fail with rule 7 given a domain module that uses a presenter module`() {
+        val project = fixture(DOMAIN_THEME to listOf(main(PRESENTER)))
+
+        val build = project.runner("$DOMAIN_THEME:checkModuleRules").buildAndFail()
+
+        assertOutputContains(build.output, "$DOMAIN_THEME (compileClasspath) -> $PRESENTER breaks rule 7")
+        assertOutputContains(build.output, "A domain module uses no presenter, nav or ui module")
+    }
+
+    @Test
+    fun `should fail with rule 7 given a domain module that uses a nav module and a ui module`() {
+        val project = fixture(DOMAIN_THEME to listOf(main(NAV), main(UI)))
+
+        val build = project.runner("$DOMAIN_THEME:checkModuleRules").buildAndFail()
+
+        assertOutputContains(build.output, "$DOMAIN_THEME (compileClasspath) -> $NAV breaks rule 7")
+        assertOutputContains(build.output, "$DOMAIN_THEME (compileClasspath) -> $UI breaks rule 7")
+    }
+
+    @Test
+    fun `should pass given a domain module that uses an api module`() {
+        val project = fixture(DOMAIN_THEME to listOf(main(DATA_API)))
+
+        val build = project.runner("$DOMAIN_THEME:checkModuleRules").build()
+
+        assertEquals(TaskOutcome.SUCCESS, build.task("$DOMAIN_THEME:checkModuleRules")?.outcome)
+    }
+
+    @Test
+    fun `should pass given a domain module that uses a presenter module in a test source set`() {
+        val project = fixture(DOMAIN_THEME to listOf(test(PRESENTER)))
+
+        val build = project.runner("$DOMAIN_THEME:checkModuleRules").build()
+
+        assertEquals(TaskOutcome.SUCCESS, build.task("$DOMAIN_THEME:checkModuleRules")?.outcome)
+    }
+
+    @Test
     fun `should pass given an implementation module and a domain module that only another module brings in through api`() {
         val project = fixture(
             UI to listOf(main(KIT)),

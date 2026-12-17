@@ -31,7 +31,7 @@ import org.gradle.api.tasks.TaskAction
 import org.gradle.api.tasks.UntrackedTask
 
 /**
- * Gradle task that fails when a project module that a module depends on directly breaks one of six
+ * Gradle task that fails when a project module that a module depends on directly breaks one of seven
  * module rules. {@code BasePlugin} registers it as {@code checkModuleRules} in each module, and
  * {@code check} and {@code linuxTest} depend on it.
  *
@@ -45,16 +45,19 @@ import org.gradle.api.tasks.UntrackedTask
  *   <li>A {@code testing} module is used only from a test source set, by another {@code testing}
  *       module, or by an entry point.</li>
  *   <li>An {@code api} module uses no {@code implementation}, {@code testing}, {@code presenter},
- *       {@code nav} or {@code ui} module.</li>
- *   <li>A {@code presenter} module uses no {@code presenter} module of another feature.</li>
+ *       {@code nav} or {@code ui} module, and no module of the {@code domain} group.</li>
+ *   <li>A {@code presenter} module uses no {@code ui} module, and no {@code presenter} module of
+ *       another feature.</li>
  *   <li>A {@code ui} module uses no module of the {@code data}, {@code domain} or {@code api} group,
  *       and no {@code ui} module of another feature.</li>
  *   <li>A {@code nav} module uses no {@code presenter}, {@code ui} or {@code implementation}
  *       module.</li>
+ *   <li>A module of the {@code domain} group uses no {@code presenter}, {@code nav} or {@code ui}
+ *       module.</li>
  * </ol>
  *
- * <p>Rules 3 to 6 apply to main configurations only. An entry point skips rules 1 and 2 and keeps rules
- * 3 to 6. The task has no way to allow one dependency.</p>
+ * <p>Rules 3 to 7 apply to main configurations only. An entry point skips rules 1 and 2 and keeps rules
+ * 3 to 7. The task has no way to allow one dependency.</p>
  */
 @UntrackedTask(because = 'It has no output: it only passes or fails from the resolved graphs')
 abstract class CheckModuleRulesTask extends DefaultTask {
@@ -62,10 +65,11 @@ abstract class CheckModuleRulesTask extends DefaultTask {
     private static final List<String> RULES = List.of(
         'Only an entry point uses an implementation module.',
         'A testing module is used only from a test source set, by another testing module or by an entry point.',
-        'An api module uses no implementation, testing, presenter, nav or ui module.',
-        'A presenter module uses no presenter module of another feature.',
+        'An api module uses no implementation, testing, presenter, nav, ui or domain module.',
+        'A presenter module uses no ui module, and no presenter module of another feature.',
         'A ui module uses no data, domain or api module, and no ui module of another feature.',
         'A nav module uses no presenter, ui or implementation module.',
+        'A domain module uses no presenter, nav or ui module.',
     )
 
     private static final Set<String> API_FORBIDDEN_LAYERS = Set.of('implementation', 'testing', 'presenter', 'nav', 'ui')
@@ -73,6 +77,10 @@ abstract class CheckModuleRulesTask extends DefaultTask {
     private static final Set<String> UI_FORBIDDEN_GROUPS = Set.of('data', 'domain', 'api')
 
     private static final Set<String> NAV_FORBIDDEN_LAYERS = Set.of('presenter', 'ui', 'implementation')
+
+    private static final Set<String> DOMAIN_FORBIDDEN_LAYERS = Set.of('presenter', 'nav', 'ui')
+
+    private static final String DOMAIN_GROUP = 'domain'
 
     private static final String FEATURES_GROUP = 'features'
 
@@ -153,7 +161,7 @@ abstract class CheckModuleRulesTask extends DefaultTask {
      * @param to the path of the module that it depends on.
      * @param testConfiguration {@code true} when the dependency is in a test compile classpath.
      * @param entryPoint {@code true} when the module is an entry point, which skips rules 1 and 2.
-     * @return the rule numbers, from 1 to 6, in order. The list is empty when the dependency keeps every rule.
+     * @return the rule numbers, from 1 to 7, in order. The list is empty when the dependency keeps every rule.
      */
     static List<Integer> brokenRules(String from, String to, boolean testConfiguration, boolean entryPoint) {
         List<Integer> broken = new ArrayList<>()
@@ -176,10 +184,10 @@ abstract class CheckModuleRulesTask extends DefaultTask {
         if (testConfiguration) {
             return broken
         }
-        if (fromLayer == 'api' && API_FORBIDDEN_LAYERS.contains(toLayer)) {
+        if (fromLayer == 'api' && (API_FORBIDDEN_LAYERS.contains(toLayer) || groupOf(to) == DOMAIN_GROUP)) {
             broken.add(3)
         }
-        if (fromLayer == 'presenter' && toLayer == 'presenter' && otherFeature) {
+        if (fromLayer == 'presenter' && (toLayer == 'ui' || (toLayer == 'presenter' && otherFeature))) {
             broken.add(4)
         }
         if (fromLayer == 'ui' && (UI_FORBIDDEN_GROUPS.contains(groupOf(to)) || (toLayer == 'ui' && otherFeature))) {
@@ -187,6 +195,9 @@ abstract class CheckModuleRulesTask extends DefaultTask {
         }
         if (fromLayer == 'nav' && NAV_FORBIDDEN_LAYERS.contains(toLayer)) {
             broken.add(6)
+        }
+        if (groupOf(from) == DOMAIN_GROUP && DOMAIN_FORBIDDEN_LAYERS.contains(toLayer)) {
+            broken.add(7)
         }
         return broken
     }
