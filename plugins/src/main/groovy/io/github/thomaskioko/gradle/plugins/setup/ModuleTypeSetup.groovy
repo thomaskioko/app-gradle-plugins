@@ -19,6 +19,7 @@ import com.autonomousapps.DependencyAnalysisSubExtension
 import com.autonomousapps.extension.Issue
 import com.autonomousapps.extension.ProjectIssueHandler
 import io.github.thomaskioko.gradle.plugins.AndroidPlugin
+import io.github.thomaskioko.gradle.plugins.KotlinMultiplatformPlugin
 import io.github.thomaskioko.gradle.plugins.utils.GradlePropertiesExtensions
 import io.github.thomaskioko.gradle.plugins.utils.VersionCatalog
 import org.gradle.api.GradleException
@@ -64,6 +65,47 @@ final class ModuleTypeSetup {
         if (layer != type) {
             throw new GradleException("The ${type} plugin applies only to a module whose path ends in ':${type}', and ${project.path} does not.")
         }
+    }
+
+    /**
+     * Fails when the first segment of the module path is not the given group. It reads only the path
+     * of the module, so it runs before the platform plugin is applied.
+     *
+     * @param project the module that applies the type plugin.
+     * @param group the first segment of the path that the type plugin accepts.
+     * @throws GradleException when the path does not start with {@code :group}.
+     */
+    static void checkGroup(Project project, String group) {
+        String first = project.path.tokenize(':').find() ?: ''
+        if (first != group) {
+            throw new GradleException("The ${group} plugin applies only to a module whose path starts with ':${group}', and ${project.path} does not.")
+        }
+    }
+
+    /**
+     * Applies the multiplatform plugin without its Android target. The {@code api} and {@code testing}
+     * plugins use this method, so one change here decides whether those modules get an Android
+     * target.
+     *
+     * @param project the module that applies the type plugin.
+     */
+    static void applyMultiplatformWithoutAndroid(Project project) {
+        KotlinMultiplatformPlugin.applyTo(project, false)
+    }
+
+    /**
+     * Adds the {@code api} module next to this module to {@code commonMainApi}, when the file
+     * {@code ../api/build.gradle.kts} exists. The sibling path is the path of the module with its last
+     * segment replaced by {@code api}. The method reads only that file and no other project.
+     *
+     * @param project the {@code implementation} or {@code testing} module.
+     */
+    static void addSiblingApi(Project project) {
+        if (!new File(project.projectDir.parentFile, 'api/build.gradle.kts').isFile()) {
+            return
+        }
+        String path = project.path.substring(0, project.path.lastIndexOf(':')) + ':api'
+        project.dependencies.addProvider('commonMainApi', project.provider { project.dependencies.project([path: path]) })
     }
 
     /**

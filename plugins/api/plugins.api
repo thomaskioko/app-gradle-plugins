@@ -41,6 +41,7 @@ public abstract class io/github/thomaskioko/gradle/plugins/KotlinMultiplatformPl
 	public fun <init> ()V
 	public synthetic fun apply (Ljava/lang/Object;)V
 	public fun apply (Lorg/gradle/api/Project;)V
+	public static fun applyTo (Lorg/gradle/api/Project;Z)V
 }
 
 public final class io/github/thomaskioko/gradle/plugins/MetricsPlugin : org/gradle/api/Plugin {
@@ -172,6 +173,24 @@ public abstract interface class io/github/thomaskioko/gradle/plugins/extensions/
 	public abstract fun execute (Lorg/jetbrains/kotlin/gradle/plugin/mpp/KotlinNativeTarget;Lorg/jetbrains/kotlin/gradle/plugin/mpp/Framework;)V
 }
 
+public abstract class io/github/thomaskioko/gradle/plugins/types/ApiPlugin : org/gradle/api/Plugin {
+	public fun <init> ()V
+	public synthetic fun apply (Ljava/lang/Object;)V
+	public fun apply (Lorg/gradle/api/Project;)V
+}
+
+public abstract class io/github/thomaskioko/gradle/plugins/types/DomainPlugin : org/gradle/api/Plugin {
+	public fun <init> ()V
+	public synthetic fun apply (Ljava/lang/Object;)V
+	public fun apply (Lorg/gradle/api/Project;)V
+}
+
+public abstract class io/github/thomaskioko/gradle/plugins/types/ImplementationPlugin : org/gradle/api/Plugin {
+	public fun <init> ()V
+	public synthetic fun apply (Ljava/lang/Object;)V
+	public fun apply (Lorg/gradle/api/Project;)V
+}
+
 public abstract class io/github/thomaskioko/gradle/plugins/types/NavPlugin : org/gradle/api/Plugin {
 	public fun <init> ()V
 	public synthetic fun apply (Ljava/lang/Object;)V
@@ -179,6 +198,12 @@ public abstract class io/github/thomaskioko/gradle/plugins/types/NavPlugin : org
 }
 
 public abstract class io/github/thomaskioko/gradle/plugins/types/PresenterPlugin : org/gradle/api/Plugin {
+	public fun <init> ()V
+	public synthetic fun apply (Ljava/lang/Object;)V
+	public fun apply (Lorg/gradle/api/Project;)V
+}
+
+public abstract class io/github/thomaskioko/gradle/plugins/types/TestingPlugin : org/gradle/api/Plugin {
 	public fun <init> ()V
 	public synthetic fun apply (Ljava/lang/Object;)V
 	public fun apply (Lorg/gradle/api/Project;)V

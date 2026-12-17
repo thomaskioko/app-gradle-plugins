@@ -90,8 +90,26 @@ abstract class KotlinMultiplatformPlugin implements Plugin<Project> {
      */
     @Override
     void apply(Project target) {
+        applyTo(target, true)
+    }
+
+    /**
+     * Applies the same setup as {@link #apply}, and applies the Android KMP library plugin only when
+     * {@code withAndroidTarget} is {@code true}. Without the Android target, the module keeps the JVM and
+     * iOS targets, and the Android steps are skipped, so a module that has an Android target can
+     * still depend on it.
+     *
+     * <p>This method is for the type plugins of this suite. A module applies the plugin by its id,
+     * and that keeps the Android target.</p>
+     *
+     * @param target the shared module to configure.
+     * @param withAndroidTarget whether the module gets an Android target.
+     */
+    static void applyTo(Project target, boolean withAndroidTarget) {
         target.plugins.apply('org.jetbrains.kotlin.multiplatform')
-        target.plugins.apply('com.android.kotlin.multiplatform.library')
+        if (withAndroidTarget) {
+            target.plugins.apply('com.android.kotlin.multiplatform.library')
+        }
         target.plugins.apply(BasePlugin)
 
         KotlinMultiplatformExtension multiplatform = target.extensions.getByType(KotlinMultiplatformExtension)
@@ -146,8 +164,10 @@ abstract class KotlinMultiplatformPlugin implements Plugin<Project> {
             TestSetup.setupTests(task)
         })
         configureMultiplatformTests(target)
-        configureAndroidHostTests(target)
-        configureTestManifestPlaceholders(target)
+        if (withAndroidTarget) {
+            configureAndroidHostTests(target)
+            configureTestManifestPlaceholders(target)
+        }
         KmpDisableTasks.disableMultiplatformTasks(target)
 
         configureMokoResourceBundleCopy(target)

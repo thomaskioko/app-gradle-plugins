@@ -240,6 +240,26 @@ gradlePlugin {
         implementationClass = "io.github.thomaskioko.gradle.plugins.types.UiPlugin"
     }
 
+    plugins.create("domainPlugin") {
+        id = "io.github.thomaskioko.gradle.plugins.domain"
+        implementationClass = "io.github.thomaskioko.gradle.plugins.types.DomainPlugin"
+    }
+
+    plugins.create("apiPlugin") {
+        id = "io.github.thomaskioko.gradle.plugins.api"
+        implementationClass = "io.github.thomaskioko.gradle.plugins.types.ApiPlugin"
+    }
+
+    plugins.create("implementationPlugin") {
+        id = "io.github.thomaskioko.gradle.plugins.implementation"
+        implementationClass = "io.github.thomaskioko.gradle.plugins.types.ImplementationPlugin"
+    }
+
+    plugins.create("testingPlugin") {
+        id = "io.github.thomaskioko.gradle.plugins.testing"
+        implementationClass = "io.github.thomaskioko.gradle.plugins.types.TestingPlugin"
+    }
+
     plugins.create("basePlugin") {
         id = "io.github.thomaskioko.gradle.plugins.base"
         implementationClass = "io.github.thomaskioko.gradle.plugins.BasePlugin"
