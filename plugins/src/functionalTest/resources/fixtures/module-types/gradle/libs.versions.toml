@@ -21,6 +21,9 @@ fixture-presenter-test = { module = "com.example.fixture:presenter-test-library"
 fixture-ui-api = { module = "com.example.fixture:ui-api-library", version = "1.0" }
 fixture-ui-implementation = { module = "com.example.fixture:ui-implementation-library", version = "1.0" }
 fixture-ui-test = { module = "com.example.fixture:ui-test-library", version = "1.0" }
+fixture-domain-api = { module = "com.example.fixture:domain-api-library", version = "1.0" }
+fixture-domain-implementation = { module = "com.example.fixture:domain-implementation-library", version = "1.0" }
+fixture-domain-test = { module = "com.example.fixture:domain-test-library", version = "1.0" }
 metro-runtime = { module = "dev.zacsweers.metro:runtime", version.ref = "metro" }
 codegen-annotations = { module = "com.example.codegen:annotations", version = "1.0" }
 codegen-processor = { module = "com.example.codegen:processor", version = "1.0" }
@@ -38,3 +41,6 @@ scaffold-presenter-test = ["fixture-presenter-test"]
 scaffold-ui-api = ["fixture-ui-api"]
 scaffold-ui-implementation = ["fixture-ui-implementation"]
 scaffold-ui-test = ["fixture-ui-test"]
+scaffold-domain-api = ["fixture-domain-api"]
+scaffold-domain-implementation = ["fixture-domain-implementation"]
+scaffold-domain-test = ["fixture-domain-test"]
