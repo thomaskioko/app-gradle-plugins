@@ -5,7 +5,7 @@ Change Log
 
 ### Breaking changes
 
-- `checkModuleRules` runs on every module, and `check` and `linuxTest` depend on it. It fails when a module depends on a project module that breaks one of the six [module rules](https://thomaskioko.github.io/app-gradle-plugins/plugins/base/#module-rules), so a build with such a dependency fails after the upgrade [#269](https://github.com/thomaskioko/app-gradle-plugins/pull/269)
+- `checkModuleRules` runs on every module, and `check` and `linuxTest` depend on it. It fails when a module depends on a project module that breaks one of the seven [module rules](https://thomaskioko.github.io/app-gradle-plugins/plugins/base/#module-rules), so a build with such a dependency fails after the upgrade [#269](https://github.com/thomaskioko/app-gradle-plugins/pull/269)
   - Move each dependency that the failure names to the module that the rule allows, such as the `api` module instead of the `implementation` module, or the `testing` module in a test source set
   - Add `testGraph()` to the `scaffold {}` block of a module that wires `implementation` or `testing` modules for its tests. The app plugin and `addIosTargetsWithXcFramework` make a module an entry point already
 - `checkFrameworkExports` runs on each module that calls `addIosTargetsWithXcFramework`, and `check` depends on it. It fails when the XCFramework exports a project module that is not a `presenter`, `nav` or `api` module [#268](https://github.com/thomaskioko/app-gradle-plugins/pull/268)
