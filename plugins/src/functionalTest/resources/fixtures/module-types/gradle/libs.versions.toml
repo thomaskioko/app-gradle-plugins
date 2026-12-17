@@ -1,0 +1,21 @@
+[versions]
+java-target = "21"
+java-toolchain = "25"
+ktlint = "1.4.0"
+android-compile = "35"
+android-min = "24"
+android-target = "35"
+desugar = "2.1.5"
+kotlinx-serialization = "1.8.0"
+
+[libraries]
+android-desugarJdkLibs = { module = "com.android.tools:desugar_jdk_libs", version.ref = "desugar" }
+kotlin-serialization-core = { module = "org.jetbrains.kotlinx:kotlinx-serialization-core", version.ref = "kotlinx-serialization" }
+fixture-api = { module = "com.example.fixture:api-library", version = "1.0" }
+fixture-implementation = { module = "com.example.fixture:implementation-library", version = "1.0" }
+fixture-test = { module = "com.example.fixture:test-library", version = "1.0" }
+
+[bundles]
+scaffold-nav-api = ["fixture-api"]
+scaffold-nav-implementation = ["fixture-implementation"]
+scaffold-nav-test = ["fixture-test"]

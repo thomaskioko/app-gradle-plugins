@@ -108,7 +108,9 @@ plugins {
 
 Three declarations cover the whole suite, because these plugins ship together. Naming
 `com.android.library` puts every Android plugin on the classpath. Naming one Kotlin plugin puts
-the rest there too.
+the other Kotlin plugins that ship with the Kotlin Gradle plugin there too. The Kotlin
+serialization plugin ships as a separate artifact, so it needs its own declaration. See
+[Kotlin serialization](#kotlin-serialization).
 
 Applied to every module: Spotless and dependency analysis.
 
@@ -118,7 +120,33 @@ Applied by the plugin you chose: `com.android.application` for `app`, `com.andro
 
 Applied only when you ask for them in `scaffold {}`: KSP, Metro, Compose, Kotlin serialization,
 Roborazzi, dependency guard, baseline profiles, Google Services and Crashlytics. Each option's
-documentation says what it applies and what it reads from the catalog.
+documentation says what it applies and what it reads from the catalog. The
+[nav plugin](plugins/module-types.md#nav) is the exception: it asks for Kotlin serialization
+itself.
+
+### Kotlin serialization
+
+Any module that calls `useSerialization()`, and every module that applies the nav plugin, needs two
+entries from you. Declare the plugin in the root project with `apply false`, and add the
+`kotlin-serialization-core` library to the catalog:
+
+```kotlin
+plugins {
+    alias(libs.plugins.serialization) apply false
+}
+```
+
+```toml
+[plugins]
+serialization = { id = "org.jetbrains.kotlin.plugin.serialization", version.ref = "kotlin" }
+
+[libraries]
+kotlin-serialization-core = { module = "org.jetbrains.kotlinx:kotlinx-serialization-core", version.ref = "kotlinx-serialization" }
+```
+
+You set the `kotlinx-serialization` version under `[versions]`. Without the plugin declaration, the
+module fails because the plugin is not on the classpath. Without the library, it fails with
+`Could not find library kotlin-serialization-core`.
 
 ## Android namespace
 

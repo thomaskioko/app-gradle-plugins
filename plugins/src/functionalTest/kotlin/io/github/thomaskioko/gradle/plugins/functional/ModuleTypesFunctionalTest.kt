@@ -1,0 +1,337 @@
+/*
+ * Copyright 2026 Thomas Kioko
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     https://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package io.github.thomaskioko.gradle.plugins.functional
+
+import org.gradle.testkit.runner.BuildResult
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import java.io.File
+
+class ModuleTypesFunctionalTest {
+    @get:Rule
+    val tempFolder = TemporaryFolder()
+
+    @Test
+    fun `should add each path of the api property and each bundle given a nav module`() {
+        val project = fixture()
+
+        val build = project.runner(NAV_TASK, "-Pscaffold.nav.api=:navigation:api,:core:base").build()
+
+        assertEquals(
+            listOf(
+                "commonMainApi:project :navigation:api",
+                "commonMainApi:project :core:base",
+                "commonMainApi:com.example.fixture:api-library",
+                "commonMainImplementation:com.example.fixture:implementation-library",
+                "commonTestImplementation:com.example.fixture:test-library",
+            ).sorted(),
+            declared(build).sorted(),
+        )
+    }
+
+    @Test
+    fun `should add each path of the implementation and test properties given a nav module`() {
+        val project = fixture()
+
+        val build = project.runner(
+            NAV_TASK,
+            "-Pscaffold.nav.implementation=:core:base",
+            "-Pscaffold.nav.test=:core:extra",
+        ).build()
+
+        assertTrue(declared(build).contains("commonMainImplementation:project :core:base"))
+        assertTrue(declared(build).contains("commonTestImplementation:project :core:extra"))
+    }
+
+    @Test
+    fun `should add nothing given no property and no bundle`() {
+        val project = fixture()
+        project.removeBundles()
+
+        val build = project.runner(NAV_TASK).build()
+
+        assertEquals(emptyList<String>(), declared(build))
+    }
+
+    @Test
+    fun `should add only the bundles given no property`() {
+        val project = fixture()
+
+        val build = project.runner(NAV_TASK).build()
+
+        assertEquals(
+            listOf(
+                "commonMainApi:com.example.fixture:api-library",
+                "commonMainImplementation:com.example.fixture:implementation-library",
+                "commonTestImplementation:com.example.fixture:test-library",
+            ),
+            declared(build),
+        )
+    }
+
+    @Test
+    fun `should add only the paths given a catalog without bundles`() {
+        val project = fixture()
+        project.removeBundles()
+
+        val build = project.runner(NAV_TASK, "-Pscaffold.nav.api=:navigation:api").build()
+
+        assertEquals(listOf("commonMainApi:project :navigation:api"), declared(build))
+    }
+
+    @Test
+    fun `should add no path given a blank property`() {
+        val project = fixture()
+        project.removeBundles()
+
+        listOf("", "   ", " , ,").forEach { blank ->
+            val build = project.runner(NAV_TASK, "-Pscaffold.nav.api=$blank").build()
+
+            assertEquals("Expected nothing for '$blank'", emptyList<String>(), declared(build))
+        }
+    }
+
+    @Test
+    fun `should trim each entry and skip empty entries given a messy property`() {
+        val project = fixture()
+        project.removeBundles()
+
+        val build = project.runner(NAV_TASK, "-Pscaffold.nav.api= :navigation:api , ,:core:base ,").build()
+
+        assertEquals(
+            listOf("commonMainApi:project :navigation:api", "commonMainApi:project :core:base"),
+            declared(build),
+        )
+    }
+
+    @Test
+    fun `should skip the path of the module itself given a property that names it`() {
+        val project = fixture()
+        project.removeBundles()
+
+        val build = project.runner(NAV_TASK, "-Pscaffold.nav.api=:features:home:nav,:navigation:api").build()
+
+        assertEquals(listOf("commonMainApi:project :navigation:api"), declared(build))
+    }
+
+    @Test
+    fun `should keep the scaffold call and the dependencies of the module given a nav module that adds its own`() {
+        val project = fixture(
+            navBody = """
+                scaffold {
+                    configureNativeTargets("com.example.fixture") {
+                        println("fixture-native-target:${'$'}{this.name}")
+                    }
+                }
+
+                dependencies {
+                    add("commonMainImplementation", project(":core:extra"))
+                    add("commonMainApi", project(":navigation:api"))
+                }
+            """.trimIndent(),
+        )
+
+        val build = project.runner(NAV_TASK, "-Pscaffold.nav.api=:navigation:api,:core:base").build()
+
+        assertTrue("Expected the native target block to run, got:\n${build.output}", build.output.contains("fixture-native-target:iosArm64"))
+        val declared = declared(build)
+        assertTrue(declared.contains("commonMainImplementation:project :core:extra"))
+        assertTrue(declared.contains("commonMainApi:project :core:base"))
+        assertTrue(declared.contains("commonMainApi:project :navigation:api"))
+        assertTrue(declared.contains("commonMainApi:com.example.fixture:api-library"))
+    }
+
+    @Test
+    fun `should apply the serialization plugin given a nav module`() {
+        val project = fixture(
+            navBody = """
+                tasks.register("serializationApplied") {
+                    val applied = plugins.hasPlugin("org.jetbrains.kotlin.plugin.serialization")
+                    doLast { println("serialization:${'$'}applied") }
+                }
+            """.trimIndent(),
+        )
+
+        val build = project.runner(":features:home:nav:serializationApplied", NAV_TASK).build()
+
+        assertTrue("Expected the serialization plugin, got:\n${build.output}", build.output.contains("serialization:true"))
+        assertTrue(
+            "Expected the serialization runtime in commonMainImplementation, got:\n${build.output}",
+            build.output.lines().contains("declared:commonMainImplementation$SERIALIZATION_CORE"),
+        )
+    }
+
+    @Test
+    fun `should fail naming the plugin the path and the segment given a presenter module that applies the nav plugin`() {
+        val project = fixture(presenterBuildFile = navBuildFile(""))
+
+        val build = project.runner("$PRESENTER:help").buildAndFail()
+
+        assertTrue(
+            "Expected the layer message, got:\n${build.output}",
+            build.output.contains("The nav plugin applies only to a module whose path ends in ':nav', and $PRESENTER does not."),
+        )
+    }
+
+    @Test
+    fun `should fail with the layer message only given a presenter module that applies the nav plugin and a catalog that breaks the platform plugin`() {
+        val project = fixture(presenterBuildFile = navBuildFile(""))
+        val catalog = File(project.rootDir, "gradle/libs.versions.toml")
+        catalog.writeText(catalog.readLines().filterNot { it.startsWith("android-compile") }.joinToString("\n"))
+        File(project.rootDir, "features/home/nav/build.gradle.kts").writeText(JVM_BUILD_FILE)
+
+        val build = project.runner("$PRESENTER:help").buildAndFail()
+
+        assertTrue(
+            "Expected the layer message, got:\n${build.output}",
+            build.output.contains("The nav plugin applies only to a module whose path ends in ':nav', and $PRESENTER does not."),
+        )
+        assertFalse("Expected no platform error, got:\n${build.output}", build.output.contains("android-compile"))
+    }
+
+    @Test
+    fun `should configure the module given a path that names no project`() {
+        val project = fixture()
+
+        val build = project.runner("$NAV:help", "-Pscaffold.nav.api=:missing").build()
+
+        assertTrue("Expected the help task to run, got:\n${build.output}", build.output.contains("Welcome to Gradle"))
+    }
+
+    @Test
+    fun `should fail with the unknown project error given a path that names no project when a task reads the dependencies`() {
+        val project = fixture()
+
+        val build = project.runner(NAV_TASK, "-Pscaffold.nav.api=:missing").buildAndFail()
+
+        assertTrue(
+            "Expected the unknown project error, got:\n${build.output}",
+            build.output.contains("Project with path ':missing' could not be found"),
+        )
+    }
+
+    @Test
+    fun `should fail while Gradle resolves the compile classpath given a path that names no project`() {
+        val project = fixture(
+            navBody = """
+                tasks.register("resolveCompileClasspath") {
+                    val classpath = configurations.getByName("jvmCompileClasspath").incoming.files
+                    inputs.files(classpath)
+                    doLast { println("resolved:${'$'}{classpath.files.size}") }
+                }
+            """.trimIndent(),
+        )
+        project.removeBundles()
+
+        val build = project.runner("$NAV:resolveCompileClasspath", "-Pscaffold.nav.api=:missing").buildAndFail()
+
+        assertTrue(
+            "Expected Gradle to fail while it resolves the classpath, got:\n${build.output}",
+            build.output.contains("Could not resolve all dependencies for configuration ':features:home:nav:jvmCompileClasspath'"),
+        )
+        assertTrue(
+            "Expected the unknown project error, got:\n${build.output}",
+            build.output.contains("Project with path ':missing' could not be found"),
+        )
+        assertFalse(
+            "Expected the module to configure, got:\n${build.output}",
+            build.output.contains("A problem occurred configuring project"),
+        )
+    }
+
+    @Test
+    fun `should fail naming the property given an entry with no leading colon`() {
+        val project = fixture()
+
+        val build = project.runner(NAV_TASK, "-Pscaffold.nav.api=navigation:api").buildAndFail()
+
+        assertTrue(
+            "Expected the entry message, got:\n${build.output}",
+            build.output.contains("scaffold.nav.api entry 'navigation:api' must be a project path that starts with ':'"),
+        )
+    }
+
+    @Test
+    fun `should reuse the configuration cache given a second run of a nav module`() {
+        val project = fixture()
+        val arguments = arrayOf(NAV_TASK, "-Pscaffold.nav.api=:navigation:api", "--configuration-cache")
+
+        val first = project.runner(*arguments).build()
+        val second = project.runner(*arguments).build()
+
+        assertEquals(declared(first), declared(second))
+        assertTrue("Expected a reused cache, got:\n${second.output}", second.output.contains("Reusing configuration cache."))
+    }
+
+    private fun fixture(navBody: String = "", presenterBuildFile: String = JVM_BUILD_FILE): FixtureProject {
+        val project = Fixtures.extract("module-types", tempFolder.newFolder("project"))
+        ALL_MODULES.forEach { path ->
+            val directory = File(project.rootDir, path.removePrefix(":").replace(":", "/"))
+            directory.mkdirs()
+            File(directory, "build.gradle.kts").writeText(
+                when (path) {
+                    NAV -> navBuildFile(navBody)
+                    PRESENTER -> presenterBuildFile
+                    else -> JVM_BUILD_FILE
+                },
+            )
+        }
+        return project
+    }
+
+    private fun FixtureProject.removeBundles() {
+        val catalog = File(rootDir, "gradle/libs.versions.toml")
+        catalog.writeText(catalog.readText().substringBefore("[bundles]"))
+    }
+
+    private fun navBuildFile(body: String): String = """
+        import org.gradle.api.artifacts.ProjectDependency
+
+        plugins {
+            id("io.github.thomaskioko.gradle.plugins.nav")
+        }
+
+        $body
+
+        tasks.register("declaredDependencies") {
+            val declared = listOf("commonMainApi", "commonMainImplementation", "commonTestImplementation").flatMap { name ->
+                configurations.getByName(name).dependencies.map { dependency ->
+                    val coordinates = if (dependency is ProjectDependency) "project ${'$'}{dependency.path}" else "${'$'}{dependency.group}:${'$'}{dependency.name}"
+                    "declared:${'$'}name:${'$'}coordinates"
+                }
+            }
+            doLast { declared.forEach { println(it) } }
+        }
+    """.trimIndent() + "\n"
+
+    private fun declared(build: BuildResult): List<String> =
+        build.output.lines()
+            .filter { it.startsWith("declared:") && !it.endsWith(SERIALIZATION_CORE) }
+            .map { it.removePrefix("declared:") }
+
+    private companion object {
+        const val NAV = ":features:home:nav"
+        const val PRESENTER = ":features:x:presenter"
+        const val SERIALIZATION_CORE = ":org.jetbrains.kotlinx:kotlinx-serialization-core"
+        const val NAV_TASK = "$NAV:declaredDependencies"
+        const val JVM_BUILD_FILE = "plugins {\n    id(\"io.github.thomaskioko.gradle.plugins.jvm\")\n}\n"
+        val ALL_MODULES = listOf(NAV, PRESENTER, ":navigation:api", ":core:base", ":core:extra")
+    }
+}

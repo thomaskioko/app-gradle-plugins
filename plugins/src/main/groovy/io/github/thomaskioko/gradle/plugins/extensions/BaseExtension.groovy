@@ -214,9 +214,12 @@ abstract class BaseExtension implements ExtensionAware {
     /**
      * Applies the kotlinx.serialization Gradle plugin and adds the runtime dependency.
      *
-     * <p>Use this in any module that defines {@code @Serializable} classes. The runtime artifact is
-     * resolved from the consumer's version catalog under the {@code kotlinx-serialization-json}
-     * alias.</p>
+     * <p>Use this in any module that defines {@code @Serializable} classes. The plugin must be on the
+     * build classpath, so the root project declares {@code org.jetbrains.kotlin.plugin.serialization}
+     * with {@code apply false}. The runtime artifact is resolved from the consumer's version catalog
+     * under the {@code kotlin-serialization-core} alias, and is added to
+     * {@code commonMainImplementation} in a Multiplatform module, or to {@code implementation}
+     * otherwise.</p>
      *
      * <h2>Usage</h2>
      * <pre>

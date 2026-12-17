@@ -1,0 +1,97 @@
+/*
+ * Copyright 2026 Thomas Kioko
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     https://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package io.github.thomaskioko.gradle.plugins.setup
+
+import io.github.thomaskioko.gradle.plugins.utils.GradlePropertiesExtensions
+import io.github.thomaskioko.gradle.plugins.utils.VersionCatalog
+import org.gradle.api.GradleException
+import org.gradle.api.Project
+import org.gradle.api.artifacts.ExternalModuleDependencyBundle
+import org.gradle.api.provider.Provider
+
+/**
+ * The checks and the defaults that every type plugin shares.
+ *
+ * <p>A type plugin checks the path of its module, applies a platform plugin, and then adds the
+ * dependencies that the consumer names in its Gradle properties and its {@code libs} catalog. The
+ * plugin names none of them. It never removes a dependency or a setting that the module declares.</p>
+ */
+final class ModuleTypeSetup {
+
+    private static final List<List<String>> KMP_SCOPES = [
+        ['api', 'commonMainApi'],
+        ['implementation', 'commonMainImplementation'],
+        ['test', 'commonTestImplementation'],
+    ]
+
+    private ModuleTypeSetup() {
+    }
+
+    /**
+     * Fails when the last segment of the module path is not the type of the plugin. It reads only the
+     * path of the module, so it runs before the platform plugin is applied.
+     *
+     * @param project the module that applies the type plugin.
+     * @param type the module type, which is also the expected last segment of the path.
+     * @throws GradleException when the path does not end in {@code :type}.
+     */
+    static void checkLayer(Project project, String type) {
+        String layer = project.path.substring(project.path.lastIndexOf(':') + 1)
+        if (layer != type) {
+            throw new GradleException("The ${type} plugin applies only to a module whose path ends in ':${type}', and ${project.path} does not.")
+        }
+    }
+
+    /**
+     * Adds the dependencies that the consumer names for the type to the Kotlin Multiplatform
+     * configurations of the module.
+     *
+     * <p>For each scope, {@code scaffold.{type}.{scope}} holds project paths separated by commas, and
+     * the {@code scaffold-{type}-{scope}} bundle of the {@code libs} catalog holds libraries. The
+     * scopes are {@code api}, {@code implementation} and {@code test}. A missing property, a blank
+     * property or a missing bundle adds nothing, and the path of the module itself is skipped. A
+     * path is looked up when Gradle reads the dependencies of the module, so a path that names no
+     * project fails then, with the error of Gradle.</p>
+     *
+     * @param project the module that applies the type plugin.
+     * @param type the module type.
+     * @throws GradleException when an entry of a property does not start with {@code :}.
+     */
+    static void addDefaults(Project project, String type) {
+        KMP_SCOPES.each { List<String> scope ->
+            String property = "scaffold.${type}.${scope[0]}"
+            projectPaths(project, property).each { String path ->
+                project.dependencies.addProvider(scope[1], project.provider { project.dependencies.project([path: path]) })
+            }
+            Provider<ExternalModuleDependencyBundle> bundle = VersionCatalog.getBundleDependenciesOrNull(project, "scaffold-${type}-${scope[0]}")
+            VersionCatalog.addIfNotNull(project.dependencies, scope[1], bundle)
+        }
+    }
+
+    private static List<String> projectPaths(Project project, String property) {
+        String value = GradlePropertiesExtensions.stringProperty(project, property).getOrNull()
+        if (value == null) {
+            return Collections.<String>emptyList()
+        }
+        List<String> paths = value.split(',').collect { String entry -> entry.trim() }.findAll { String entry -> !entry.isEmpty() }
+        paths.each { String entry ->
+            if (!entry.startsWith(':')) {
+                throw new GradleException("${property} entry '${entry}' must be a project path that starts with ':'")
+            }
+        }
+        return paths.findAll { String entry -> entry != project.path }
+    }
+}

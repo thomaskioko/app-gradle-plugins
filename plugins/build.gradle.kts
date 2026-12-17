@@ -133,6 +133,7 @@ dependencies {
     testPluginExtras(libs.spotless.gradle.plugin)
     testPluginExtras(libs.metro.gradle.plugin)
     testPluginExtras(libs.baselineprofile.gradlePlugin)
+    testPluginExtras("org.jetbrains.kotlin:kotlin-serialization:${libs.versions.kotlin.get()}")
     testLintRules("${project.group}:lint-rules:${project.version}")
 }
 
@@ -221,6 +222,11 @@ gradlePlugin {
     plugins.create("commonMultiplatformPlugin") {
         id = "io.github.thomaskioko.gradle.plugins.multiplatform"
         implementationClass = "io.github.thomaskioko.gradle.plugins.KotlinMultiplatformPlugin"
+    }
+
+    plugins.create("navPlugin") {
+        id = "io.github.thomaskioko.gradle.plugins.nav"
+        implementationClass = "io.github.thomaskioko.gradle.plugins.types.NavPlugin"
     }
 
     plugins.create("basePlugin") {
