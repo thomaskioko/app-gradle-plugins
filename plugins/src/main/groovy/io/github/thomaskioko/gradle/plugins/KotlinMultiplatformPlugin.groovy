@@ -54,7 +54,7 @@ import org.jetbrains.kotlin.gradle.tasks.KotlinNativeLink
  *
  * <p>Apply this plugin on a shared module that ships JVM, Android, and iOS code. The plugin applies
  * {@code org.jetbrains.kotlin.multiplatform}, the Android KMP library plugin, and chains
- * {@link BasePlugin}. The {@code api} type plugin applies it without the Android
+ * {@link BasePlugin}. The {@code api} and {@code testing} type plugins apply it without the Android
  * KMP library plugin and the Android steps, through
  * {@link io.github.thomaskioko.gradle.plugins.setup.WithoutAndroidTargetPlugin}. It then enables the
  * default source set hierarchy template, registers the JVM target, {@code iosArm64}, and {@code iosSimulatorArm64}, applies the project's common Android
@@ -88,7 +88,7 @@ abstract class KotlinMultiplatformPlugin implements Plugin<Project> {
     /**
      * Applies the Kotlin Multiplatform plugin and leaves the target list to the module, which
      * declares it through {@code scaffold {}}. The module gets an Android target unless it applied
-     * {@link WithoutAndroidTargetPlugin} first, as the {@code api} plugin does.
+     * {@link WithoutAndroidTargetPlugin} first, as the {@code api} and {@code testing} plugins do.
      *
      * @param target the shared module the plugin is applied to.
      */

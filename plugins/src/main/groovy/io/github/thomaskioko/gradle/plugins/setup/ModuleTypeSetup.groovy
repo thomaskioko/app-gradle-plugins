@@ -83,8 +83,8 @@ final class ModuleTypeSetup {
     }
 
     /**
-     * Applies the multiplatform plugin without its Android target. The {@code api}
-     * plugin uses this method, so one change here decides whether its modules get an Android
+     * Applies the multiplatform plugin without its Android target. The {@code api} and {@code testing}
+     * plugins use this method, so one change here decides whether those modules get an Android
      * target. The module then applies {@link io.github.thomaskioko.gradle.plugins.KotlinMultiplatformPlugin}
      * like any other multiplatform module.
      *
@@ -100,7 +100,7 @@ final class ModuleTypeSetup {
      * {@code ../api/build.gradle.kts} exists. The sibling path is the path of the module with its last
      * segment replaced by {@code api}. The method reads only that file and no other project.
      *
-     * @param project the {@code implementation} module.
+     * @param project the {@code implementation} or {@code testing} module.
      */
     static void addSiblingApi(Project project) {
         if (!new File(project.projectDir.parentFile, 'api/build.gradle.kts').isFile()) {
