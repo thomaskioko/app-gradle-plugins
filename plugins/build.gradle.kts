@@ -133,7 +133,7 @@ dependencies {
     testPluginExtras(libs.spotless.gradle.plugin)
     testPluginExtras(libs.metro.gradle.plugin)
     testPluginExtras(libs.baselineprofile.gradlePlugin)
-    testPluginExtras("org.jetbrains.kotlin:kotlin-serialization:${libs.versions.kotlin.get()}")
+    testPluginExtras(libs.kotlin.serialization.gradle.plugin)
     testLintRules("${project.group}:lint-rules:${project.version}")
 }
 
@@ -227,6 +227,11 @@ gradlePlugin {
     plugins.create("navPlugin") {
         id = "io.github.thomaskioko.gradle.plugins.nav"
         implementationClass = "io.github.thomaskioko.gradle.plugins.types.NavPlugin"
+    }
+
+    plugins.create("presenterPlugin") {
+        id = "io.github.thomaskioko.gradle.plugins.presenter"
+        implementationClass = "io.github.thomaskioko.gradle.plugins.types.PresenterPlugin"
     }
 
     plugins.create("basePlugin") {
