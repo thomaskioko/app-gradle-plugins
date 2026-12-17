@@ -139,6 +139,7 @@ public abstract class io/github/thomaskioko/gradle/plugins/extensions/BuildConfi
 	public abstract fun getBooleanFields ()Lorg/gradle/api/provider/MapProperty;
 	public abstract fun getIntFields ()Lorg/gradle/api/provider/MapProperty;
 	public abstract fun getPackageName ()Lorg/gradle/api/provider/Property;
+	public final fun getSecretFieldNames ()Lorg/gradle/api/provider/Provider;
 	public abstract fun getStringFields ()Lorg/gradle/api/provider/MapProperty;
 	public final fun intField (Ljava/lang/String;I)V
 	public final fun stringField (Ljava/lang/String;Ljava/lang/String;)V

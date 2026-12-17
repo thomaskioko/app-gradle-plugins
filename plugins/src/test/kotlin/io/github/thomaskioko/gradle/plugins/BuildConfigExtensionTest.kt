@@ -47,4 +47,37 @@ class BuildConfigExtensionTest {
         assertEquals(listOf("TVMANIAC_MISSING_KEY"), extension.missingKeys.get())
         assertEquals(mapOf("TVMANIAC_MISSING_KEY" to ""), extension.stringFields.get())
     }
+
+    @Test
+    fun `should list the secret field name given a value in local properties`() {
+        val project = ProjectBuilder.builder().build()
+        project.rootDir.resolve("local.properties").writeText("TVMANIAC_TEST_KEY=abc123\n")
+        val extension = buildConfig(project)
+
+        extension.buildConfigField("TVMANIAC_TEST_KEY")
+
+        assertEquals(setOf("TVMANIAC_TEST_KEY"), extension.secretFieldNames.get())
+    }
+
+    @Test
+    fun `should list the secret field name given no local properties or environment value`() {
+        val project = ProjectBuilder.builder().build()
+        val extension = buildConfig(project)
+
+        extension.buildConfigField("TVMANIAC_MISSING_KEY")
+
+        assertEquals(setOf("TVMANIAC_MISSING_KEY"), extension.secretFieldNames.get())
+    }
+
+    @Test
+    fun `should not list a string field given an environment variable with its name`() {
+        val project = ProjectBuilder.builder().build()
+        val extension = buildConfig(project)
+        val environmentName = System.getenv().keys.first()
+
+        extension.stringField(environmentName, "literal")
+        extension.buildConfigField("TVMANIAC_MISSING_KEY")
+
+        assertEquals(setOf("TVMANIAC_MISSING_KEY"), extension.secretFieldNames.get())
+    }
 }
