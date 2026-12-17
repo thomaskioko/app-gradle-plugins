@@ -535,6 +535,31 @@ class ModuleTypesFunctionalTest {
         assertConfigurationCache(DOMAIN_LAYER)
     }
 
+    @Test
+    fun `should add each path of the properties and each bundle given an api module`() {
+        assertDefaults(API_LAYER)
+    }
+
+    @Test
+    fun `should keep the dependencies of the module given an api module that adds its own`() {
+        assertOwnDependencies(API_LAYER)
+    }
+
+    @Test
+    fun `should apply neither metro nor the android target given an api module`() {
+        assertPlatform(API_LAYER)
+    }
+
+    @Test
+    fun `should fail naming the plugin and the path given a presenter module that applies the api plugin`() {
+        assertFailsOnPresenter(API_LAYER, "The api plugin applies only to a module whose path ends in ':api', and $PRESENTER does not.")
+    }
+
+    @Test
+    fun `should reuse the configuration cache given a second run of an api module`() {
+        assertConfigurationCache(API_LAYER)
+    }
+
     private fun assertDefaults(layer: Layer) {
         val project = fixture(buildFiles = mapOf(layer.path to layer.buildFile("")))
 
@@ -719,6 +744,7 @@ class ModuleTypesFunctionalTest {
         const val UI_TASK = "$UI:declaredDependencies"
         const val DOMAIN = ":domain:foo"
         const val FEATURE_DOMAIN = ":features:home:domain"
+        const val FOO_API = ":data:foo:api"
         val KMP_CONFIGURATIONS = listOf("commonMainApi", "commonMainImplementation", "commonTestImplementation")
         val PRESENTER_CONFIGURATIONS = KMP_CONFIGURATIONS + "kspCommonMainMetadata"
         val UI_CONFIGURATIONS = listOf("api", "implementation", "testImplementation", "testRuntimeOnly", "ksp")
@@ -744,7 +770,11 @@ class ModuleTypesFunctionalTest {
             listOf("commonMainImplementation$METRO_RUNTIME"),
             "platform:kotlinMultiplatform=true:suiteMultiplatform=true:android=true:metro=true",
         )
+        val API_LAYER = Layer("api", FOO_API, "api-module", emptyList(), "platform:kotlinMultiplatform=true:suiteMultiplatform=true:android=false:metro=false")
         const val JVM_BUILD_FILE = "plugins {\n    id(\"io.github.thomaskioko.gradle.plugins.jvm\")\n}\n"
-        val ALL_MODULES = listOf(NAV, PRESENTER, UI, ":navigation:api", ":core:base", ":core:extra", DOMAIN, FEATURE_DOMAIN)
+        val ALL_MODULES = listOf(
+            NAV, PRESENTER, UI, ":navigation:api", ":core:base", ":core:extra",
+            DOMAIN, FEATURE_DOMAIN, FOO_API,
+        )
     }
 }

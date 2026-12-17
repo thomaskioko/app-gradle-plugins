@@ -24,6 +24,7 @@ import com.android.build.api.variant.HostTest
 import com.android.build.api.variant.Variant
 import io.github.thomaskioko.gradle.plugins.setup.LintSetup
 import io.github.thomaskioko.gradle.plugins.setup.TestSetup
+import io.github.thomaskioko.gradle.plugins.setup.WithoutAndroidTargetPlugin
 import io.github.thomaskioko.gradle.plugins.utils.Extensions
 import io.github.thomaskioko.gradle.plugins.utils.KmpDisableTasks
 import io.github.thomaskioko.gradle.plugins.utils.VersionCatalog
@@ -53,8 +54,10 @@ import org.jetbrains.kotlin.gradle.tasks.KotlinNativeLink
  *
  * <p>Apply this plugin on a shared module that ships JVM, Android, and iOS code. The plugin applies
  * {@code org.jetbrains.kotlin.multiplatform}, the Android KMP library plugin, and chains
- * {@link BasePlugin}. It then enables the default source set hierarchy template, registers the JVM
- * target, {@code iosArm64}, and {@code iosSimulatorArm64}, applies the project's common Android
+ * {@link BasePlugin}. The {@code api} type plugin applies it without the Android
+ * KMP library plugin and the Android steps, through
+ * {@link io.github.thomaskioko.gradle.plugins.setup.WithoutAndroidTargetPlugin}. It then enables the
+ * default source set hierarchy template, registers the JVM target, {@code iosArm64}, and {@code iosSimulatorArm64}, applies the project's common Android
  * configuration, sets up host tests when {@code commonTest} or {@code androidHostTest} source sets
  * exist, wires core library desugaring when the consumer declares the artifact, applies the
  * project's iOS compiler and linker options to every native target, hooks variant tests into the
@@ -84,14 +87,18 @@ abstract class KotlinMultiplatformPlugin implements Plugin<Project> {
 
     /**
      * Applies the Kotlin Multiplatform plugin and leaves the target list to the module, which
-     * declares it through {@code scaffold {}}.
+     * declares it through {@code scaffold {}}. The module gets an Android target unless it applied
+     * {@link WithoutAndroidTargetPlugin} first, as the {@code api} plugin does.
      *
      * @param target the shared module the plugin is applied to.
      */
     @Override
     void apply(Project target) {
+        boolean withAndroidTarget = !target.plugins.hasPlugin(WithoutAndroidTargetPlugin)
         target.plugins.apply('org.jetbrains.kotlin.multiplatform')
-        target.plugins.apply('com.android.kotlin.multiplatform.library')
+        if (withAndroidTarget) {
+            target.plugins.apply('com.android.kotlin.multiplatform.library')
+        }
         target.plugins.apply(BasePlugin)
 
         KotlinMultiplatformExtension multiplatform = target.extensions.getByType(KotlinMultiplatformExtension)
@@ -146,8 +153,10 @@ abstract class KotlinMultiplatformPlugin implements Plugin<Project> {
             TestSetup.setupTests(task)
         })
         configureMultiplatformTests(target)
-        configureAndroidHostTests(target)
-        configureTestManifestPlaceholders(target)
+        if (withAndroidTarget) {
+            configureAndroidHostTests(target)
+            configureTestManifestPlaceholders(target)
+        }
         KmpDisableTasks.disableMultiplatformTasks(target)
 
         configureMokoResourceBundleCopy(target)

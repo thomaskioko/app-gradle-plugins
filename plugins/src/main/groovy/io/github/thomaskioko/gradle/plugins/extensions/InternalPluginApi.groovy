@@ -21,13 +21,13 @@ import java.lang.annotation.RetentionPolicy
 import java.lang.annotation.Target
 
 /**
- * Marks a public member that only the plugins and tests of this module call.
+ * Marks a public member or class that only the plugins and tests of this module call.
  *
  * <p>Groovy has no {@code internal} modifier, so the plugins in another package can only reach these
- * members when they are public. The binary compatibility check leaves the marked members out of
+ * members when they are public. The binary compatibility check leaves the marked members and classes out of
  * {@code plugins.api}, which keeps them out of the published API.</p>
  */
 @Retention(RetentionPolicy.RUNTIME)
-@Target([ElementType.METHOD])
+@Target([ElementType.METHOD, ElementType.TYPE])
 @interface InternalPluginApi {
 }

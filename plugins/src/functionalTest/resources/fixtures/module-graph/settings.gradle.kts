@@ -15,4 +15,4 @@ dependencyResolutionManagement {
 
 rootProject.name = "fixture-module-graph"
 
-include(":base", ":core", ":core:testing", ":feature")
+include(":base", ":core", ":core:testing", ":feature", ":shared", ":data:api")
