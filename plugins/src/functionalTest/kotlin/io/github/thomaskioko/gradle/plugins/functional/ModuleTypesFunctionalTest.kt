@@ -195,6 +195,7 @@ class ModuleTypesFunctionalTest {
         val project = fixture(presenterBuildFile = navBuildFile(""))
         val catalog = File(project.rootDir, "gradle/libs.versions.toml")
         catalog.writeText(catalog.readLines().filterNot { it.startsWith("android-compile") }.joinToString("\n"))
+        File(project.rootDir, "features/home/nav/build.gradle.kts").writeText(JVM_BUILD_FILE)
 
         val build = project.runner("$PRESENTER:help").buildAndFail()
 
