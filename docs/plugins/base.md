@@ -55,7 +55,7 @@ tests. Every module the diagram reaches has to apply one of the suite's plugins.
 ## Module rules
 
 `checkModuleRules` fails when a project module that this module depends on directly breaks one of
-six rules. It reads the direct dependencies of each compile classpath: every resolvable
+seven rules. It reads the direct dependencies of each compile classpath: every resolvable
 configuration whose name contains `compileClasspath`, in any letter case, and every Kotlin/Native
 configuration whose name ends in `CompileKlibraries`. A module that only gets another module through the `api()`
 dependency of a third module is not checked for it. Platforms, constraints and external libraries
@@ -69,10 +69,11 @@ Its group is the first segment.
 |---|---|---|
 | 1 | Only an entry point uses an `implementation` module | Main and test code |
 | 2 | A `testing` module is used only from a test source set, by another `testing` module, or by an entry point | Main code |
-| 3 | An `api` module uses no `implementation`, `testing`, `presenter`, `nav` or `ui` module | Main code |
-| 4 | A `presenter` module uses no `presenter` module of another feature | Main code |
+| 3 | An `api` module uses no `implementation`, `testing`, `presenter`, `nav` or `ui` module, and no module of the `domain` group | Main code |
+| 4 | A `presenter` module uses no `ui` module, and no `presenter` module of another feature | Main code |
 | 5 | A `ui` module uses no module of the `data`, `domain` or `api` group, and no `ui` module of another feature | Main code |
 | 6 | A `nav` module uses no `presenter`, `ui` or `implementation` module | Main code |
+| 7 | A module of the `domain` group uses no `presenter`, `nav` or `ui` module | Main code |
 
 A configuration is a test one when its name contains `Test` or starts with `test`, such as
 `jvmTestCompileClasspath` or `debugUnitTestCompileClasspath`. Rule 5 allows `:i18n:api` and
@@ -90,7 +91,7 @@ prints it twice:
 ```
 
 An entry point skips rules 1 and 2, which are about `implementation` and `testing` modules, and
-keeps rules 3 to 6. A module is an entry point when it applies the
+keeps rules 3 to 7. A module is an entry point when it applies the
 [App plugin](app.md), calls `addIosTargetsWithXcFramework`, or calls `testGraph()` in `scaffold {}`
 to say that it is the integration test graph. The check has no way to allow one dependency that
 breaks a rule: move the dependency to the module that may use it.
