@@ -27,3 +27,36 @@ plain build produces them in the right order without extra setup.
 ```bash
 ./gradlew generateMokoStrings
 ```
+
+## Swift string keys
+
+Swift reads a string by its key, so Swift needs the keys as a type. The plugin writes them as two
+enums, `StringKey` and `PluralKey`, with one case for each key that Moko makes an accessor for.
+Cases are in ascending order. A key that is a Swift keyword is written in backticks.
+
+Set the Swift file in the `resourceGenerator` block:
+
+```kotlin
+resourceGenerator {
+    swiftKeysFile.set(rootProject.file("ios/Packages/Kit/Sources/Kit/StringKeys.swift"))
+}
+```
+
+The plugin registers two tasks for it:
+
+| Task | What it does |
+|------|--------------|
+| `generateSwiftStringKeys` | Writes the Swift file. Run it after you change a string, and commit the result. |
+| `checkSwiftStringKeys` | Fails when the file is missing or differs from what `generateSwiftStringKeys` writes. The message names the file and the task. `check` runs it. |
+
+```bash
+./gradlew generateSwiftStringKeys
+./gradlew checkSwiftStringKeys
+```
+
+Both tasks read the keys from the same Moko sources as `generateMokoStrings`, and run after Moko's
+own generation. Neither task is part of the Kotlin compilation. The file stays in your repository,
+because Swift packages compile before the Gradle build phase of an app, so Gradle cannot write it
+during the iOS build. The check keeps the committed copy current.
+
+When you do not set `swiftKeysFile`, both tasks do nothing and no file is written.
