@@ -30,10 +30,10 @@ import org.gradle.api.file.RegularFileProperty
 abstract class ResourceGeneratorExtension {
 
     /**
-     * The Swift file that {@code generateSwiftStringKeys} writes and {@code checkSwiftStringKeys}
-     * checks. It is the default of the {@code swiftKeysFile} of each task. A task whose own
-     * {@code swiftKeysFile} is not set is skipped and writes no file, and it does not depend on
-     * {@code generateMRcommonMain}.
+     * The Swift file that {@code generateSwiftStringKeys} writes. It is the default of the
+     * {@code swiftKeysFile} of that task. When the task's own {@code swiftKeysFile} is not set, the
+     * task is skipped, writes no file, does not depend on {@code generateMRcommonMain}, and
+     * {@code generateMRcommonMain} does not run it.
      */
     abstract RegularFileProperty getSwiftKeysFile()
 }

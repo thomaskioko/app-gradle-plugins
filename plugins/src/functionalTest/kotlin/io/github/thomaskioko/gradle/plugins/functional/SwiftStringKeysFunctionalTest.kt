@@ -29,105 +29,29 @@ class SwiftStringKeysFunctionalTest {
     val tempFolder = TemporaryFolder()
 
     @Test
-    fun `should fail and name the generate task given a stale Swift file`() {
-        val project = fixture()
-        File(project.rootDir, SWIFT_FILE).apply {
-            parentFile.mkdirs()
-            writeText("public enum StringKey: String {\n}\n")
-        }
-
-        val build = project.runner(":checkSwiftStringKeys").buildAndFail()
-
-        assertEquals(TaskOutcome.FAILED, build.task(":checkSwiftStringKeys")?.outcome)
-        assertTrue(build.output.contains("generateSwiftStringKeys"))
-        assertTrue(build.output.contains(SWIFT_FILE))
-    }
-
-    @Test
-    fun `should fail given no Swift file`() {
+    fun `should write the exact file given the generate task ran`() {
         val project = fixture()
 
-        val build = project.runner(":checkSwiftStringKeys").buildAndFail()
+        val build = project.runner(":generateSwiftStringKeys").build()
 
-        assertTrue(build.output.contains("generateSwiftStringKeys"))
-    }
-
-    @Test
-    fun `should write the exact file and pass the check given the generate task ran`() {
-        val project = fixture()
-
-        val generate = project.runner(":generateSwiftStringKeys").build()
-        val check = project.runner(":checkSwiftStringKeys").build()
-
-        assertEquals(TaskOutcome.SUCCESS, generate.task(":generateSwiftStringKeys")?.outcome)
-        assertEquals(TaskOutcome.SUCCESS, check.task(":checkSwiftStringKeys")?.outcome)
+        assertEquals(TaskOutcome.SUCCESS, build.task(":generateSwiftStringKeys")?.outcome)
         assertEquals(EXPECTED, File(project.rootDir, SWIFT_FILE).readText())
     }
 
     @Test
-    fun `should fail the check again given a Swift file edited after a passing check`() {
-        val project = fixture()
-        project.runner(":generateSwiftStringKeys").build()
-        project.runner(":checkSwiftStringKeys").build()
-        File(project.rootDir, SWIFT_FILE).appendText("\n")
-
-        val build = project.runner(":checkSwiftStringKeys").buildAndFail()
-
-        assertEquals(TaskOutcome.FAILED, build.task(":checkSwiftStringKeys")?.outcome)
-    }
-
-    @Test
-    fun `should skip the second check given nothing changed`() {
-        val project = fixture()
-        project.runner(":generateSwiftStringKeys").build()
-        project.runner(":checkSwiftStringKeys").build()
-
-        val build = project.runner(":checkSwiftStringKeys").build()
-
-        assertEquals(TaskOutcome.UP_TO_DATE, build.task(":checkSwiftStringKeys")?.outcome)
-    }
-
-    @Test
-    fun `should run checkSwiftStringKeys given the check task`() {
-        val project = fixture()
-        project.runner(":generateSwiftStringKeys").build()
-
-        val build = project.runner(":check").build()
-
-        assertEquals(TaskOutcome.SUCCESS, build.task(":checkSwiftStringKeys")?.outcome)
-    }
-
-    @Test
-    fun `should fail the check task given a stale Swift file`() {
-        val project = fixture()
-        File(project.rootDir, SWIFT_FILE).apply {
-            parentFile.mkdirs()
-            writeText("public enum StringKey: String {\n}\n")
-        }
-
-        val build = project.runner(":check").buildAndFail()
-
-        assertEquals(TaskOutcome.FAILED, build.task(":checkSwiftStringKeys")?.outcome)
-    }
-
-    @Test
-    fun `should write no file and succeed given no Swift file setting`() {
+    fun `should write no file and skip the task given no Swift file setting`() {
         val project = fixture(swiftKeysFile = null)
 
-        val build = project.runner(":generateSwiftStringKeys", ":checkSwiftStringKeys", ":check").build()
+        val build = project.runner(":generateSwiftStringKeys").build()
 
         assertEquals(TaskOutcome.SKIPPED, build.task(":generateSwiftStringKeys")?.outcome)
-        assertEquals(TaskOutcome.SKIPPED, build.task(":checkSwiftStringKeys")?.outcome)
         assertFalse(File(project.rootDir, SWIFT_FILE).exists())
     }
 
     @Test
     fun `should write the file given the task property set and no extension setting`() {
         val project = fixture(swiftKeysFile = null)
-        File(project.rootDir, "build.gradle.kts").appendText(
-            "\ntasks.named<io.github.thomaskioko.gradle.tasks.GenerateSwiftStringKeysTask>(\"generateSwiftStringKeys\") {\n" +
-                "    swiftKeysFile.set(layout.projectDirectory.file(\"$SWIFT_FILE\"))\n}\n",
-        )
+        setTaskSwiftKeysFile(project)
 
         val build = project.runner(":generateSwiftStringKeys").build()
 
@@ -136,91 +60,114 @@ class SwiftStringKeysFunctionalTest {
     }
 
     @Test
-    fun `should fail the check given a Swift file set after a run with no setting`() {
-        val project = fixture(swiftKeysFile = null)
-        project.runner(":checkSwiftStringKeys").build()
-        setSwiftKeysFile(project)
-
-        val build = project.runner(":checkSwiftStringKeys").buildAndFail()
-
-        assertEquals(TaskOutcome.FAILED, build.task(":checkSwiftStringKeys")?.outcome)
-        assertTrue(build.output.contains("generateSwiftStringKeys"))
-    }
-
-    @Test
-    fun `should run the Moko generation before both tasks given a Swift file setting`() {
+    fun `should write the exact file given only the Moko generation ran`() {
         val project = fixture(name = MOKO_FIXTURE)
 
-        val build = project.runner(":generateSwiftStringKeys", ":checkSwiftStringKeys").build()
+        val build = project.runner(":generateMRcommonMain").build()
 
         val order = build.tasks.map { it.path }
-        assertTrue(order.indexOf(":generateMRcommonMain") in 0 until order.indexOf(":generateSwiftStringKeys"))
-        assertTrue(order.indexOf(":generateSwiftStringKeys") < order.indexOf(":checkSwiftStringKeys"))
-        assertEquals(TaskOutcome.SUCCESS, build.task(":generateMRcommonMain")?.outcome)
+        assertTrue(order.indexOf(":generateMRcommonMain") < order.indexOf(":generateSwiftStringKeys"))
+        assertEquals(TaskOutcome.SUCCESS, build.task(":generateSwiftStringKeys")?.outcome)
+        assertEquals(EXPECTED, File(project.rootDir, SWIFT_FILE).readText())
     }
 
     @Test
-    fun `should run the Moko generation before the check given a Swift file setting`() {
+    fun `should leave the Swift task up to date given a second Moko generation with nothing changed`() {
         val project = fixture(name = MOKO_FIXTURE)
-        project.runner(":generateSwiftStringKeys").build()
+        project.runner(":generateMRcommonMain").build()
 
-        val build = project.runner(":checkSwiftStringKeys").build()
+        val build = project.runner(":generateMRcommonMain").build()
 
-        assertEquals(TaskOutcome.SUCCESS, build.task(":generateMRcommonMain")?.outcome)
-        assertEquals(TaskOutcome.SUCCESS, build.task(":checkSwiftStringKeys")?.outcome)
+        assertEquals(TaskOutcome.UP_TO_DATE, build.task(":generateSwiftStringKeys")?.outcome)
     }
 
     @Test
-    fun `should run the Moko generation before the generate task given the task property set and no extension setting`() {
+    fun `should write the file again given a Swift file edited by hand and the Moko generation`() {
+        val project = fixture(name = MOKO_FIXTURE)
+        project.runner(":generateMRcommonMain").build()
+        File(project.rootDir, SWIFT_FILE).appendText("\n")
+
+        val build = project.runner(":generateMRcommonMain").build()
+
+        assertEquals(TaskOutcome.SUCCESS, build.task(":generateSwiftStringKeys")?.outcome)
+        assertEquals(EXPECTED, File(project.rootDir, SWIFT_FILE).readText())
+    }
+
+    @Test
+    fun `should write the file again given a key added after a Moko generation`() {
+        val project = fixture(name = MOKO_FIXTURE)
+        project.runner(":generateMRcommonMain").build()
+        File(project.rootDir, "$MR_DIR/CommonMainStrings0.commonMain.kt").appendText(
+            "\n\npublic expect val MR.strings.`2fa_enabled`: StringResource\n",
+        )
+
+        val build = project.runner(":generateMRcommonMain").build()
+
+        assertEquals(TaskOutcome.SUCCESS, build.task(":generateSwiftStringKeys")?.outcome)
+        assertTrue(File(project.rootDir, SWIFT_FILE).readText().contains("    case `2fa_enabled`\n"))
+    }
+
+    @Test
+    fun `should write no file and not run the Swift task given only the Moko generation and no setting`() {
         val project = fixture(swiftKeysFile = null, name = MOKO_FIXTURE)
-        setTaskSwiftKeysFile(project, "GenerateSwiftStringKeysTask", "generateSwiftStringKeys")
+
+        val build = project.runner(":generateMRcommonMain").build()
+
+        assertEquals(TaskOutcome.SUCCESS, build.task(":generateMRcommonMain")?.outcome)
+        assertFalse(build.tasks.any { it.path == ":generateSwiftStringKeys" })
+        assertFalse(File(project.rootDir, SWIFT_FILE).exists())
+    }
+
+    @Test
+    fun `should leave the Swift task out of the plan given only the Moko generation and no setting`() {
+        val project = fixture(swiftKeysFile = null, name = MOKO_FIXTURE)
+
+        val build = project.runner(":generateMRcommonMain", "--dry-run").build()
+
+        assertFalse(build.output.contains("generateSwiftStringKeys"))
+    }
+
+    @Test
+    fun `should run the Moko generation before the Swift task given a Swift file setting`() {
+        val project = fixture(name = MOKO_FIXTURE)
 
         val build = project.runner(":generateSwiftStringKeys").build()
 
         val order = build.tasks.map { it.path }
         assertTrue(order.indexOf(":generateMRcommonMain") in 0 until order.indexOf(":generateSwiftStringKeys"))
-        assertEquals(TaskOutcome.SUCCESS, build.task(":generateSwiftStringKeys")?.outcome)
+        assertEquals(TaskOutcome.SUCCESS, build.task(":generateMRcommonMain")?.outcome)
     }
 
     @Test
-    fun `should run the Moko generation before the check given the task property set and no extension setting`() {
+    fun `should write the file given only the Moko generation and the task property set with no extension setting`() {
         val project = fixture(swiftKeysFile = null, name = MOKO_FIXTURE)
-        File(project.rootDir, SWIFT_FILE).apply {
-            parentFile.mkdirs()
-            writeText(EXPECTED)
-        }
-        setTaskSwiftKeysFile(project, "CheckSwiftStringKeysTask", "checkSwiftStringKeys")
+        setTaskSwiftKeysFile(project)
 
-        val build = project.runner(":checkSwiftStringKeys").build()
+        val build = project.runner(":generateMRcommonMain").build()
 
         val order = build.tasks.map { it.path }
-        assertTrue(order.indexOf(":generateMRcommonMain") in 0 until order.indexOf(":checkSwiftStringKeys"))
-        assertEquals(TaskOutcome.SUCCESS, build.task(":checkSwiftStringKeys")?.outcome)
+        assertTrue(order.indexOf(":generateMRcommonMain") < order.indexOf(":generateSwiftStringKeys"))
+        assertEquals(TaskOutcome.SUCCESS, build.task(":generateSwiftStringKeys")?.outcome)
+        assertEquals(EXPECTED, File(project.rootDir, SWIFT_FILE).readText())
     }
 
     @Test
-    fun `should leave the Moko generation out of the check given no Swift file setting`() {
-        val project = fixture(swiftKeysFile = null, name = MOKO_FIXTURE)
+    fun `should reuse the configuration cache given the Moko generation and a Swift file setting`() {
+        val project = fixture(name = MOKO_FIXTURE)
 
-        val build = project.runner(":check", "--dry-run").build()
+        val first = project.runner(":generateMRcommonMain", "--configuration-cache").build()
+        File(project.rootDir, SWIFT_FILE).appendText("\n")
+        val second = project.runner(":generateMRcommonMain", "--configuration-cache").build()
 
-        assertFalse(build.output.contains("generateMRcommonMain"))
-    }
-
-    @Test
-    fun `should reuse the configuration cache given the generate and check tasks`() {
-        val project = fixture()
-
-        val first = project.runner(":generateSwiftStringKeys", ":checkSwiftStringKeys", "--configuration-cache").build()
-        val second = project.runner(":generateSwiftStringKeys", ":checkSwiftStringKeys", "--configuration-cache").build()
-
-        assertEquals(TaskOutcome.SUCCESS, first.task(":checkSwiftStringKeys")?.outcome)
+        assertEquals(TaskOutcome.SUCCESS, first.task(":generateSwiftStringKeys")?.outcome)
         assertTrue(second.output.contains("Reusing configuration cache."))
+        assertEquals(TaskOutcome.SUCCESS, second.task(":generateSwiftStringKeys")?.outcome)
+        assertEquals(EXPECTED, File(project.rootDir, SWIFT_FILE).readText())
     }
 
-    private fun setTaskSwiftKeysFile(project: FixtureProject, taskType: String, taskName: String) {
+    private fun setTaskSwiftKeysFile(project: FixtureProject) {
         File(project.rootDir, "build.gradle.kts").appendText(
-            "\ntasks.named<io.github.thomaskioko.gradle.tasks.$taskType>(\"$taskName\") {\n" +
+            "\ntasks.named<io.github.thomaskioko.gradle.tasks.GenerateSwiftStringKeysTask>(\"generateSwiftStringKeys\") {\n" +
                 "    swiftKeysFile.set(layout.projectDirectory.file(\"$SWIFT_FILE\"))\n}\n",
         )
     }
@@ -234,7 +181,7 @@ class SwiftStringKeysFunctionalTest {
 
     private fun fixture(swiftKeysFile: String? = SWIFT_FILE, name: String = "swift-string-keys"): FixtureProject {
         val project = Fixtures.extract(name, tempFolder.newFolder("project"))
-        val mrDir = File(project.rootDir, "build/generated/moko-resources/commonMain/src/com/thomaskioko/tvmaniac/i18n")
+        val mrDir = File(project.rootDir, MR_DIR)
         mrDir.mkdirs()
         File(mrDir, "CommonMainStrings0.commonMain.kt").writeText(
             """
@@ -265,9 +212,10 @@ class SwiftStringKeysFunctionalTest {
     private companion object {
         const val SWIFT_FILE = "ios/StringKeys.swift"
         const val MOKO_FIXTURE = "swift-string-keys-moko"
+        const val MR_DIR = "build/generated/moko-resources/commonMain/src/com/thomaskioko/tvmaniac/i18n"
 
         val EXPECTED = """
-            // Generated by the generateSwiftStringKeys task of the resource generator plugin. Run it again after changing strings.xml or plurals.xml.
+            // Generated by the generateSwiftStringKeys task of the resource generator plugin. Each build that generates the Moko strings writes it again; commit the changes.
 
             public enum StringKey: String {
                 case account_limit_banner_message

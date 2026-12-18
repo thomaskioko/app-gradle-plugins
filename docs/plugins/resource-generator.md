@@ -32,11 +32,12 @@ plain build produces them in the right order without extra setup.
 
 Swift reads a string by its key, so Swift needs the keys as a type. The plugin writes them as two
 enums, `StringKey` and `PluralKey`, with one case for each key that Moko makes an accessor for.
-Cases are in ascending order. A key that is a Swift keyword is written in backticks. An enum with no
-keys is left out: a module with strings and no plurals has only `StringKey`, and a module with no keys
-has a file with the header line alone. A key that is not a plain Swift identifier fails the task and
-names the key. It must start with a letter or `_` and go on with letters, digits or `_`, so
-`2fa_enabled` and `bell_🔔` fail.
+Cases are in ascending order. A key that is a plain Swift identifier and not a keyword is written
+as it is. A key that is a Swift keyword, or the lone `_`, is written in backticks, and so is any key
+that is not a plain identifier, as a Swift raw identifier: ``case `2fa_enabled` ``, ``case `_` ``
+and ``case `bell_🔔` ``. Backticked names need Swift 6.2 or later (SE-0451), and the raw value of
+each case is the key. An enum with no keys is left out: a module with strings and no plurals has
+only `StringKey`, and a module with no keys has a file with the header line alone.
 
 Set the Swift file in the `resourceGenerator` block:
 
@@ -50,27 +51,28 @@ Use `isolated.rootProject.projectDirectory` to name a file outside the module. W
 [isolated projects](https://docs.gradle.org/current/userguide/isolated_projects.html) on,
 `rootProject.file(...)` fails, because a module cannot call `Project.file` on another project.
 
-The plugin registers two tasks for it:
-
-| Task | What it does |
-|------|--------------|
-| `generateSwiftStringKeys` | Writes the Swift file. Run it after you change a string, and commit the result. |
-| `checkSwiftStringKeys` | Fails when the file is missing or differs from what `generateSwiftStringKeys` writes. The message names the file and the task. `check` runs it. |
+The plugin registers one task for it, `generateSwiftStringKeys`. It reads the keys from the same
+Moko sources as `generateMokoStrings` and writes the Swift file. When the file is set, Gradle runs
+the task after each `generateMRcommonMain`, so any build that generates the Moko strings writes the
+file: an Android build, an iOS build or a test run. You can also run it alone, and it then runs
+`generateMRcommonMain` first.
 
 ```bash
 ./gradlew generateSwiftStringKeys
-./gradlew checkSwiftStringKeys
 ```
 
-Both tasks read the keys from the same Moko sources as `generateMokoStrings`. When the Moko plugin
-is applied, they run after its `generateMRcommonMain` task. Neither task is part of the Kotlin
-compilation. The file stays in your repository, because Swift packages compile before the Gradle
-build phase of an app, so Gradle cannot write it during the iOS build. The check keeps the
-committed copy current.
+The task is not part of the Kotlin compilation. The file stays in your repository, because Swift
+packages compile before the Gradle build phase of an app, so a project commits the changed file.
+The build never fails on a stale file, so to catch a file that someone forgot to commit, run the
+build in CI and then check that it left the file unchanged:
 
-Each task has its own `swiftKeysFile` property, which defaults to the setting in the block. When the
-property of a task is not set, Gradle skips that task, it does not depend on `generateMRcommonMain`,
-and no file is written.
+```bash
+git diff --exit-code -- ios/Packages/Kit/Sources/Kit/StringKeys.swift
+```
 
-When `swiftKeysFile` is set and the folder of the `MR` sources has no `.kt` file, both Swift tasks
-fail and name the folder, while `generateMokoStrings` only logs a warning.
+The task has its own `swiftKeysFile` property, which defaults to the setting in the block. When it
+is not set, Gradle skips the task, it does not depend on `generateMRcommonMain`,
+`generateMRcommonMain` does not run it, and no file is written.
+
+When `swiftKeysFile` is set and the folder of the `MR` sources has no `.kt` file, the task fails and
+names the folder, while `generateMokoStrings` only logs a warning.

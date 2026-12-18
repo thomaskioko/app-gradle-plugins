@@ -16,7 +16,6 @@
 package io.github.thomaskioko.gradle.plugins
 
 import io.github.thomaskioko.gradle.plugins.extensions.ResourceGeneratorExtension
-import io.github.thomaskioko.gradle.tasks.CheckSwiftStringKeysTask
 import io.github.thomaskioko.gradle.tasks.GenerateSwiftStringKeysTask
 import io.github.thomaskioko.gradle.tasks.MokoResourceGeneratorTask
 import io.github.thomaskioko.gradle.tasks.SwiftStringKeys
@@ -30,7 +29,6 @@ import org.gradle.api.plugins.AppliedPlugin
 import org.gradle.api.provider.Provider
 import org.gradle.api.specs.Spec
 import org.gradle.api.tasks.TaskProvider
-import org.gradle.language.base.plugins.LifecycleBasePlugin
 import org.jetbrains.kotlin.gradle.dsl.KotlinMultiplatformExtension
 import org.jetbrains.kotlin.gradle.plugin.KotlinCompilation
 import org.jetbrains.kotlin.gradle.plugin.KotlinSourceSet
@@ -48,10 +46,10 @@ import org.jetbrains.kotlin.gradle.tasks.KotlinCompilationTask
  * that includes {@code commonMain} depends on the generation task.</p>
  *
  * <p>The plugin also registers {@code generateSwiftStringKeys}, which writes the Swift
- * {@code StringKey} and {@code PluralKey} enums from the same keys, and {@code checkSwiftStringKeys},
- * which {@code check} runs. Each task skips itself until its own {@code swiftKeysFile} is set, and
- * only then does it depend on {@code generateMRcommonMain}. The property defaults to
- * {@code resourceGenerator.swiftKeysFile}. The Swift file is not wired into
+ * {@code StringKey} and {@code PluralKey} enums from the same keys. The task skips itself until its
+ * own {@code swiftKeysFile} is set, which defaults to {@code resourceGenerator.swiftKeysFile}. Then
+ * it runs after {@code generateMRcommonMain}, and {@code generateMRcommonMain} is finalized by it, so
+ * any build that generates the Moko strings writes the Swift file. The Swift file is not wired into
  * compilation: it stays in the repository because Swift packages compile before the Gradle build
  * phase of an app.</p>
  *
@@ -67,8 +65,7 @@ final class ResourceGeneratorPlugin implements Plugin<Project> {
 
     /**
      * Creates {@code resourceGenerator {}}, registers {@code generateMokoStrings} and adds its output
-     * to {@code commonMain}, and registers {@code generateSwiftStringKeys} and
-     * {@code checkSwiftStringKeys}.
+     * to {@code commonMain}, and registers {@code generateSwiftStringKeys}.
      *
      * @param target the Kotlin Multiplatform module the plugin is applied to.
      */
@@ -96,22 +93,6 @@ final class ResourceGeneratorPlugin implements Plugin<Project> {
             },
         )
 
-        TaskProvider<CheckSwiftStringKeysTask> checkSwiftKeysTask = target.tasks.register(
-            'checkSwiftStringKeys',
-            CheckSwiftStringKeysTask,
-            (CheckSwiftStringKeysTask task) -> {
-                task.mokoGeneratedDir.set(generateStringsTask.flatMap((MokoResourceGeneratorTask generate) -> generate.mokoGeneratedDir))
-                task.swiftKeysFile.set(extension.swiftKeysFile)
-                Provider<Boolean> hasFile = isSet(task.swiftKeysFile)
-                task.onlyIf((Spec<Task>) { Task ignored -> hasFile.get() })
-                task.mustRunAfter(generateSwiftKeysTask)
-            },
-        )
-
-        target.plugins.withType(LifecycleBasePlugin).configureEach((LifecycleBasePlugin ignored) -> {
-            target.tasks.named(LifecycleBasePlugin.CHECK_TASK_NAME).configure((Task check) -> check.dependsOn(checkSwiftKeysTask))
-        })
-
         target.pluginManager.withPlugin('dev.icerock.mobile.multiplatform-resources', (AppliedPlugin plugin) -> {
             generateStringsTask.configure((MokoResourceGeneratorTask task) -> {
                 task.dependsOn(target.tasks.named('generateMRcommonMain'))
@@ -119,8 +100,8 @@ final class ResourceGeneratorPlugin implements Plugin<Project> {
             generateSwiftKeysTask.configure((GenerateSwiftStringKeysTask task) -> {
                 task.dependsOn(mokoGenerationWhenSet(target, task.swiftKeysFile))
             })
-            checkSwiftKeysTask.configure((CheckSwiftStringKeysTask task) -> {
-                task.dependsOn(mokoGenerationWhenSet(target, task.swiftKeysFile))
+            target.tasks.named('generateMRcommonMain').configure((Task task) -> {
+                task.finalizedBy(swiftKeysWhenSet(generateSwiftKeysTask))
             })
         })
 
@@ -153,5 +134,10 @@ final class ResourceGeneratorPlugin implements Plugin<Project> {
     private static Callable<List<TaskProvider<Task>>> mokoGenerationWhenSet(Project target, RegularFileProperty file) {
         Provider<Boolean> fileIsSet = isSet(file)
         return (Callable<List<TaskProvider<Task>>>) () -> fileIsSet.get() ? [target.tasks.named('generateMRcommonMain')] : []
+    }
+
+    private static Callable<List<TaskProvider<Task>>> swiftKeysWhenSet(TaskProvider<GenerateSwiftStringKeysTask> generateSwiftKeysTask) {
+        Provider<Boolean> fileIsSet = generateSwiftKeysTask.flatMap((GenerateSwiftStringKeysTask task) -> isSet(task.swiftKeysFile))
+        return (Callable<List<TaskProvider<Task>>>) () -> fileIsSet.get() ? [generateSwiftKeysTask] : []
     }
 }
