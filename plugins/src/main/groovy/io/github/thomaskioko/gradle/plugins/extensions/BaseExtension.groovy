@@ -21,6 +21,7 @@ import com.android.build.api.dsl.Lint
 import com.autonomousapps.DependencyAnalysisSubExtension
 import com.autonomousapps.extension.Issue
 import com.autonomousapps.extension.ProjectIssueHandler
+import groovy.transform.PackageScope
 import io.github.thomaskioko.gradle.plugins.setup.AndroidTestSetup
 import io.github.thomaskioko.gradle.plugins.setup.CodegenSetup
 import io.github.thomaskioko.gradle.plugins.setup.FeatureFlagCodegenSetup
@@ -78,6 +79,26 @@ import org.jetbrains.kotlin.gradle.tasks.KotlinNativeCompile
  * </pre>
  */
 abstract class BaseExtension implements ExtensionAware {
+
+    private static final Set<Integer> VISIBLE_TYPES = [
+        Character.UPPERCASE_LETTER, Character.LOWERCASE_LETTER, Character.TITLECASE_LETTER,
+        Character.MODIFIER_LETTER, Character.OTHER_LETTER,
+        Character.NON_SPACING_MARK, Character.ENCLOSING_MARK, Character.COMBINING_SPACING_MARK,
+        Character.DECIMAL_DIGIT_NUMBER, Character.LETTER_NUMBER, Character.OTHER_NUMBER,
+        Character.CONNECTOR_PUNCTUATION, Character.DASH_PUNCTUATION, Character.START_PUNCTUATION,
+        Character.END_PUNCTUATION, Character.INITIAL_QUOTE_PUNCTUATION, Character.FINAL_QUOTE_PUNCTUATION,
+        Character.OTHER_PUNCTUATION,
+        Character.MATH_SYMBOL, Character.CURRENCY_SYMBOL, Character.MODIFIER_SYMBOL, Character.OTHER_SYMBOL,
+    ].collect { Byte type -> type.intValue() }.toSet()
+
+    private static final List<int[]> IGNORABLE_RANGES = [
+        [0x00AD, 0x00AD], [0x034F, 0x034F], [0x061C, 0x061C], [0x115F, 0x1160], [0x17B4, 0x17B5],
+        [0x180B, 0x180F], [0x200B, 0x200F], [0x202A, 0x202E], [0x2060, 0x206F], [0x3164, 0x3164],
+        [0xFE00, 0xFE0F], [0xFEFF, 0xFEFF], [0xFFA0, 0xFFA0], [0xFFF0, 0xFFF8], [0x1BCA0, 0x1BCA3],
+        [0x1D173, 0x1D17A], [0xE0000, 0xE0FFF],
+    ].collect { List<Integer> range -> [range[0], range[1]] as int[] }
+
+    private static final int BRAILLE_PATTERN_BLANK = 0x2800
 
     private final Project project
 
@@ -813,8 +834,11 @@ abstract class BaseExtension implements ExtensionAware {
      * </pre>
      *
      * @param module the type-safe project accessor of the exported module, such as {@code projects.core.testTags}.
-     * @param reason why Swift needs the module. It must have a visible character.
-     * @throws IllegalArgumentException when the reason has only spaces, whitespace or invisible format characters.
+     * @param reason why Swift needs the module. It must have at least one visible character: a
+     *   letter, mark, number, punctuation mark or symbol. Spaces, control characters, format
+     *   characters, characters that Unicode marks as default ignorable (such as U+3164 and U+200B),
+     *   U+2800 and unassigned code points are not visible.
+     * @throws IllegalArgumentException when the reason has no visible character.
      */
     final void allowExport(ProjectDependency module, String reason) {
         String path = module.path
@@ -851,10 +875,15 @@ abstract class BaseExtension implements ExtensionAware {
         ModuleRulesSetup.markEntryPoint(project)
     }
 
-    private static boolean isInvisible(String text) {
-        return text == null || text.codePoints().allMatch((int codePoint) ->
-            Character.isWhitespace(codePoint) || Character.isSpaceChar(codePoint) || Character.getType(codePoint) == Character.FORMAT
-        )
+    @PackageScope
+    static boolean isInvisible(String text) {
+        return text == null || text.codePoints().noneMatch((int codePoint) -> isVisible(codePoint))
+    }
+
+    private static boolean isVisible(int codePoint) {
+        return VISIBLE_TYPES.contains(Character.getType(codePoint)) &&
+            codePoint != BRAILLE_PATTERN_BLANK &&
+            !IGNORABLE_RANGES.any { int[] range -> codePoint >= range[0] && codePoint <= range[1] }
     }
 
     private static DisableCacheInKotlinVersion nativeCacheVersion(Project project) {

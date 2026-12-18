@@ -30,7 +30,8 @@ import org.jetbrains.kotlin.gradle.plugin.mpp.Framework
 import org.jetbrains.kotlin.gradle.plugin.mpp.KotlinNativeTarget
 
 /**
- * Registers the {@code checkFrameworkExports} task in a module that builds an iOS framework.
+ * Registers the {@code checkFrameworkExports} task in a module that builds an iOS framework. A call
+ * to {@code allowExport} registers the task too, so the task also runs in a module with no framework.
  */
 final class FrameworkExportsSetup {
 
