@@ -22,9 +22,11 @@ import com.squareup.kotlinpoet.KModifier
 import com.squareup.kotlinpoet.ParameterizedTypeName
 import com.squareup.kotlinpoet.PropertySpec
 import com.squareup.kotlinpoet.TypeSpec
+import java.util.regex.Pattern
 import javax.inject.Inject
 import kotlin.Pair
 import org.gradle.api.DefaultTask
+import org.gradle.api.GradleException
 import org.gradle.api.file.Directory
 import org.gradle.api.file.DirectoryProperty
 import org.gradle.api.file.ProjectLayout
@@ -47,6 +49,7 @@ abstract class MokoResourceGeneratorTask extends DefaultTask {
 
     private static final String MOKO_RESOURCES_PACKAGE = 'dev.icerock.moko.resources'
     private static final ClassName LAZY_CLASS = new ClassName('kotlin', 'Lazy')
+    private static final Pattern NOT_ALLOWED_IN_KOTLIN_NAME = Pattern.compile('[.;\\[\\]/<>:\\\\\\r\\n]')
 
     /**
      * Creates the task and sets the default package, source folder and output folder.
@@ -165,6 +168,14 @@ abstract class MokoResourceGeneratorTask extends DefaultTask {
         resourceKeyFileSpec(packageName, 'PluralsResourceKey', 'PluralsResource', 'plurals', pluralKeys, mrClass)
     }
 
+    private String objectNameOf(String key) {
+        String name = toPascalCase(key)
+        if (name.isEmpty() || NOT_ALLOWED_IN_KOTLIN_NAME.matcher(key).find()) {
+            throw new GradleException("The key '${key}' cannot be a Kotlin object name, even in backticks".toString())
+        }
+        name
+    }
+
     private FileSpec resourceKeyFileSpec(
         String packageName,
         String className,
@@ -177,7 +188,7 @@ abstract class MokoResourceGeneratorTask extends DefaultTask {
         ParameterizedTypeName lazyResourceType = ParameterizedTypeName.get(LAZY_CLASS, resourceType)
 
         List<TypeSpec> objects = keys.collect { String key ->
-            TypeSpec.objectBuilder(toPascalCase(key))
+            TypeSpec.objectBuilder(objectNameOf(key))
                 .addModifiers(KModifier.DATA)
                 .superclass(new ClassName(packageName, className))
                 .addSuperclassConstructorParameter("lazy { %T.${mrAccessor}.%N }".toString(), mrClass, key)

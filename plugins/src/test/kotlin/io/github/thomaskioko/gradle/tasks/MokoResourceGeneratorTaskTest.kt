@@ -16,8 +16,11 @@
 package io.github.thomaskioko.gradle.tasks
 
 import com.squareup.kotlinpoet.ClassName
+import org.gradle.api.GradleException
 import org.gradle.testfixtures.ProjectBuilder
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
 
@@ -95,6 +98,67 @@ class MokoResourceGeneratorTaskTest {
             listOf("cafe", "caf\u00e9", "notification_permission_reminder_after_finishing_the_first_episode"),
             stringKeys,
         )
+    }
+
+    @Test
+    fun `should read the key given a bare key with a combining mark`() {
+        val task = createTask()
+        val source = File.createTempFile("MokoCombining", ".kt").apply {
+            deleteOnExit()
+            writeText("public expect val MR.strings.cafe\u0301_name: StringResource\n")
+        }
+
+        val (stringKeys, _) = task.readKeys(listOf(source))
+
+        assertEquals(listOf("cafe\u0301_name"), stringKeys)
+    }
+
+    @Test
+    fun `should sort keys by code point given a key above U+FFFF`() {
+        val task = createTask()
+        val source = File.createTempFile("MokoSupplementary", ".kt").apply {
+            deleteOnExit()
+            writeText(
+                "public expect val MR.strings.`\uD83D\uDD14`: StringResource\n" +
+                    "public expect val MR.strings.`\uFFFD`: StringResource\n",
+            )
+        }
+
+        val (stringKeys, _) = task.readKeys(listOf(source))
+
+        assertEquals(listOf("\uFFFD", "\uD83D\uDD14"), stringKeys)
+    }
+
+    @Test
+    fun `should write the object and the accessor in backticks given a backticked key that is not a plain identifier`() {
+        val task = createTask()
+        val packageName = "com.thomaskioko.tvmaniac.i18n"
+        val source = File.createTempFile("MokoDigit", ".kt").apply {
+            deleteOnExit()
+            writeText("public expect val MR.strings.`2fa_enabled`: StringResource\n")
+        }
+        val (stringKeys, _) = task.readKeys(listOf(source))
+
+        val text = task.stringResourceKeyFileSpec(packageName, stringKeys, ClassName(packageName, "MR")).toString()
+
+        assertTrue(
+            text,
+            text.contains("public data object `2faEnabled` : StringResourceKey(lazy { MR.strings.`2fa_enabled` })"),
+        )
+    }
+
+    @Test
+    fun `should fail naming the key given a key that cannot be a Kotlin name`() {
+        val task = createTask()
+        val packageName = "com.thomaskioko.tvmaniac.i18n"
+
+        listOf("a.b", "a/b", "a[b", "two\nlines", "_").forEach { key ->
+            val failure = assertThrows(GradleException::class.java) {
+                task.stringResourceKeyFileSpec(packageName, listOf("app_name", key), ClassName(packageName, "MR"))
+            }
+
+            assertTrue(failure.message!!, failure.message!!.contains(key))
+        }
     }
 
     @Test

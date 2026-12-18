@@ -240,6 +240,53 @@ class SwiftStringKeysTest {
     }
 
     @Test
+    fun `should write keys in code point order given a key above U+FFFF`() {
+        val text = SwiftStringKeys.text(listOf("\uD83D\uDD14", "\uFFFD", "z_key"), listOf("\uD83D\uDD14", "\uFFFD"))
+
+        assertEquals(
+            listOf("    case z_key", "    case `\uFFFD`", "    case `\uD83D\uDD14`", "    case `\uFFFD`", "    case `\uD83D\uDD14`"),
+            text.lines().filter { it.startsWith("    case ") },
+        )
+    }
+
+    @Test
+    fun `should fail naming the key given a key of only dots`() {
+        assertFailsNaming(".")
+        assertFailsNaming("..")
+    }
+
+    @Test
+    fun `should fail naming the key given a key of operator characters and a combining mark`() {
+        assertFailsNaming(".\u0301")
+    }
+
+    @Test
+    fun `should write a key in backticks given a name with a combining mark`() {
+        val text = SwiftStringKeys.text(listOf("cafe\u0301", "na\u0301"), emptyList())
+
+        assertEquals(
+            listOf("    case `cafe\u0301`", "    case `na\u0301`"),
+            text.lines().filter { it.startsWith("    case ") },
+        )
+    }
+
+    @Test
+    fun `should write a key in backticks given a Moko key with a combining mark`() {
+        val folder = tempFolder.newFolder("combining-moko")
+        File(folder, "CommonMainStrings0.commonMain.kt").writeText(
+            "package com.thomaskioko.tvmaniac.i18n\n\n" +
+                "public expect val MR.strings.cafe\u0301_name: StringResource\n",
+        )
+
+        val text = SwiftStringKeys.textFor(folder)
+
+        assertEquals(
+            listOf("    case `cafe\u0301_name`"),
+            text.lines().filter { it.startsWith("    case ") },
+        )
+    }
+
+    @Test
     fun `should fail naming the key given a key with a line break`() {
         assertFailsNaming("two\nlines")
     }
