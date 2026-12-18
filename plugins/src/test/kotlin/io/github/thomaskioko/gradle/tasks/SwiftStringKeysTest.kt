@@ -200,6 +200,16 @@ class SwiftStringKeysTest {
     }
 
     @Test
+    fun `should fail naming the key given a key of an ideographic number sign`() {
+        assertFailsNaming("\u3021")
+    }
+
+    @Test
+    fun `should fail naming the key given a key of only direction marks and spaces`() {
+        assertFailsNaming("\u200e \u200f")
+    }
+
+    @Test
     fun `should fail naming the key given a key of RawValue`() {
         assertFailsNaming("RawValue")
     }

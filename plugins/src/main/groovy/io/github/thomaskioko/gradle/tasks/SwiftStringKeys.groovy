@@ -43,7 +43,7 @@ final class SwiftStringKeys {
 
     private static final String OPERATOR_HEAD = '[/=\\-+!*%<>&|^~?.\\x{A1}-\\x{A7}\\x{A9}\\x{AB}\\x{AC}\\x{AE}\\x{B0}\\x{B1}\\x{B6}\\x{BB}\\x{BF}' +
         '\\x{D7}\\x{F7}\\x{2016}\\x{2017}\\x{2020}-\\x{2027}\\x{2030}-\\x{203E}\\x{2041}-\\x{2053}\\x{2055}-\\x{205E}' +
-        '\\x{2190}-\\x{23FF}\\x{2500}-\\x{2775}\\x{2794}-\\x{2BFF}\\x{2E00}-\\x{2E7F}\\x{3001}-\\x{3003}\\x{3008}-\\x{3020}\\x{3030}]'
+        '\\x{2190}-\\x{23FF}\\x{2500}-\\x{2775}\\x{2794}-\\x{2BFF}\\x{2E00}-\\x{2E7F}\\x{3001}-\\x{3003}\\x{3008}-\\x{3030}]'
 
     private static final String OPERATOR_CONTINUATION = '[\\x{300}-\\x{36F}\\x{1DC0}-\\x{1DFF}\\x{20D0}-\\x{20FF}' +
         '\\x{FE00}-\\x{FE0F}\\x{FE20}-\\x{FE2F}\\x{E0100}-\\x{E01EF}]'
@@ -77,14 +77,15 @@ final class SwiftStringKeys {
      * and the {@code PluralKey} enum, each key in ascending order. A key is bare when it is a plain
      * Swift identifier that is not a keyword, which starts with a letter or an underscore and goes on
      * with ASCII letters, digits or underscores. Any other key is in backticks: a keyword, {@code Type},
-     * {@code Protocol}, the lone underscore, a name with a character other than ASCII, or a name such as
-     * {@code 2fa_enabled} that Swift 6.2 or later accepts as a raw identifier. An enum with no keys is left out, so the text is the header
-     * alone when there are no keys at all.
+     * {@code Protocol}, the lone underscore, a name with a character other than ASCII, or a name
+     * such as {@code 2fa_enabled} that Swift 6.2 or later accepts as a raw identifier. An enum with
+     * no keys is left out, so the text is the header alone when there are no keys at all.
      *
      * <p>Swift rejects some names even in backticks, so a key that is one of them fails the write:
      * an empty key, a key with a backtick, a backslash, a control character or a space other than the
-     * plain space, a key of only spaces, {@code RawValue}, which the enum's raw type already takes, a key of only operator characters such as {@code +} or
-     * {@code ++}, and a key that starts with {@code $} and goes on.</p>
+     * plain space, a key of only spaces and direction marks, {@code RawValue}, which the enum's raw
+     * type already takes, a key of only operator characters such as {@code +} or {@code ++}, and a key
+     * that starts with {@code $} and goes on.</p>
      *
      * @param stringKeys the string keys.
      * @param pluralKeys the plural keys.
@@ -114,7 +115,7 @@ final class SwiftStringKeys {
     private static void checkRawIdentifier(String key) {
         boolean valid = !key.isEmpty() &&
             !NOT_ALLOWED_CHARACTER.matcher(key).find() &&
-            !key.every { String character -> character == ' ' } &&
+            !key.every { String character -> character in [' ', '\u200E', '\u200F'] } &&
             !(key.length() > 1 && key.startsWith('$')) &&
             !ONLY_OPERATOR_CHARACTERS.matcher(key).matches()
         if (!valid || key == 'RawValue') {

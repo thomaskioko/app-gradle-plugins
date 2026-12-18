@@ -39,8 +39,9 @@ identifier: ``case `2fa_enabled` ``, ``case `_` ``, ``case `café` `` and ``case
 raw value of each case is the key. Swift rejects some names even in backticks, so a key that is one
 of them fails the task and the message names the key: an empty key, a key with a backtick, a
 backslash, a control character (a line break or a tab) or a space other than the plain space, a key
-of only spaces, `RawValue`, which the enum's raw type already takes, a key of only operator characters such as `+` or `++`, and a key that starts with
-`$` and goes on, such as `$0`. An enum with no keys is left out: a module with strings and no
+of only spaces and direction marks, `RawValue`, which the enum's raw type already takes, a key of
+only operator characters such as `+` or `++`, and a key that starts with `$` and goes on, such as
+`$0`. An enum with no keys is left out: a module with strings and no
 plurals has only `StringKey`, and a module with no keys has a file with the header line alone.
 
 Set the Swift file in the `resourceGenerator` block:
