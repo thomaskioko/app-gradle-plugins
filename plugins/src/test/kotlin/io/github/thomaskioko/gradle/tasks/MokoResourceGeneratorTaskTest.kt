@@ -77,6 +77,27 @@ class MokoResourceGeneratorTaskTest {
     }
 
     @Test
+    fun `should read the key given a wrapped declaration and a non ASCII key`() {
+        val task = createTask()
+        val source = File.createTempFile("MokoWrapped", ".kt").apply {
+            deleteOnExit()
+            writeText(
+                "public expect val MR.strings.notification_permission_reminder_after_finishing_the_first_episode:\n" +
+                    "    StringResource\n" +
+                    "public expect val MR.strings.caf\u00e9: StringResource\n" +
+                    "public expect val MR.strings.cafe: StringResource\n",
+            )
+        }
+
+        val (stringKeys, _) = task.readKeys(listOf(source))
+
+        assertEquals(
+            listOf("cafe", "caf\u00e9", "notification_permission_reminder_after_finishing_the_first_episode"),
+            stringKeys,
+        )
+    }
+
+    @Test
     fun `stringResourceKeyFileSpec matches expected output`() {
         val task = createTask()
         val packageName = "com.thomaskioko.tvmaniac.i18n"

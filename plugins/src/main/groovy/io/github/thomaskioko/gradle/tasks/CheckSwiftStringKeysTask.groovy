@@ -30,7 +30,7 @@ import org.gradle.work.DisableCachingByDefault
  * Gradle task that fails when the Swift file of the string keys is missing or differs from the text
  * that {@code generateSwiftStringKeys} writes. The resource generator plugin registers it as
  * {@code checkSwiftStringKeys}, and {@code check} depends on it. The plugin skips it when no Swift
- * file is set, so a later run with a file set never counts as up to date.
+ * file is set, so the first run after a file is set always runs.
  *
  * <p>The task is up to date when neither the Swift file nor the {@code MR} sources changed since a
  * passing run.</p>

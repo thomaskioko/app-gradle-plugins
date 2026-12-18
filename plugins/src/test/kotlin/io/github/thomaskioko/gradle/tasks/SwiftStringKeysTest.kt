@@ -148,4 +148,32 @@ class SwiftStringKeysTest {
             text.lines().filter { it.startsWith("    case ") },
         )
     }
+
+    @Test
+    fun `should write keys given a wrapped declaration and a non ASCII key`() {
+        val folder = tempFolder.newFolder("wrapped-moko")
+        File(folder, "CommonMainStrings0.commonMain.kt").writeText(
+            "package com.thomaskioko.tvmaniac.i18n\n\n" +
+                "public expect val MR.strings.notification_permission_reminder_after_finishing_the_first_episode:\n" +
+                "    StringResource\n\n" +
+                "public expect val MR.strings.cafz: StringResource\n\n" +
+                "public expect val MR.strings.caf\u00e9: StringResource\n\n" +
+                "public expect val MR.strings.cafe: StringResource\n\n" +
+                "public expect val MR.plurals.\u00e9pisode_count  :\n" +
+                "    PluralsResource\n",
+        )
+
+        val text = SwiftStringKeys.textFor(folder)
+
+        assertEquals(
+            listOf(
+                "    case cafe",
+                "    case cafz",
+                "    case caf\u00e9",
+                "    case notification_permission_reminder_after_finishing_the_first_episode",
+                "    case \u00e9pisode_count",
+            ),
+            text.lines().filter { it.startsWith("    case ") },
+        )
+    }
 }

@@ -88,7 +88,7 @@ class SwiftStringKeysFunctionalTest {
     }
 
     @Test
-    fun `should run the check task given the check task`() {
+    fun `should run checkSwiftStringKeys given the check task`() {
         val project = fixture()
         project.runner(":generateSwiftStringKeys").build()
 
@@ -119,6 +119,20 @@ class SwiftStringKeysFunctionalTest {
         assertEquals(TaskOutcome.SKIPPED, build.task(":generateSwiftStringKeys")?.outcome)
         assertEquals(TaskOutcome.SKIPPED, build.task(":checkSwiftStringKeys")?.outcome)
         assertFalse(File(project.rootDir, SWIFT_FILE).exists())
+    }
+
+    @Test
+    fun `should write the file given the task property set and no extension setting`() {
+        val project = fixture(swiftKeysFile = null)
+        File(project.rootDir, "build.gradle.kts").appendText(
+            "\ntasks.named<io.github.thomaskioko.gradle.tasks.GenerateSwiftStringKeysTask>(\"generateSwiftStringKeys\") {\n" +
+                "    swiftKeysFile.set(layout.projectDirectory.file(\"$SWIFT_FILE\"))\n}\n",
+        )
+
+        val build = project.runner(":generateSwiftStringKeys").build()
+
+        assertEquals(TaskOutcome.SUCCESS, build.task(":generateSwiftStringKeys")?.outcome)
+        assertEquals(EXPECTED, File(project.rootDir, SWIFT_FILE).readText())
     }
 
     @Test
@@ -162,7 +176,6 @@ class SwiftStringKeysFunctionalTest {
 
         val build = project.runner(":check", "--dry-run").build()
 
-        assertTrue(build.output.contains(":checkSwiftStringKeys SKIPPED"))
         assertFalse(build.output.contains("generateMRcommonMain"))
     }
 

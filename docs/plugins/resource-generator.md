@@ -66,3 +66,6 @@ committed copy current.
 
 When you do not set `swiftKeysFile`, Gradle skips both tasks, they do not depend on
 `generateMRcommonMain`, and no file is written.
+
+When `swiftKeysFile` is set and the folder of the `MR` sources has no `.kt` file, both Swift tasks
+fail and name the folder, while `generateMokoStrings` only logs a warning.

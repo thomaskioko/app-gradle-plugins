@@ -25,6 +25,7 @@ import org.gradle.api.Plugin
 import org.gradle.api.Project
 import org.gradle.api.Task
 import org.gradle.api.file.RegularFile
+import org.gradle.api.file.RegularFileProperty
 import org.gradle.api.plugins.AppliedPlugin
 import org.gradle.api.provider.Provider
 import org.gradle.api.specs.Spec
@@ -83,15 +84,14 @@ final class ResourceGeneratorPlugin implements Plugin<Project> {
             },
         )
 
-        Provider<Boolean> swiftKeysFileIsSet = extension.swiftKeysFile.map((RegularFile file) -> true).orElse(false)
-
         TaskProvider<GenerateSwiftStringKeysTask> generateSwiftKeysTask = target.tasks.register(
             SwiftStringKeys.GENERATE_TASK_NAME,
             GenerateSwiftStringKeysTask,
             (GenerateSwiftStringKeysTask task) -> {
                 task.mokoGeneratedDir.set(generateStringsTask.flatMap((MokoResourceGeneratorTask generate) -> generate.mokoGeneratedDir))
                 task.swiftKeysFile.set(extension.swiftKeysFile)
-                task.onlyIf((Spec<Task>) { Task ignored -> swiftKeysFileIsSet.get() })
+                Provider<Boolean> isSet = isSet(task.swiftKeysFile)
+                task.onlyIf((Spec<Task>) { Task ignored -> isSet.get() })
             },
         )
 
@@ -101,7 +101,8 @@ final class ResourceGeneratorPlugin implements Plugin<Project> {
             (CheckSwiftStringKeysTask task) -> {
                 task.mokoGeneratedDir.set(generateStringsTask.flatMap((MokoResourceGeneratorTask generate) -> generate.mokoGeneratedDir))
                 task.swiftKeysFile.set(extension.swiftKeysFile)
-                task.onlyIf((Spec<Task>) { Task ignored -> swiftKeysFileIsSet.get() })
+                Provider<Boolean> isSet = isSet(task.swiftKeysFile)
+                task.onlyIf((Spec<Task>) { Task ignored -> isSet.get() })
                 task.mustRunAfter(generateSwiftKeysTask)
             },
         )
@@ -114,11 +115,12 @@ final class ResourceGeneratorPlugin implements Plugin<Project> {
             generateStringsTask.configure((MokoResourceGeneratorTask task) -> {
                 task.dependsOn(target.tasks.named('generateMRcommonMain'))
             })
-            Callable<List<TaskProvider<Task>>> mokoWhenSwiftFileIsSet = () -> swiftKeysFileIsSet.get()
-                ? [target.tasks.named('generateMRcommonMain')]
-                : []
-            generateSwiftKeysTask.configure((GenerateSwiftStringKeysTask task) -> task.dependsOn(mokoWhenSwiftFileIsSet))
-            checkSwiftKeysTask.configure((CheckSwiftStringKeysTask task) -> task.dependsOn(mokoWhenSwiftFileIsSet))
+            generateSwiftKeysTask.configure((GenerateSwiftStringKeysTask task) -> {
+                task.dependsOn(mokoGenerationWhenSet(target, task.swiftKeysFile))
+            })
+            checkSwiftKeysTask.configure((CheckSwiftStringKeysTask task) -> {
+                task.dependsOn(mokoGenerationWhenSet(target, task.swiftKeysFile))
+            })
         })
 
         target.pluginManager.withPlugin('org.jetbrains.kotlin.multiplatform', (AppliedPlugin plugin) -> {
@@ -141,5 +143,14 @@ final class ResourceGeneratorPlugin implements Plugin<Project> {
                 })
             })
         })
+    }
+
+    private static Provider<Boolean> isSet(RegularFileProperty file) {
+        file.locationOnly.map((RegularFile ignored) -> true).orElse(false)
+    }
+
+    private static Callable<List<TaskProvider<Task>>> mokoGenerationWhenSet(Project target, RegularFileProperty file) {
+        Provider<Boolean> fileIsSet = isSet(file)
+        return (Callable<List<TaskProvider<Task>>>) () -> fileIsSet.get() ? [target.tasks.named('generateMRcommonMain')] : []
     }
 }
