@@ -20,6 +20,7 @@ import io.github.thomaskioko.gradle.tasks.GenerateSwiftStringKeysTask
 import io.github.thomaskioko.gradle.tasks.MokoResourceGeneratorTask
 import io.github.thomaskioko.gradle.tasks.SwiftStringKeys
 import java.util.concurrent.Callable
+import org.gradle.api.GradleException
 import org.gradle.api.Plugin
 import org.gradle.api.Project
 import org.gradle.api.Task
@@ -43,11 +44,14 @@ import org.jetbrains.kotlin.gradle.tasks.KotlinCompilationTask
  * enumerating every string key. When {@code dev.icerock.mobile.multiplatform-resources} is also
  * applied, the task runs after {@code generateMRcommonMain} so the keys it scans are up to date.
  * Generated sources are added to the {@code commonMain} source set, and every Kotlin compile task
- * that includes {@code commonMain} depends on the generation task.</p>
+ * that includes {@code commonMain} depends on the generation task. If Moko Resources is applied but
+ * registers no {@code generateMRcommonMain}, a build that runs {@code generateMokoStrings}, or
+ * {@code generateSwiftStringKeys} with its file set, fails and names the missing task. Other builds,
+ * such as {@code help}, still succeed.</p>
  *
  * <p>The plugin also registers {@code generateSwiftStringKeys}, which writes the Swift
- * {@code StringKey} and {@code PluralKey} enums from the same keys. The task skips itself until its
- * own {@code swiftKeysFile} is set, which defaults to {@code resourceGenerator.swiftKeysFile}. Then
+ * {@code StringKey} and {@code PluralKey} enums from the same keys. The plugin skips the task until
+ * its own {@code swiftKeysFile} is set, which defaults to {@code resourceGenerator.swiftKeysFile}. Then
  * it runs after {@code generateMRcommonMain}, and {@code generateMRcommonMain} is finalized by it, so
  * any build that generates the Moko strings writes the Swift file. The Swift file is not wired into
  * compilation: it stays in the repository because Swift packages compile before the Gradle build
@@ -135,7 +139,14 @@ final class ResourceGeneratorPlugin implements Plugin<Project> {
     }
 
     private static Callable<List<TaskProvider<Task>>> taskNamed(Project target, String name) {
-        return (Callable<List<TaskProvider<Task>>>) () -> target.tasks.names.contains(name) ? [target.tasks.named(name)] : []
+        return (Callable<List<TaskProvider<Task>>>) () -> {
+            if (!target.tasks.names.contains(name)) {
+                throw new GradleException(
+                    "Moko Resources is applied to ${target.path} but registered no ${name} task, so the generator has no Moko sources to read".toString(),
+                )
+            }
+            [target.tasks.named(name)]
+        }
     }
 
     private static Callable<List<TaskProvider<Task>>> taskNamedWhenSet(Project target, String name, RegularFileProperty file) {

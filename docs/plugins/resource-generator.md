@@ -18,6 +18,17 @@ generates for `commonMain`. It then writes a pair of sealed classes that name ev
 plural key. It reads the layout Moko 0.27.0 introduced, where each key is an extension property
 on `MR.strings` or `MR.plurals`. So it needs Moko 0.27.0 or later.
 
+Each key becomes an object. To name it, the generator splits the key at each underscore, changes the
+first character of each part that is not empty to upper case, and joins the parts, so
+`button_error_retry` gives `ButtonErrorRetry` and `2fa_enabled` gives `2faEnabled`. A name is
+written in backticks when it is not a plain Kotlin name, which is a name with a character other than
+a letter, a digit or an underscore, such as a combining mark, or a name that starts with a digit,
+such as ``object `2faEnabled` ``. The key in `MR.strings.<key>` is written the same way. A Kotlin
+keyword such as `in` is escaped for the key but not for the object, because `In` is not a keyword.
+
+A key that no Kotlin name can hold fails the task and the message names the key: a key with one of
+the characters `. ; [ ] / < > :` or a backslash, a line break, or a key that is only underscores.
+
 Renaming or removing a key now gives you a compile error. Without it, you'd get a string that
 silently fails to resolve at runtime.
 
@@ -32,7 +43,7 @@ plain build produces them in the right order without extra setup.
 
 Swift reads a string by its key, so Swift needs the keys as a type. The plugin writes them as two
 enums, `StringKey` and `PluralKey`, with one case for each key that Moko makes an accessor for.
-Cases are in ascending order. A key of ASCII letters, digits and underscores that starts with a
+Cases are in ascending order of Unicode code point. A key of ASCII letters, digits and underscores that starts with a
 letter or an underscore and is not a keyword is written as it is. A key that is a Swift keyword,
 `Type`, `Protocol` or the lone `_` is written in backticks, and so is any other key, as a Swift raw
 identifier: ``case `2fa_enabled` ``, ``case `_` ``, ``case `café` `` and ``case `bell_🔔` ``. Backticked names need Swift 6.2 or later (SE-0451), and the
@@ -78,6 +89,10 @@ git diff --exit-code -- ios/Packages/Kit/Sources/Kit/StringKeys.swift
 The task has its own `swiftKeysFile` property, which defaults to the setting in the block. When it
 is not set, Gradle skips the task, it does not depend on `generateMRcommonMain`,
 `generateMRcommonMain` does not run it, and no file is written.
+
+When Moko Resources is applied but registers no `generateMRcommonMain` task, `generateMokoStrings`
+and, when the Swift file is set, `generateSwiftStringKeys` fail and the message names the missing
+task.
 
 When `swiftKeysFile` is set and the folder of the `MR` sources has no `.kt` file, the task fails and
 names the folder, while `generateMokoStrings` only logs a warning.

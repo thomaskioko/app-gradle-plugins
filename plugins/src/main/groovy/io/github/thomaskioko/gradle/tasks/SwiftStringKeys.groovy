@@ -74,7 +74,7 @@ final class SwiftStringKeys {
 
     /**
      * Writes the Swift file text for a set of keys: the header line, then the {@code StringKey} enum
-     * and the {@code PluralKey} enum, each key in ascending order. A key is bare when it is a plain
+     * and the {@code PluralKey} enum, each key in ascending code point order. A key is bare when it is a plain
      * Swift identifier that is not a keyword, which starts with a letter or an underscore and goes on
      * with ASCII letters, digits or underscores. Any other key is in backticks: a keyword, {@code Type},
      * {@code Protocol}, the lone underscore, a name with a character other than ASCII, or a name
@@ -103,7 +103,7 @@ final class SwiftStringKeys {
     private static String enumText(String name, List<String> keys) {
         keys.each { String key -> checkRawIdentifier(key) }
         List<String> lines = ["public enum ${name}: String {".toString()]
-        keys.toSorted().each { String key -> lines.add("    case ${isBare(key) ? key : '`' + key + '`'}".toString()) }
+        keys.toSorted(MokoResourceKeys.CODE_POINT_ORDER).each { String key -> lines.add("    case ${isBare(key) ? key : '`' + key + '`'}".toString()) }
         lines.add('}')
         return lines.join('\n')
     }
