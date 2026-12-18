@@ -1,14 +1,14 @@
 Change Log
 ==========
 
-## 0.9.1 *(Unreleased)*
+## 0.9.1 *(2026-12-18)*
 
 ### Breaking changes
 
 - `checkModuleRules` runs on every module, and `check` and `linuxTest` depend on it. It fails when a module depends on a project module that breaks one of the seven [module rules](https://thomaskioko.github.io/app-gradle-plugins/plugins/base/#module-rules), so a build with such a dependency fails after the upgrade [#269](https://github.com/thomaskioko/app-gradle-plugins/pull/269), [#287](https://github.com/thomaskioko/app-gradle-plugins/pull/287)
   - Move each dependency that the failure names to the module that the rule allows, such as the `api` module instead of the `implementation` module, or the `testing` module in a test source set
   - Add `testGraph()` to the `scaffold {}` block of a module that wires `implementation` or `testing` modules for its tests. The app plugin and `addIosTargetsWithXcFramework` make a module an entry point already
-- `checkFrameworkExports` runs on each module that calls `addIosTargetsWithXcFramework`, and `check` depends on it. It fails when the XCFramework exports a project module that is not a `presenter`, `nav` or `api` module [#268](https://github.com/thomaskioko/app-gradle-plugins/pull/268)
+- `checkFrameworkExports` runs on each module that calls `addIosTargetsWithXcFramework`, and `check` depends on it. It fails when the XCFramework exports a project module that is not a `presenter`, `nav` or `api` module [#268](https://github.com/thomaskioko/app-gradle-plugins/pull/268), [#291](https://github.com/thomaskioko/app-gradle-plugins/pull/291)
   - Remove the `export()` line of the module, or add `allowExport(projects.core.testTags, "Swift UI tests read the test tags")` to the `scaffold {}` block, with the accessor of the module and the reason it is exported
   - A reason needs at least one visible character: a letter, mark, number, punctuation mark or symbol. A reason of only spaces, control characters, format characters, Unicode default ignorable characters such as U+3164, or U+2800 fails the build
 - Three ktlint rules check the public declarations that the iOS framework exports to Swift, in the main `common`, `ios`, `apple` and `native` source sets of `presenter`, `nav` and `ios-framework` modules, when `app.enableLintRules=true` [#267](https://github.com/thomaskioko/app-gradle-plugins/pull/267)
@@ -18,10 +18,10 @@ Change Log
 
 ### Added
 
-- `generateSwiftStringKeys` in the [resource generator plugin](https://thomaskioko.github.io/app-gradle-plugins/plugins/resource-generator/), and the `resourceGenerator { swiftKeysFile }` setting: the task writes the Swift `StringKey` and `PluralKey` enums from the Moko keys, and runs after each `generateMRcommonMain` when the file is set, so any build that generates the Moko strings writes it. A project commits the changed file, and can fail CI on an uncommitted one with `git diff --exit-code -- <file>` after its build. A key that is a Swift keyword, `Type`, `Protocol`, or anything but ASCII letters, digits and underscores, such as `2fa_enabled` or `café`, is written in backticks (Swift 6.2 or later), a key that Swift rejects even in backticks, such as `+`, `RawValue` or a key with a line break, fails the task and the message names it, and a module with no plurals gets `StringKey` alone. With no `swiftKeysFile`, Gradle skips the task [#292](https://github.com/thomaskioko/app-gradle-plugins/pull/292)
-- `headSha`, `headBranch` and `event` on each job attempt of `ci.json` and of each workflow group file of the metrics plugin: the commit, the branch and the event of its run, so that a job of one workflow can be paired with the job of another workflow on the same commit, and pull request runs told from `main` runs [#290](https://github.com/thomaskioko/app-gradle-plugins/pull/290)
-- `secretFieldNames` on the `buildConfig` extension: the names of every `buildConfigField`, so that a tool that reads the build model can tell a secret from a literal without reading `local.properties` or the environment [#289](https://github.com/thomaskioko/app-gradle-plugins/pull/289)
-- The [module type plugins](https://thomaskioko.github.io/app-gradle-plugins/plugins/module-types/) `nav`, `presenter`, `ui`, `domain`, `api`, `implementation` and `testing`, with the id `io.github.thomaskioko.gradle.plugins.{type}`, defaults from the `scaffold.{type}.*` properties and `scaffold-{type}-*` bundles, and no Android target in `api` and `testing` [#271](https://github.com/thomaskioko/app-gradle-plugins/pull/271), [#280](https://github.com/thomaskioko/app-gradle-plugins/pull/280), [#281](https://github.com/thomaskioko/app-gradle-plugins/pull/281), [#275](https://github.com/thomaskioko/app-gradle-plugins/pull/275) to [#278](https://github.com/thomaskioko/app-gradle-plugins/pull/278)
+- `generateSwiftStringKeys` and the `resourceGenerator { swiftKeysFile }` setting of the [resource generator plugin](https://thomaskioko.github.io/app-gradle-plugins/plugins/resource-generator/) [#292](https://github.com/thomaskioko/app-gradle-plugins/pull/292)
+- `headSha`, `headBranch` and `event` on each job attempt of the metrics plugin's `ci.json` and workflow group files [#290](https://github.com/thomaskioko/app-gradle-plugins/pull/290)
+- `secretFieldNames` on the `buildConfig` extension [#289](https://github.com/thomaskioko/app-gradle-plugins/pull/289)
+- The [module type plugins](https://thomaskioko.github.io/app-gradle-plugins/plugins/module-types/) `nav`, `presenter`, `ui`, `domain`, `api`, `implementation` and `testing` [#271](https://github.com/thomaskioko/app-gradle-plugins/pull/271), [#280](https://github.com/thomaskioko/app-gradle-plugins/pull/280), [#281](https://github.com/thomaskioko/app-gradle-plugins/pull/281), [#275](https://github.com/thomaskioko/app-gradle-plugins/pull/275) to [#278](https://github.com/thomaskioko/app-gradle-plugins/pull/278)
 
 ## 0.9.0 *(2026-12-15)*
 
