@@ -208,6 +208,24 @@ class SwiftStringKeysFunctionalTest {
         assertTrue(order.indexOf(":generateMRcommonMain") in 0 until order.indexOf(":generateMokoStrings"))
     }
 
+    @Test
+    fun `should fail naming the missing task given Moko applied with no Moko generation task`() {
+        val project = fixture(swiftKeysFile = null, name = NO_GENERATION_FIXTURE)
+
+        val build = project.runner(":generateMokoStrings").buildAndFail()
+
+        assertTrue(build.output, build.output.contains("generateMRcommonMain"))
+    }
+
+    @Test
+    fun `should fail naming the missing task given Moko applied with no Moko generation task and a Swift file setting`() {
+        val project = fixture(name = NO_GENERATION_FIXTURE)
+
+        val build = project.runner(":generateSwiftStringKeys").buildAndFail()
+
+        assertTrue(build.output, build.output.contains("generateMRcommonMain"))
+    }
+
     private fun setTaskSwiftKeysFile(project: FixtureProject) {
         File(project.rootDir, "build.gradle.kts").appendText(
             "\ntasks.named<io.github.thomaskioko.gradle.tasks.GenerateSwiftStringKeysTask>(\"generateSwiftStringKeys\") {\n" +
@@ -256,6 +274,7 @@ class SwiftStringKeysFunctionalTest {
         const val SWIFT_FILE = "ios/StringKeys.swift"
         const val MOKO_FIXTURE = "swift-string-keys-moko"
         const val LATE_MOKO_FIXTURE = "swift-string-keys-moko-late"
+        const val NO_GENERATION_FIXTURE = "swift-string-keys-moko-none"
         const val MR_DIR = "build/generated/moko-resources/commonMain/src/com/thomaskioko/tvmaniac/i18n"
 
         val EXPECTED = """
