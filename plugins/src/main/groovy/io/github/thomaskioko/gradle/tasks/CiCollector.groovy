@@ -57,6 +57,9 @@ final class CiCollector {
                     if (withWorkflowName) {
                         named.put('name', run.name + ' / ' + entry.get('name'))
                     }
+                    named.put('headSha', run.headSha)
+                    named.put('headBranch', run.headBranch)
+                    named.put('event', run.event)
                     byName.computeIfAbsent((String) named.get('name')) { String key -> new ArrayList<Map<String, Object>>() }.add(named)
                 }
             }
