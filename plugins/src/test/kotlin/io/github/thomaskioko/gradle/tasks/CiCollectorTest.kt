@@ -102,6 +102,9 @@ class CiCollectorTest {
                         "completedAt" to "2026-12-01T10:02:00Z",
                         "queuedSeconds" to 30,
                         "durationSeconds" to 90,
+                        "headSha" to "sha-101",
+                        "headBranch" to "main",
+                        "event" to "push",
                     ),
                     mapOf(
                         "date" to "2026-12-02",
@@ -112,6 +115,9 @@ class CiCollectorTest {
                         "completedAt" to "2026-12-02T10:01:10Z",
                         "queuedSeconds" to 10,
                         "durationSeconds" to 60,
+                        "headSha" to "sha-102",
+                        "headBranch" to "main",
+                        "event" to "push",
                     ),
                 ),
                 attemptsOf("spotless"),
@@ -126,13 +132,19 @@ class CiCollectorTest {
             github.runsPage(page = 1, next = false)
             github.respond(
                 path = "/repos/octo/app/actions/workflows/release-android.yml/runs",
-                body = """{ "total_count": 1, "workflow_runs": [ { "id": 201, "run_attempt": 1, "status": "completed", "name": "Release Android" } ] }""",
+                body = """{ "total_count": 1, "workflow_runs": [ ${run(201, name = "Release Android", headBranch = "feat/build", event = "pull_request")} ] }""",
             )
             github.jobs(runId = 201, attempt = 1, jobs = listOf(job(name = "build", createdAt = "2026-12-07T09:00:00Z", startedAt = "2026-12-07T09:00:05Z", completedAt = "2026-12-07T09:10:05Z")))
 
             collect(github, workflowGroups = mapOf("releases.json" to listOf("release-android.yml")))
 
             assertEquals(listOf("Release Android / build"), jobs("releases.json").map { it["name"] })
+            @Suppress("UNCHECKED_CAST")
+            val attempt = (jobs("releases.json").single()["attempts"] as List<Map<String, Any?>>).single()
+            assertEquals(
+                mapOf("headSha" to "sha-201", "headBranch" to "feat/build", "event" to "pull_request"),
+                attempt.filterKeys { it in RUN_KEYS },
+            )
             assertEquals(emptyList<Any>(), jobs())
             assertFalse(github.requestsTo("/release-android.yml/").single().contains("branch="))
         }
@@ -181,6 +193,50 @@ class CiCollectorTest {
 
             assertEquals(1, github.requestsTo("/attempts/").size)
             assertEquals(firstRun, attemptsOf("spotless"))
+        }
+    }
+
+    @Test
+    fun `should add the commit branch and event of the run and keep the cache file given an attempt cached without them`() {
+        FakeGitHub().use { github ->
+            github.runsPage(page = 1, next = false, runs = listOf(run(101, headBranch = "feat/bazel", event = "pull_request")))
+            val cached = """[ { "name": "lint", "createdAt": "2026-12-01T10:00:00Z", "date": "2026-12-01", "runId": 101, "attempt": 1, "conclusion": "success" } ]"""
+            File(cacheDir, "101-1.json").writeText(cached)
+
+            collect(github)
+
+            assertEquals(
+                mapOf("headSha" to "sha-101", "headBranch" to "feat/bazel", "event" to "pull_request"),
+                attemptsOf("lint").single().filterKeys { it in RUN_KEYS },
+            )
+            assertEquals(cached, File(cacheDir, "101-1.json").readText())
+            assertEquals(emptyList<String>(), github.requestsTo("/attempts/"))
+        }
+    }
+
+    @Test
+    fun `should write null for the commit branch and event given a run without them`() {
+        FakeGitHub().use { github ->
+            github.runsPage(page = 1, next = false, runs = listOf(run(101, headSha = null, headBranch = null, event = null)))
+            github.jobs(runId = 101, attempt = 1, jobs = listOf(job(name = "lint", createdAt = "2026-12-01T10:00:00Z", startedAt = "2026-12-01T10:00:05Z", completedAt = "2026-12-01T10:01:05Z")))
+
+            collect(github)
+
+            assertEquals(
+                mapOf("headSha" to null, "headBranch" to null, "event" to null),
+                attemptsOf("lint").single().filterKeys { it in RUN_KEYS },
+            )
+        }
+    }
+
+    @Test
+    fun `should fail naming the field and the address and write no ci file given a run whose commit is a number`() {
+        FakeGitHub().use { github ->
+            github.runsPage(page = 1, next = false, runs = listOf("""{ "id": 101, "run_attempt": 1, "status": "completed", "head_sha": 7 }"""))
+
+            assertFailsWith("/actions/workflows/ci.yml/runs", "head_sha") { collect(github) }
+
+            assertFalse(File(outputDir, "ci.json").exists())
         }
     }
 
@@ -443,8 +499,24 @@ class CiCollectorTest {
         }
     }
 
-    private fun run(id: Int, attempt: Int = 1, status: String = "completed", conclusion: String? = "success") =
-        """{ "id": $id, "run_attempt": $attempt, "status": "$status", "conclusion": ${conclusion.quoted()} }"""
+    private fun run(
+        id: Int,
+        attempt: Int = 1,
+        status: String = "completed",
+        conclusion: String? = "success",
+        name: String? = null,
+        headSha: String? = "sha-$id",
+        headBranch: String? = "main",
+        event: String? = "push",
+    ): String {
+        val fields = listOfNotNull(
+            name?.let { "\"name\": \"$it\"" },
+            headSha?.let { "\"head_sha\": \"$it\"" },
+            headBranch?.let { "\"head_branch\": \"$it\"" },
+            event?.let { "\"event\": \"$it\"" },
+        )
+        return """{ "id": $id, "run_attempt": $attempt, "status": "$status", "conclusion": ${conclusion.quoted()}${fields.joinToString("") { ", $it" }} }"""
+    }
 
     private fun job(
         name: String,
@@ -534,5 +606,6 @@ class CiCollectorTest {
     private companion object {
         const val TOKEN = "fake-token-1234"
         const val RUNS_PATH = "/repos/octo/app/actions/workflows/ci.yml/runs"
+        val RUN_KEYS = setOf("headSha", "headBranch", "event")
     }
 }

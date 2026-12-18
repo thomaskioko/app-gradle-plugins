@@ -32,12 +32,18 @@ final class WorkflowRun {
     final int attempt
     final boolean finished
     final String name
+    final String headSha
+    final String headBranch
+    final String event
 
-    WorkflowRun(long id, int attempt, boolean finished, String name) {
+    WorkflowRun(long id, int attempt, boolean finished, String name, String headSha, String headBranch, String event) {
         this.id = id
         this.attempt = attempt
         this.finished = finished
         this.name = name
+        this.headSha = headSha
+        this.headBranch = headBranch
+        this.event = event
     }
 }
 
@@ -96,6 +102,9 @@ final class GitHubActionsClient implements AutoCloseable {
                     ((Number) run.get('run_attempt')).intValue(),
                     run.get('status') == 'completed',
                     name instanceof String ? (String) name : workflow,
+                    text('A run', run, 'head_sha', false, first),
+                    text('A run', run, 'head_branch', false, first),
+                    text('A run', run, 'event', false, first),
                 ))
             }
         }
@@ -115,23 +124,23 @@ final class GitHubActionsClient implements AutoCloseable {
             ((List) page.get('jobs')).each { Object item ->
                 Map job = (Map) item
                 jobs.add(new WorkflowJob(
-                    text(job, 'name', true, first),
-                    text(job, 'conclusion', false, first),
-                    text(job, 'created_at', true, first),
-                    text(job, 'started_at', false, first),
-                    text(job, 'completed_at', false, first),
+                    text('A job', job, 'name', true, first),
+                    text('A job', job, 'conclusion', false, first),
+                    text('A job', job, 'created_at', true, first),
+                    text('A job', job, 'started_at', false, first),
+                    text('A job', job, 'completed_at', false, first),
                 ))
             }
         }
         return jobs
     }
 
-    private static String text(Map job, String key, boolean required, String url) {
-        Object value = job.get(key)
+    private static String text(String item, Map fields, String key, boolean required, String url) {
+        Object value = fields.get(key)
         if (value instanceof String || (value == null && !required)) {
             return (String) value
         }
-        throw new GradleException("A job in the response of GitHub for ${url} has a ${key} that is not a string")
+        throw new GradleException("${item} in the response of GitHub for ${url} has a ${key} that is not a string")
     }
 
     @Override

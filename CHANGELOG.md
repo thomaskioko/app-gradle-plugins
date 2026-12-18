@@ -17,6 +17,7 @@ Change Log
 
 ### Added
 
+- `headSha`, `headBranch` and `event` on each job attempt of `ci.json` and of each workflow group file of the metrics plugin: the commit, the branch and the event of its run, so that a job of one workflow can be paired with the job of another workflow on the same commit, and pull request runs told from `main` runs
 - `secretFieldNames` on the `buildConfig` extension: the names of every `buildConfigField`, so that a tool that reads the build model can tell a secret from a literal without reading `local.properties` or the environment [#289](https://github.com/thomaskioko/app-gradle-plugins/pull/289)
 - The [module type plugins](https://thomaskioko.github.io/app-gradle-plugins/plugins/module-types/) `nav`, `presenter`, `ui`, `domain`, `api`, `implementation` and `testing`, with the id `io.github.thomaskioko.gradle.plugins.{type}`, defaults from the `scaffold.{type}.*` properties and `scaffold-{type}-*` bundles, and no Android target in `api` and `testing` [#271](https://github.com/thomaskioko/app-gradle-plugins/pull/271), [#280](https://github.com/thomaskioko/app-gradle-plugins/pull/280), [#281](https://github.com/thomaskioko/app-gradle-plugins/pull/281), [#275](https://github.com/thomaskioko/app-gradle-plugins/pull/275) to [#278](https://github.com/thomaskioko/app-gradle-plugins/pull/278)
 

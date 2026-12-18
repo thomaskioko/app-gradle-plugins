@@ -147,6 +147,10 @@ runs than it returns, the task fails with both numbers. Lower `days` in that cas
 `ci.json` has one entry for each job name, and one entry for each run attempt of that job, oldest
 first. `queuedSeconds` is the time between the creation of the job and its start. `durationSeconds`
 is the time between its start and its end. Both are `null` when the job has not reached that point.
+`headSha`, `headBranch` and `event` are the commit, the branch and the event of the run, such as
+`push` or `pull_request`, so that two jobs of one commit can be paired across workflows. Each is
+`null` when GitHub does not give it. GitHub leaves the pull request list of a run empty in many
+cases, so the branch, not a number, links a run to its pull request.
 Each workflow group file has the same shape. Each of its job names starts with the name of its
 workflow, as in `Release Android / build`, because workflows often share job names.
 
@@ -165,7 +169,10 @@ workflow, as in `Release Android / build`, because workflows often share job nam
           "startedAt": "2026-12-01T10:00:30Z",
           "completedAt": "2026-12-01T10:02:00Z",
           "queuedSeconds": 30,
-          "durationSeconds": 90
+          "durationSeconds": 90,
+          "headSha": "6dcb09b5b57875f334f61aebed695e2e4193db5e",
+          "headBranch": "main",
+          "event": "push"
         }
       ]
     }
