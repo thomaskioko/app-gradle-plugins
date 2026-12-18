@@ -39,7 +39,7 @@ final class SwiftStringKeys {
         'await', 'false', 'is', 'nil', 'self', 'Self', 'super', 'throws', 'true', 'try', '_', 'Type', 'Protocol',
     )
 
-    private static final Pattern IDENTIFIER = Pattern.compile('[\\p{L}_][\\p{L}\\p{N}_]*')
+    private static final Pattern IDENTIFIER = Pattern.compile('[A-Za-z_][A-Za-z0-9_]*')
 
     private static final String OPERATOR_HEAD = '[/=\\-+!*%<>&|^~?.\\x{A1}-\\x{A7}\\x{A9}\\x{AB}\\x{AC}\\x{AE}\\x{B0}\\x{B1}\\x{B6}\\x{BB}\\x{BF}' +
         '\\x{D7}\\x{F7}\\x{2016}\\x{2017}\\x{2020}-\\x{2027}\\x{2030}-\\x{203E}\\x{2041}-\\x{2053}\\x{2055}-\\x{205E}' +
@@ -76,14 +76,14 @@ final class SwiftStringKeys {
      * Writes the Swift file text for a set of keys: the header line, then the {@code StringKey} enum
      * and the {@code PluralKey} enum, each key in ascending order. A key is bare when it is a plain
      * Swift identifier that is not a keyword, which starts with a letter or an underscore and goes on
-     * with letters, digits or underscores. Any other key is in backticks: a keyword, {@code Type},
-     * {@code Protocol}, the lone underscore, or a name such as {@code 2fa_enabled} that Swift 6.2 or
-     * later accepts as a raw identifier. An enum with no keys is left out, so the text is the header
+     * with ASCII letters, digits or underscores. Any other key is in backticks: a keyword, {@code Type},
+     * {@code Protocol}, the lone underscore, a name with a character other than ASCII, or a name such as
+     * {@code 2fa_enabled} that Swift 6.2 or later accepts as a raw identifier. An enum with no keys is left out, so the text is the header
      * alone when there are no keys at all.
      *
      * <p>Swift rejects some names even in backticks, so a key that is one of them fails the write:
      * an empty key, a key with a backtick, a backslash, a control character or a space other than the
-     * plain space, a key of only spaces, a key of only operator characters such as {@code +} or
+     * plain space, a key of only spaces, {@code RawValue}, which the enum's raw type already takes, a key of only operator characters such as {@code +} or
      * {@code ++}, and a key that starts with {@code $} and goes on.</p>
      *
      * @param stringKeys the string keys.
@@ -117,7 +117,7 @@ final class SwiftStringKeys {
             !key.every { String character -> character == ' ' } &&
             !(key.length() > 1 && key.startsWith('$')) &&
             !ONLY_OPERATOR_CHARACTERS.matcher(key).matches()
-        if (!valid) {
+        if (!valid || key == 'RawValue') {
             throw new GradleException("The key '${key}' cannot be a Swift enum case, even in backticks".toString())
         }
     }

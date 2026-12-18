@@ -32,14 +32,14 @@ plain build produces them in the right order without extra setup.
 
 Swift reads a string by its key, so Swift needs the keys as a type. The plugin writes them as two
 enums, `StringKey` and `PluralKey`, with one case for each key that Moko makes an accessor for.
-Cases are in ascending order. A key that is a plain Swift identifier and not a keyword is written
-as it is. A key that is a Swift keyword, `Type`, `Protocol` or the lone `_` is written in backticks,
-and so is any key that is not a plain identifier, as a Swift raw identifier: ``case `2fa_enabled` ``,
-``case `_` `` and ``case `bell_🔔` ``. Backticked names need Swift 6.2 or later (SE-0451), and the
+Cases are in ascending order. A key of ASCII letters, digits and underscores that starts with a
+letter or an underscore and is not a keyword is written as it is. A key that is a Swift keyword,
+`Type`, `Protocol` or the lone `_` is written in backticks, and so is any other key, as a Swift raw
+identifier: ``case `2fa_enabled` ``, ``case `_` ``, ``case `café` `` and ``case `bell_🔔` ``. Backticked names need Swift 6.2 or later (SE-0451), and the
 raw value of each case is the key. Swift rejects some names even in backticks, so a key that is one
 of them fails the task and the message names the key: an empty key, a key with a backtick, a
 backslash, a control character (a line break or a tab) or a space other than the plain space, a key
-of only spaces, a key of only operator characters such as `+` or `++`, and a key that starts with
+of only spaces, `RawValue`, which the enum's raw type already takes, a key of only operator characters such as `+` or `++`, and a key that starts with
 `$` and goes on, such as `$0`. An enum with no keys is left out: a module with strings and no
 plurals has only `StringKey`, and a module with no keys has a file with the header line alone.
 

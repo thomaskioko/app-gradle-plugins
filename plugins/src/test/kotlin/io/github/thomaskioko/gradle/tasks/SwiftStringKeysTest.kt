@@ -190,6 +190,21 @@ class SwiftStringKeysTest {
     }
 
     @Test
+    fun `should write a key in backticks given a name with a character other than ASCII`() {
+        val text = SwiftStringKeys.text(listOf("x\u2e2f", "na\u00efve"), emptyList())
+
+        assertEquals(
+            listOf("    case `na\u00efve`", "    case `x\u2e2f`"),
+            text.lines().filter { it.startsWith("    case ") },
+        )
+    }
+
+    @Test
+    fun `should fail naming the key given a key of RawValue`() {
+        assertFailsNaming("RawValue")
+    }
+
+    @Test
     fun `should write the key given a name with an operator character beside other characters`() {
         val text = SwiftStringKeys.text(listOf("+a", "a+", "a b", " a", "$", "a\$b", "\u200b"), emptyList())
 
@@ -369,9 +384,9 @@ class SwiftStringKeysTest {
             listOf(
                 "    case cafe",
                 "    case cafz",
-                "    case caf\u00e9",
+                "    case `caf\u00e9`",
                 "    case notification_permission_reminder_after_finishing_the_first_episode",
-                "    case \u00e9pisode_count",
+                "    case `\u00e9pisode_count`",
             ),
             text.lines().filter { it.startsWith("    case ") },
         )
