@@ -179,6 +179,39 @@ class MokoResourceGeneratorTaskTest {
     }
 
     @Test
+    fun `should keep the whole name on one line given a string key with spaces that passes 100 columns`() {
+        val task = createTask()
+        val packageName = "com.thomaskioko.tvmaniac.i18n"
+        val key = "turn on two factor authentication for this account"
+        val source = File.createTempFile("MokoSpaces", ".kt").apply {
+            deleteOnExit()
+            writeText("public expect val MR.strings.`$key`: StringResource\n")
+        }
+        val (stringKeys, _) = task.readKeys(listOf(source))
+
+        val text = task.stringResourceKeyFileSpec(packageName, stringKeys, ClassName(packageName, "MR")).toString()
+
+        val declaration = "public data object `Turn on two factor authentication for this account` : " +
+            "StringResourceKey(lazy { MR.strings.`$key` })"
+        assertTrue(declaration, declaration.length > 100)
+        assertTrue(text, text.lines().any { it.trim() == declaration })
+    }
+
+    @Test
+    fun `should keep the whole name on one line given a plural key with spaces that passes 100 columns`() {
+        val task = createTask()
+        val packageName = "com.thomaskioko.tvmaniac.i18n"
+        val key = "number of episodes left to watch in this season"
+
+        val text = task.pluralsResourceKeyFileSpec(packageName, listOf(key), ClassName(packageName, "MR")).toString()
+
+        val declaration = "public data object `Number of episodes left to watch in this season` : " +
+            "PluralsResourceKey(lazy { MR.plurals.`$key` })"
+        assertTrue(declaration, declaration.length > 100)
+        assertTrue(text, text.lines().any { it.trim() == declaration })
+    }
+
+    @Test
     fun `should fail naming the key given a key that cannot be a Kotlin name`() {
         val task = createTask()
         val packageName = "com.thomaskioko.tvmaniac.i18n"
