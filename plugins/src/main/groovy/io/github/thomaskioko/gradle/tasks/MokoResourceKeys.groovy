@@ -22,9 +22,10 @@ import kotlin.Pair
 /**
  * Reads the string and plural keys that the {@code MR} sources of Moko Resources declare. Moko writes
  * the accessors with KotlinPoet, which puts a Kotlin keyword such as {@code in} or {@code object}
- * in backticks, so the reader accepts the backticks and returns the bare key. KotlinPoet also wraps a
- * long declaration after the colon, and a key can hold any Unicode letter or digit, so the reader
- * accepts any whitespace around the colon and Unicode identifier characters.
+ * in backticks, and puts any name that is not a plain identifier in backticks too, so the reader
+ * accepts any backticked name and returns it bare. KotlinPoet also wraps a long declaration after
+ * the colon, and a bare key can hold any Unicode letter or digit, so the reader accepts any
+ * whitespace around the colon and Unicode identifier characters.
  */
 final class MokoResourceKeys {
 
@@ -46,12 +47,12 @@ final class MokoResourceKeys {
     }
 
     private static List<String> keysOf(List<String> contents, String accessor, String resourceType) {
-        Pattern declaration = Pattern.compile("\\bval MR\\.${accessor}\\.`?([\\p{L}\\p{N}_]+)`?\\s*:\\s*${resourceType}\\b".toString())
+        Pattern declaration = Pattern.compile("\\bval MR\\.${accessor}\\.(?:`([^`]+)`|([\\p{L}\\p{N}_]+))\\s*:\\s*${resourceType}\\b".toString())
         List<String> keys = []
         contents.each { String content ->
             Matcher matcher = declaration.matcher(content)
             while (matcher.find()) {
-                keys.add(matcher.group(1))
+                keys.add(matcher.group(1) ?: matcher.group(2))
             }
         }
         keys.sort()

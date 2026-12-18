@@ -31,7 +31,9 @@ abstract class ResourceGeneratorExtension {
 
     /**
      * The Swift file that {@code generateSwiftStringKeys} writes and {@code checkSwiftStringKeys}
-     * checks. When it is not set, Gradle skips both tasks and no file is written.
+     * checks. It is the default of the {@code swiftKeysFile} of each task. A task whose own
+     * {@code swiftKeysFile} is not set is skipped and writes no file, and it does not depend on
+     * {@code generateMRcommonMain}.
      */
     abstract RegularFileProperty getSwiftKeysFile()
 }

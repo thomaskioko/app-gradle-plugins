@@ -15,13 +15,15 @@
  */
 package io.github.thomaskioko.gradle.tasks
 
+import java.util.regex.Pattern
 import kotlin.Pair
 import org.gradle.api.GradleException
 
 /**
  * Writes the Swift {@code StringKey} and {@code PluralKey} enums from the keys of the {@code MR}
  * sources. The generate task and the check task both call it, so the check compares a file with the
- * exact text that the generate task writes.
+ * exact text that the generate task writes. An enum with no keys is left out, because Swift rejects
+ * an enum with a raw type and no cases.
  */
 final class SwiftStringKeys {
 
@@ -37,6 +39,8 @@ final class SwiftStringKeys {
         'fallthrough', 'for', 'guard', 'if', 'in', 'repeat', 'return', 'throw', 'switch', 'where', 'while', 'Any', 'as',
         'await', 'false', 'is', 'nil', 'self', 'Self', 'super', 'throws', 'true', 'try',
     )
+
+    private static final Pattern IDENTIFIER = Pattern.compile('[\\p{L}_][\\p{L}\\p{N}_]*')
 
     private SwiftStringKeys() {
     }
@@ -59,23 +63,37 @@ final class SwiftStringKeys {
     }
 
     /**
-     * Writes the Swift file text for a set of keys: the header line, the {@code StringKey} enum and
-     * the {@code PluralKey} enum, each key in ascending order and in backticks when it is a Swift
-     * keyword.
+     * Writes the Swift file text for a set of keys: the header line, then the {@code StringKey} enum
+     * and the {@code PluralKey} enum, each key in ascending order and in backticks when it is a Swift
+     * keyword. An enum with no keys is left out, so the text is the header alone when there are no
+     * keys at all.
      *
      * @param stringKeys the string keys.
      * @param pluralKeys the plural keys.
      * @return the text of the Swift file, ending in one line feed.
+     * @throws GradleException when a key is not a plain Swift identifier: it must start with a letter
+     * or an underscore and go on with letters, digits or underscores.
      */
     static String text(List<String> stringKeys, List<String> pluralKeys) {
-        return [HEADER, '', enumText('StringKey', stringKeys), '', enumText('PluralKey', pluralKeys)].join('\n') + '\n'
+        return ([HEADER] + enumTextOrEmpty('StringKey', stringKeys) + enumTextOrEmpty('PluralKey', pluralKeys)).join('\n\n') + '\n'
+    }
+
+    private static List<String> enumTextOrEmpty(String name, List<String> keys) {
+        keys.each { String key -> checkIdentifier(key) }
+        return keys.isEmpty() ? [] : [enumText(name, keys)]
+    }
+
+    private static void checkIdentifier(String key) {
+        if (!IDENTIFIER.matcher(key).matches()) {
+            throw new GradleException(
+                "The Moko key '${key}' is not a plain Swift identifier: it must start with a letter or an underscore ".toString() +
+                    'and go on with letters, digits or underscores. Rename the string or the plural.',
+            )
+        }
     }
 
     private static String enumText(String name, List<String> keys) {
         List<String> lines = ["public enum ${name}: String {".toString()]
-        if (keys.isEmpty()) {
-            lines.add('')
-        }
         keys.toSorted().each { String key -> lines.add("    case ${KEYWORDS.contains(key) ? '`' + key + '`' : key}".toString()) }
         lines.add('}')
         return lines.join('\n')

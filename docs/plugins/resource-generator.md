@@ -32,7 +32,11 @@ plain build produces them in the right order without extra setup.
 
 Swift reads a string by its key, so Swift needs the keys as a type. The plugin writes them as two
 enums, `StringKey` and `PluralKey`, with one case for each key that Moko makes an accessor for.
-Cases are in ascending order. A key that is a Swift keyword is written in backticks.
+Cases are in ascending order. A key that is a Swift keyword is written in backticks. An enum with no
+keys is left out: a module with strings and no plurals has only `StringKey`, and a module with no keys
+has a file with the header line alone. A key that is not a plain Swift identifier fails the task and
+names the key. It must start with a letter or `_` and go on with letters, digits or `_`, so
+`2fa_enabled` and `bell_🔔` fail.
 
 Set the Swift file in the `resourceGenerator` block:
 
@@ -64,8 +68,9 @@ compilation. The file stays in your repository, because Swift packages compile b
 build phase of an app, so Gradle cannot write it during the iOS build. The check keeps the
 committed copy current.
 
-When you do not set `swiftKeysFile`, Gradle skips both tasks, they do not depend on
-`generateMRcommonMain`, and no file is written.
+Each task has its own `swiftKeysFile` property, which defaults to the setting in the block. When the
+property of a task is not set, Gradle skips that task, it does not depend on `generateMRcommonMain`,
+and no file is written.
 
 When `swiftKeysFile` is set and the folder of the `MR` sources has no `.kt` file, both Swift tasks
 fail and name the folder, while `generateMokoStrings` only logs a warning.

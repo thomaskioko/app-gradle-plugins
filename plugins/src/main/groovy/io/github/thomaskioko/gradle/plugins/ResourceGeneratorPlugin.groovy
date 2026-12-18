@@ -49,8 +49,9 @@ import org.jetbrains.kotlin.gradle.tasks.KotlinCompilationTask
  *
  * <p>The plugin also registers {@code generateSwiftStringKeys}, which writes the Swift
  * {@code StringKey} and {@code PluralKey} enums from the same keys, and {@code checkSwiftStringKeys},
- * which {@code check} runs. The plugin skips both until {@code resourceGenerator.swiftKeysFile} is
- * set, and only then do they depend on {@code generateMRcommonMain}. The Swift file is not wired into
+ * which {@code check} runs. Each task skips itself until its own {@code swiftKeysFile} is set, and
+ * only then does it depend on {@code generateMRcommonMain}. The property defaults to
+ * {@code resourceGenerator.swiftKeysFile}. The Swift file is not wired into
  * compilation: it stays in the repository because Swift packages compile before the Gradle build
  * phase of an app.</p>
  *
@@ -90,8 +91,8 @@ final class ResourceGeneratorPlugin implements Plugin<Project> {
             (GenerateSwiftStringKeysTask task) -> {
                 task.mokoGeneratedDir.set(generateStringsTask.flatMap((MokoResourceGeneratorTask generate) -> generate.mokoGeneratedDir))
                 task.swiftKeysFile.set(extension.swiftKeysFile)
-                Provider<Boolean> isSet = isSet(task.swiftKeysFile)
-                task.onlyIf((Spec<Task>) { Task ignored -> isSet.get() })
+                Provider<Boolean> hasFile = isSet(task.swiftKeysFile)
+                task.onlyIf((Spec<Task>) { Task ignored -> hasFile.get() })
             },
         )
 
@@ -101,8 +102,8 @@ final class ResourceGeneratorPlugin implements Plugin<Project> {
             (CheckSwiftStringKeysTask task) -> {
                 task.mokoGeneratedDir.set(generateStringsTask.flatMap((MokoResourceGeneratorTask generate) -> generate.mokoGeneratedDir))
                 task.swiftKeysFile.set(extension.swiftKeysFile)
-                Provider<Boolean> isSet = isSet(task.swiftKeysFile)
-                task.onlyIf((Spec<Task>) { Task ignored -> isSet.get() })
+                Provider<Boolean> hasFile = isSet(task.swiftKeysFile)
+                task.onlyIf((Spec<Task>) { Task ignored -> hasFile.get() })
                 task.mustRunAfter(generateSwiftKeysTask)
             },
         )

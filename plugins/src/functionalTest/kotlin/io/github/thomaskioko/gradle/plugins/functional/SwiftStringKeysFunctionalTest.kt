@@ -171,6 +171,34 @@ class SwiftStringKeysFunctionalTest {
     }
 
     @Test
+    fun `should run the Moko generation before the generate task given the task property set and no extension setting`() {
+        val project = fixture(swiftKeysFile = null, name = MOKO_FIXTURE)
+        setTaskSwiftKeysFile(project, "GenerateSwiftStringKeysTask", "generateSwiftStringKeys")
+
+        val build = project.runner(":generateSwiftStringKeys").build()
+
+        val order = build.tasks.map { it.path }
+        assertTrue(order.indexOf(":generateMRcommonMain") in 0 until order.indexOf(":generateSwiftStringKeys"))
+        assertEquals(TaskOutcome.SUCCESS, build.task(":generateSwiftStringKeys")?.outcome)
+    }
+
+    @Test
+    fun `should run the Moko generation before the check given the task property set and no extension setting`() {
+        val project = fixture(swiftKeysFile = null, name = MOKO_FIXTURE)
+        File(project.rootDir, SWIFT_FILE).apply {
+            parentFile.mkdirs()
+            writeText(EXPECTED)
+        }
+        setTaskSwiftKeysFile(project, "CheckSwiftStringKeysTask", "checkSwiftStringKeys")
+
+        val build = project.runner(":checkSwiftStringKeys").build()
+
+        val order = build.tasks.map { it.path }
+        assertTrue(order.indexOf(":generateMRcommonMain") in 0 until order.indexOf(":checkSwiftStringKeys"))
+        assertEquals(TaskOutcome.SUCCESS, build.task(":checkSwiftStringKeys")?.outcome)
+    }
+
+    @Test
     fun `should leave the Moko generation out of the check given no Swift file setting`() {
         val project = fixture(swiftKeysFile = null, name = MOKO_FIXTURE)
 
@@ -188,6 +216,13 @@ class SwiftStringKeysFunctionalTest {
 
         assertEquals(TaskOutcome.SUCCESS, first.task(":checkSwiftStringKeys")?.outcome)
         assertTrue(second.output.contains("Reusing configuration cache."))
+    }
+
+    private fun setTaskSwiftKeysFile(project: FixtureProject, taskType: String, taskName: String) {
+        File(project.rootDir, "build.gradle.kts").appendText(
+            "\ntasks.named<io.github.thomaskioko.gradle.tasks.$taskType>(\"$taskName\") {\n" +
+                "    swiftKeysFile.set(layout.projectDirectory.file(\"$SWIFT_FILE\"))\n}\n",
+        )
     }
 
     private fun setSwiftKeysFile(project: FixtureProject) {
