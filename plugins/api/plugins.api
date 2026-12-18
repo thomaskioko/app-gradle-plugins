@@ -169,6 +169,11 @@ public abstract class io/github/thomaskioko/gradle/plugins/extensions/MetricsExt
 	public abstract fun getSeriesDir ()Lorg/gradle/api/file/DirectoryProperty;
 }
 
+public abstract class io/github/thomaskioko/gradle/plugins/extensions/ResourceGeneratorExtension {
+	public fun <init> ()V
+	public abstract fun getSwiftKeysFile ()Lorg/gradle/api/file/RegularFileProperty;
+}
+
 public abstract interface class io/github/thomaskioko/gradle/plugins/extensions/XcFrameworkConfiguration {
 	public abstract fun execute (Lorg/jetbrains/kotlin/gradle/plugin/mpp/KotlinNativeTarget;Lorg/jetbrains/kotlin/gradle/plugin/mpp/Framework;)V
 }

@@ -1,0 +1,7 @@
+pluginManager.withPlugin('stub.kmp.callback') {
+    tasks.register('generateMRcommonMain') {
+        doLast {
+            println 'generateMRcommonMain ran'
+        }
+    }
+}

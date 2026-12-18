@@ -22,8 +22,6 @@ import com.squareup.kotlinpoet.KModifier
 import com.squareup.kotlinpoet.ParameterizedTypeName
 import com.squareup.kotlinpoet.PropertySpec
 import com.squareup.kotlinpoet.TypeSpec
-import java.util.regex.Matcher
-import java.util.regex.Pattern
 import javax.inject.Inject
 import kotlin.Pair
 import org.gradle.api.DefaultTask
@@ -128,23 +126,7 @@ abstract class MokoResourceGeneratorTask extends DefaultTask {
      * @return the sorted string keys, then the sorted plural keys.
      */
     Pair<List<String>, List<String>> readKeys(List<File> sources) {
-        List<String> contents = sources.collect { File source -> source.getText('UTF-8') }
-        new Pair<List<String>, List<String>>(
-            keysOf(contents, 'strings', 'StringResource'),
-            keysOf(contents, 'plurals', 'PluralsResource'),
-        )
-    }
-
-    private static List<String> keysOf(List<String> contents, String accessor, String resourceType) {
-        Pattern declaration = Pattern.compile("\\bval MR\\.${accessor}\\.(\\w+): ${resourceType}\\b".toString())
-        List<String> keys = []
-        contents.each { String content ->
-            Matcher matcher = declaration.matcher(content)
-            while (matcher.find()) {
-                keys.add(matcher.group(1))
-            }
-        }
-        keys.sort()
+        MokoResourceKeys.read(sources)
     }
 
     /**

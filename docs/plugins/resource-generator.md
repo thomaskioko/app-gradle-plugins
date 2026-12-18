@@ -27,3 +27,57 @@ plain build produces them in the right order without extra setup.
 ```bash
 ./gradlew generateMokoStrings
 ```
+
+## Swift string keys
+
+Swift reads a string by its key, so Swift needs the keys as a type. The plugin writes them as two
+enums, `StringKey` and `PluralKey`, with one case for each key that Moko makes an accessor for.
+Cases are in ascending order. A key of ASCII letters, digits and underscores that starts with a
+letter or an underscore and is not a keyword is written as it is. A key that is a Swift keyword,
+`Type`, `Protocol` or the lone `_` is written in backticks, and so is any other key, as a Swift raw
+identifier: ``case `2fa_enabled` ``, ``case `_` ``, ``case `café` `` and ``case `bell_🔔` ``. Backticked names need Swift 6.2 or later (SE-0451), and the
+raw value of each case is the key. Swift rejects some names even in backticks, so a key that is one
+of them fails the task and the message names the key: an empty key, a key with a backtick, a
+backslash, a control character (a line break or a tab) or a space other than the plain space, a key
+of only spaces and direction marks, `RawValue`, which the enum's raw type already takes, a key of
+only operator characters such as `+` or `++`, and a key that starts with `$` and goes on, such as
+`$0`. An enum with no keys is left out: a module with strings and no
+plurals has only `StringKey`, and a module with no keys has a file with the header line alone.
+
+Set the Swift file in the `resourceGenerator` block:
+
+```kotlin
+resourceGenerator {
+    swiftKeysFile.set(isolated.rootProject.projectDirectory.file("ios/Packages/Kit/Sources/Kit/StringKeys.swift"))
+}
+```
+
+Use `isolated.rootProject.projectDirectory` to name a file outside the module. With
+[isolated projects](https://docs.gradle.org/current/userguide/isolated_projects.html) on,
+`rootProject.file(...)` fails, because a module cannot call `Project.file` on another project.
+
+The plugin registers one task for it, `generateSwiftStringKeys`. It reads the keys from the same
+Moko sources as `generateMokoStrings` and writes the Swift file. When the file is set, Gradle runs
+the task after each `generateMRcommonMain`, so any build that generates the Moko strings writes the
+file: an Android build, an iOS build or a test run. You can also run it alone, and it then runs
+`generateMRcommonMain` first.
+
+```bash
+./gradlew generateSwiftStringKeys
+```
+
+The task is not part of the Kotlin compilation. The file stays in your repository, because Swift
+packages compile before the Gradle build phase of an app, so a project commits the changed file.
+The build never fails on a stale file, so to catch a file that someone forgot to commit, run the
+build in CI and then check that it left the file unchanged:
+
+```bash
+git diff --exit-code -- ios/Packages/Kit/Sources/Kit/StringKeys.swift
+```
+
+The task has its own `swiftKeysFile` property, which defaults to the setting in the block. When it
+is not set, Gradle skips the task, it does not depend on `generateMRcommonMain`,
+`generateMRcommonMain` does not run it, and no file is written.
+
+When `swiftKeysFile` is set and the folder of the `MR` sources has no `.kt` file, the task fails and
+names the folder, while `generateMokoStrings` only logs a warning.
