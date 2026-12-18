@@ -20,7 +20,9 @@ import java.util.regex.Pattern
 import kotlin.Pair
 
 /**
- * Reads the string and plural keys that the {@code MR} sources of Moko Resources declare.
+ * Reads the string and plural keys that the {@code MR} sources of Moko Resources declare. Moko writes
+ * the accessors with KotlinPoet, which puts a Kotlin keyword such as {@code in} or {@code object}
+ * in backticks, so the reader accepts the backticks and returns the bare key.
  */
 final class MokoResourceKeys {
 
@@ -42,7 +44,7 @@ final class MokoResourceKeys {
     }
 
     private static List<String> keysOf(List<String> contents, String accessor, String resourceType) {
-        Pattern declaration = Pattern.compile("\\bval MR\\.${accessor}\\.(\\w+): ${resourceType}\\b".toString())
+        Pattern declaration = Pattern.compile("\\bval MR\\.${accessor}\\.`?(\\w+)`?: ${resourceType}\\b".toString())
         List<String> keys = []
         contents.each { String content ->
             Matcher matcher = declaration.matcher(content)

@@ -73,6 +73,9 @@ final class SwiftStringKeys {
 
     private static String enumText(String name, List<String> keys) {
         List<String> lines = ["public enum ${name}: String {".toString()]
+        if (keys.isEmpty()) {
+            lines.add('')
+        }
         keys.toSorted().each { String key -> lines.add("    case ${KEYWORDS.contains(key) ? '`' + key + '`' : key}".toString()) }
         lines.add('}')
         return lines.join('\n')

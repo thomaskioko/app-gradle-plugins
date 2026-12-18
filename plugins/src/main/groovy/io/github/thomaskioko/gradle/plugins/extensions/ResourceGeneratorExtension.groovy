@@ -23,7 +23,7 @@ import org.gradle.api.file.RegularFileProperty
  * <h2>Usage</h2>
  * <pre>
  * resourceGenerator {
- *   swiftKeysFile.set(rootProject.file("ios/Packages/Kit/Sources/Kit/StringKeys.swift"))
+ *   swiftKeysFile.set(isolated.rootProject.projectDirectory.file("ios/Packages/Kit/Sources/Kit/StringKeys.swift"))
  * }
  * </pre>
  */
@@ -31,7 +31,7 @@ abstract class ResourceGeneratorExtension {
 
     /**
      * The Swift file that {@code generateSwiftStringKeys} writes and {@code checkSwiftStringKeys}
-     * checks. When it is not set, both tasks do nothing and no file is written.
+     * checks. When it is not set, Gradle skips both tasks and no file is written.
      */
     abstract RegularFileProperty getSwiftKeysFile()
 }

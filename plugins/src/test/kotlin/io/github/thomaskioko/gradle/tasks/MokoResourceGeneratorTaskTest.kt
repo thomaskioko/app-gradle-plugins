@@ -59,6 +59,24 @@ class MokoResourceGeneratorTaskTest {
     }
 
     @Test
+    fun `should read the key without backticks given a Kotlin keyword accessor`() {
+        val task = createTask()
+        val source = File.createTempFile("MokoKeywords", ".kt").apply {
+            deleteOnExit()
+            writeText(
+                "public expect val MR.strings.`in`: StringResource\n" +
+                    "public expect val MR.strings.app_name: StringResource\n" +
+                    "public expect val MR.plurals.`object`: PluralsResource\n",
+            )
+        }
+
+        val (stringKeys, pluralKeys) = task.readKeys(listOf(source))
+
+        assertEquals(listOf("app_name", "in"), stringKeys)
+        assertEquals(listOf("object"), pluralKeys)
+    }
+
+    @Test
     fun `stringResourceKeyFileSpec matches expected output`() {
         val task = createTask()
         val packageName = "com.thomaskioko.tvmaniac.i18n"

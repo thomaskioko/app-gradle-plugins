@@ -29,8 +29,8 @@ import org.gradle.work.DisableCachingByDefault
 /**
  * Gradle task that fails when the Swift file of the string keys is missing or differs from the text
  * that {@code generateSwiftStringKeys} writes. The resource generator plugin registers it as
- * {@code checkSwiftStringKeys}, and {@code check} depends on it. It does nothing when no Swift file
- * is set.
+ * {@code checkSwiftStringKeys}, and {@code check} depends on it. The plugin skips it when no Swift
+ * file is set, so a later run with a file set never counts as up to date.
  *
  * <p>The task is up to date when neither the Swift file nor the {@code MR} sources changed since a
  * passing run.</p>
@@ -57,7 +57,7 @@ abstract class CheckSwiftStringKeysTask extends DefaultTask {
     abstract DirectoryProperty getMokoGeneratedDir()
 
     /**
-     * The Swift file to check. The task does nothing when it is not set. A file that does not exist
+     * The Swift file to check. The plugin skips the task when it is not set. A file that does not exist
      * is an input too, so creating it runs the task again.
      *
      * @return the Swift file property.
@@ -72,9 +72,6 @@ abstract class CheckSwiftStringKeysTask extends DefaultTask {
      */
     @TaskAction
     void check() {
-        if (!swiftKeysFile.present) {
-            return
-        }
         File file = swiftKeysFile.get().asFile
         String expected = SwiftStringKeys.textFor(mokoGeneratedDir.get().asFile)
         if (!file.isFile() || file.getText('UTF-8') != expected) {

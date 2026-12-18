@@ -38,9 +38,13 @@ Set the Swift file in the `resourceGenerator` block:
 
 ```kotlin
 resourceGenerator {
-    swiftKeysFile.set(rootProject.file("ios/Packages/Kit/Sources/Kit/StringKeys.swift"))
+    swiftKeysFile.set(isolated.rootProject.projectDirectory.file("ios/Packages/Kit/Sources/Kit/StringKeys.swift"))
 }
 ```
+
+Use `isolated.rootProject.projectDirectory` to name a file outside the module. With
+[isolated projects](https://docs.gradle.org/current/userguide/isolated_projects.html) on,
+`rootProject.file(...)` fails, because a module cannot call `Project.file` on another project.
 
 The plugin registers two tasks for it:
 
@@ -54,9 +58,11 @@ The plugin registers two tasks for it:
 ./gradlew checkSwiftStringKeys
 ```
 
-Both tasks read the keys from the same Moko sources as `generateMokoStrings`, and run after Moko's
-own generation. Neither task is part of the Kotlin compilation. The file stays in your repository,
-because Swift packages compile before the Gradle build phase of an app, so Gradle cannot write it
-during the iOS build. The check keeps the committed copy current.
+Both tasks read the keys from the same Moko sources as `generateMokoStrings`. When the Moko plugin
+is applied, they run after its `generateMRcommonMain` task. Neither task is part of the Kotlin
+compilation. The file stays in your repository, because Swift packages compile before the Gradle
+build phase of an app, so Gradle cannot write it during the iOS build. The check keeps the
+committed copy current.
 
-When you do not set `swiftKeysFile`, both tasks do nothing and no file is written.
+When you do not set `swiftKeysFile`, Gradle skips both tasks, they do not depend on
+`generateMRcommonMain`, and no file is written.

@@ -20,10 +20,14 @@ import io.github.thomaskioko.gradle.tasks.CheckSwiftStringKeysTask
 import io.github.thomaskioko.gradle.tasks.GenerateSwiftStringKeysTask
 import io.github.thomaskioko.gradle.tasks.MokoResourceGeneratorTask
 import io.github.thomaskioko.gradle.tasks.SwiftStringKeys
+import java.util.concurrent.Callable
 import org.gradle.api.Plugin
 import org.gradle.api.Project
 import org.gradle.api.Task
+import org.gradle.api.file.RegularFile
 import org.gradle.api.plugins.AppliedPlugin
+import org.gradle.api.provider.Provider
+import org.gradle.api.specs.Spec
 import org.gradle.api.tasks.TaskProvider
 import org.gradle.language.base.plugins.LifecycleBasePlugin
 import org.jetbrains.kotlin.gradle.dsl.KotlinMultiplatformExtension
@@ -44,9 +48,10 @@ import org.jetbrains.kotlin.gradle.tasks.KotlinCompilationTask
  *
  * <p>The plugin also registers {@code generateSwiftStringKeys}, which writes the Swift
  * {@code StringKey} and {@code PluralKey} enums from the same keys, and {@code checkSwiftStringKeys},
- * which {@code check} runs. Both do nothing until {@code resourceGenerator.swiftKeysFile} is set.
- * The Swift file is not wired into compilation: it stays in the repository because Swift packages
- * compile before the Gradle build phase of an app.</p>
+ * which {@code check} runs. The plugin skips both until {@code resourceGenerator.swiftKeysFile} is
+ * set, and only then do they depend on {@code generateMRcommonMain}. The Swift file is not wired into
+ * compilation: it stays in the repository because Swift packages compile before the Gradle build
+ * phase of an app.</p>
  *
  * <h2>Usage</h2>
  * <pre>
@@ -78,12 +83,15 @@ final class ResourceGeneratorPlugin implements Plugin<Project> {
             },
         )
 
+        Provider<Boolean> swiftKeysFileIsSet = extension.swiftKeysFile.map((RegularFile file) -> true).orElse(false)
+
         TaskProvider<GenerateSwiftStringKeysTask> generateSwiftKeysTask = target.tasks.register(
             SwiftStringKeys.GENERATE_TASK_NAME,
             GenerateSwiftStringKeysTask,
             (GenerateSwiftStringKeysTask task) -> {
                 task.mokoGeneratedDir.set(generateStringsTask.flatMap((MokoResourceGeneratorTask generate) -> generate.mokoGeneratedDir))
                 task.swiftKeysFile.set(extension.swiftKeysFile)
+                task.onlyIf((Spec<Task>) { Task ignored -> swiftKeysFileIsSet.get() })
             },
         )
 
@@ -93,6 +101,7 @@ final class ResourceGeneratorPlugin implements Plugin<Project> {
             (CheckSwiftStringKeysTask task) -> {
                 task.mokoGeneratedDir.set(generateStringsTask.flatMap((MokoResourceGeneratorTask generate) -> generate.mokoGeneratedDir))
                 task.swiftKeysFile.set(extension.swiftKeysFile)
+                task.onlyIf((Spec<Task>) { Task ignored -> swiftKeysFileIsSet.get() })
                 task.mustRunAfter(generateSwiftKeysTask)
             },
         )
@@ -105,12 +114,11 @@ final class ResourceGeneratorPlugin implements Plugin<Project> {
             generateStringsTask.configure((MokoResourceGeneratorTask task) -> {
                 task.dependsOn(target.tasks.named('generateMRcommonMain'))
             })
-            generateSwiftKeysTask.configure((GenerateSwiftStringKeysTask task) -> {
-                task.dependsOn(target.tasks.named('generateMRcommonMain'))
-            })
-            checkSwiftKeysTask.configure((CheckSwiftStringKeysTask task) -> {
-                task.dependsOn(target.tasks.named('generateMRcommonMain'))
-            })
+            Callable<List<TaskProvider<Task>>> mokoWhenSwiftFileIsSet = () -> swiftKeysFileIsSet.get()
+                ? [target.tasks.named('generateMRcommonMain')]
+                : []
+            generateSwiftKeysTask.configure((GenerateSwiftStringKeysTask task) -> task.dependsOn(mokoWhenSwiftFileIsSet))
+            checkSwiftKeysTask.configure((CheckSwiftStringKeysTask task) -> task.dependsOn(mokoWhenSwiftFileIsSet))
         })
 
         target.pluginManager.withPlugin('org.jetbrains.kotlin.multiplatform', (AppliedPlugin plugin) -> {

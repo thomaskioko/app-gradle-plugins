@@ -29,7 +29,7 @@ import org.gradle.work.DisableCachingByDefault
 /**
  * Gradle task that writes the Swift {@code StringKey} and {@code PluralKey} enums from the
  * {@code MR} sources that Moko Resources generates. The resource generator plugin registers it as
- * {@code generateSwiftStringKeys}. It does nothing when no Swift file is set.
+ * {@code generateSwiftStringKeys}. The plugin skips it when no Swift file is set.
  *
  * <p>The task writes into the source tree and is not wired into compilation: Swift packages
  * compile before the Gradle build phase of an app, so the file is checked in and the task runs
@@ -56,7 +56,7 @@ abstract class GenerateSwiftStringKeysTask extends DefaultTask {
     abstract DirectoryProperty getMokoGeneratedDir()
 
     /**
-     * The Swift file to write. The task does nothing when it is not set.
+     * The Swift file to write. The plugin skips the task when it is not set.
      *
      * @return the Swift file property.
      */
@@ -69,9 +69,6 @@ abstract class GenerateSwiftStringKeysTask extends DefaultTask {
      */
     @TaskAction
     void generate() {
-        if (!swiftKeysFile.present) {
-            return
-        }
         File file = swiftKeysFile.get().asFile
         file.parentFile.mkdirs()
         file.setText(SwiftStringKeys.textFor(mokoGeneratedDir.get().asFile), 'UTF-8')
