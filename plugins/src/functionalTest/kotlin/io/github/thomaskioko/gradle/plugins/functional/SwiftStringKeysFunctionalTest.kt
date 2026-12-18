@@ -165,6 +165,49 @@ class SwiftStringKeysFunctionalTest {
         assertEquals(EXPECTED, File(project.rootDir, SWIFT_FILE).readText())
     }
 
+    @Test
+    fun `should write the exact file given the Moko plugin registers its task after the generator plugin and a Swift file setting`() {
+        val project = fixture(name = LATE_MOKO_FIXTURE)
+
+        val build = project.runner(":generateMRcommonMain").build()
+
+        val order = build.tasks.map { it.path }
+        assertTrue(order.indexOf(":generateMRcommonMain") < order.indexOf(":generateSwiftStringKeys"))
+        assertEquals(TaskOutcome.SUCCESS, build.task(":generateSwiftStringKeys")?.outcome)
+        assertEquals(EXPECTED, File(project.rootDir, SWIFT_FILE).readText())
+    }
+
+    @Test
+    fun `should configure and write no file given the Moko plugin registers its task after the generator plugin and no setting`() {
+        val project = fixture(swiftKeysFile = null, name = LATE_MOKO_FIXTURE)
+
+        val build = project.runner(":generateMRcommonMain").build()
+
+        assertEquals(TaskOutcome.SUCCESS, build.task(":generateMRcommonMain")?.outcome)
+        assertFalse(build.tasks.any { it.path == ":generateSwiftStringKeys" })
+        assertFalse(File(project.rootDir, SWIFT_FILE).exists())
+    }
+
+    @Test
+    fun `should run the Moko generation before the Swift task given the Moko plugin registers its task after the generator plugin`() {
+        val project = fixture(name = LATE_MOKO_FIXTURE)
+
+        val build = project.runner(":generateSwiftStringKeys").build()
+
+        val order = build.tasks.map { it.path }
+        assertTrue(order.indexOf(":generateMRcommonMain") in 0 until order.indexOf(":generateSwiftStringKeys"))
+    }
+
+    @Test
+    fun `should run the Moko generation before the string sources given the Moko plugin registers its task after the generator plugin`() {
+        val project = fixture(swiftKeysFile = null, name = LATE_MOKO_FIXTURE)
+
+        val build = project.runner(":generateMokoStrings").build()
+
+        val order = build.tasks.map { it.path }
+        assertTrue(order.indexOf(":generateMRcommonMain") in 0 until order.indexOf(":generateMokoStrings"))
+    }
+
     private fun setTaskSwiftKeysFile(project: FixtureProject) {
         File(project.rootDir, "build.gradle.kts").appendText(
             "\ntasks.named<io.github.thomaskioko.gradle.tasks.GenerateSwiftStringKeysTask>(\"generateSwiftStringKeys\") {\n" +
@@ -212,6 +255,7 @@ class SwiftStringKeysFunctionalTest {
     private companion object {
         const val SWIFT_FILE = "ios/StringKeys.swift"
         const val MOKO_FIXTURE = "swift-string-keys-moko"
+        const val LATE_MOKO_FIXTURE = "swift-string-keys-moko-late"
         const val MR_DIR = "build/generated/moko-resources/commonMain/src/com/thomaskioko/tvmaniac/i18n"
 
         val EXPECTED = """

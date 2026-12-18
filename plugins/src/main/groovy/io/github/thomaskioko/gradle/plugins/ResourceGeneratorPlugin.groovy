@@ -93,15 +93,18 @@ final class ResourceGeneratorPlugin implements Plugin<Project> {
             },
         )
 
+        String mokoGeneration = 'generateMRcommonMain'
         target.pluginManager.withPlugin('dev.icerock.mobile.multiplatform-resources', (AppliedPlugin plugin) -> {
             generateStringsTask.configure((MokoResourceGeneratorTask task) -> {
-                task.dependsOn(target.tasks.named('generateMRcommonMain'))
+                task.dependsOn(taskNamed(target, mokoGeneration))
             })
             generateSwiftKeysTask.configure((GenerateSwiftStringKeysTask task) -> {
-                task.dependsOn(mokoGenerationWhenSet(target, task.swiftKeysFile))
+                task.dependsOn(taskNamedWhenSet(target, mokoGeneration, task.swiftKeysFile))
             })
-            target.tasks.named('generateMRcommonMain').configure((Task task) -> {
-                task.finalizedBy(swiftKeysWhenSet(generateSwiftKeysTask))
+            target.tasks.configureEach((Task task) -> {
+                if (task.name == mokoGeneration) {
+                    task.finalizedBy(swiftKeysWhenSet(generateSwiftKeysTask))
+                }
             })
         })
 
@@ -131,9 +134,14 @@ final class ResourceGeneratorPlugin implements Plugin<Project> {
         file.locationOnly.map((RegularFile ignored) -> true).orElse(false)
     }
 
-    private static Callable<List<TaskProvider<Task>>> mokoGenerationWhenSet(Project target, RegularFileProperty file) {
+    private static Callable<List<TaskProvider<Task>>> taskNamed(Project target, String name) {
+        return (Callable<List<TaskProvider<Task>>>) () -> target.tasks.names.contains(name) ? [target.tasks.named(name)] : []
+    }
+
+    private static Callable<List<TaskProvider<Task>>> taskNamedWhenSet(Project target, String name, RegularFileProperty file) {
         Provider<Boolean> fileIsSet = isSet(file)
-        return (Callable<List<TaskProvider<Task>>>) () -> fileIsSet.get() ? [target.tasks.named('generateMRcommonMain')] : []
+        Callable<List<TaskProvider<Task>>> named = taskNamed(target, name)
+        return (Callable<List<TaskProvider<Task>>>) () -> fileIsSet.get() ? named.call() : []
     }
 
     private static Callable<List<TaskProvider<Task>>> swiftKeysWhenSet(TaskProvider<GenerateSwiftStringKeysTask> generateSwiftKeysTask) {

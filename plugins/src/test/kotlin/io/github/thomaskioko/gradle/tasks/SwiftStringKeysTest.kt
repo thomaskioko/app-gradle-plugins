@@ -180,6 +180,111 @@ class SwiftStringKeysTest {
     }
 
     @Test
+    fun `should write Type and Protocol in backticks given keys of those names`() {
+        val text = SwiftStringKeys.text(listOf("Protocol", "Type", "Types"), listOf("Type"))
+
+        assertEquals(
+            listOf("    case `Protocol`", "    case `Type`", "    case Types", "    case `Type`"),
+            text.lines().filter { it.startsWith("    case ") },
+        )
+    }
+
+    @Test
+    fun `should write the key given a name with an operator character beside other characters`() {
+        val text = SwiftStringKeys.text(listOf("+a", "a+", "a b", " a", "$", "a\$b", "\u200b"), emptyList())
+
+        assertEquals(
+            listOf("    case ` a`", "    case `\$`", "    case `+a`", "    case `a b`", "    case `a\$b`", "    case `a+`", "    case `\u200b`"),
+            text.lines().filter { it.startsWith("    case ") },
+        )
+    }
+
+    @Test
+    fun `should fail naming the key given a key of the plus sign`() {
+        assertFailsNaming("+")
+    }
+
+    @Test
+    fun `should fail naming the key given a key of two plus signs`() {
+        assertFailsNaming("++")
+    }
+
+    @Test
+    fun `should fail naming the key given a key of operator characters outside ASCII`() {
+        assertFailsNaming("\u2190\u2192")
+    }
+
+    @Test
+    fun `should fail naming the key given a key with a line break`() {
+        assertFailsNaming("two\nlines")
+    }
+
+    @Test
+    fun `should fail naming the key given a plural key with a line break`() {
+        val failure = assertThrows(GradleException::class.java) { SwiftStringKeys.text(emptyList(), listOf("two\nlines")) }
+
+        assertTrue(failure.message!!.contains("two\nlines"))
+    }
+
+    @Test
+    fun `should fail naming the key given a key with a backtick`() {
+        assertFailsNaming("a`b")
+    }
+
+    @Test
+    fun `should fail naming the key given a key with a backslash`() {
+        assertFailsNaming("a\\b")
+    }
+
+    @Test
+    fun `should fail naming the key given a key with a control character`() {
+        assertFailsNaming("a\u0001b")
+        assertFailsNaming("a\tb")
+        assertFailsNaming("a\u007fb")
+    }
+
+    @Test
+    fun `should fail naming the key given a key with a space other than the plain space`() {
+        assertFailsNaming("a\u00a0b")
+        assertFailsNaming("a\u3000b")
+    }
+
+    @Test
+    fun `should fail naming the key given a key of only spaces`() {
+        assertFailsNaming("  ")
+    }
+
+    @Test
+    fun `should fail naming the key given a key that is empty`() {
+        assertFailsNaming("")
+    }
+
+    @Test
+    fun `should fail naming the key given a key that starts with a dollar sign and goes on`() {
+        assertFailsNaming("\$0")
+        assertFailsNaming("\$name")
+    }
+
+    @Test
+    fun `should fail naming the key given a Moko key with a line break`() {
+        val folder = tempFolder.newFolder("line-break-moko")
+        File(folder, "CommonMainStrings0.commonMain.kt").writeText(
+            "package com.thomaskioko.tvmaniac.i18n\n\n" +
+                "public expect val MR.strings.`two\nlines`: StringResource\n",
+        )
+
+        val failure = assertThrows(GradleException::class.java) { SwiftStringKeys.textFor(folder) }
+
+        assertTrue(failure.message!!.contains("two\nlines"))
+    }
+
+    private fun assertFailsNaming(key: String) {
+        val failure = assertThrows(GradleException::class.java) { SwiftStringKeys.text(listOf("app_name", key), emptyList()) }
+
+        assertTrue(failure.message!!, failure.message!!.contains(key))
+    }
+
+    @Test
     fun `should write a key in backticks given a Moko key with an emoji`() {
         val folder = tempFolder.newFolder("emoji-moko")
         File(folder, "CommonMainStrings0.commonMain.kt").writeText(
