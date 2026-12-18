@@ -18,13 +18,13 @@ generates for `commonMain`. It then writes a pair of sealed classes that name ev
 plural key. It reads the layout Moko 0.27.0 introduced, where each key is an extension property
 on `MR.strings` or `MR.plurals`. So it needs Moko 0.27.0 or later.
 
-Each key becomes an object. The object name is the key in Pascal case: the key is split at each
-underscore and each part starts with a capital letter, so `button_error_retry` gives
-`ButtonErrorRetry`. A name is written in backticks when it is not a plain Kotlin name, which is a
-name with a character other than a letter, a digit or an underscore, such as a combining mark, or a
-name that starts with a digit, such as ``object `2faEnabled` ``. The key in `MR.strings.<key>` is
-written the same way. A Kotlin keyword such as `in` is escaped for the key but not for the object,
-because `In` is not a keyword.
+Each key becomes an object. To name it, the generator splits the key at each underscore, changes the
+first character of each part that is not empty to upper case, and joins the parts, so
+`button_error_retry` gives `ButtonErrorRetry` and `2fa_enabled` gives `2faEnabled`. A name is
+written in backticks when it is not a plain Kotlin name, which is a name with a character other than
+a letter, a digit or an underscore, such as a combining mark, or a name that starts with a digit,
+such as ``object `2faEnabled` ``. The key in `MR.strings.<key>` is written the same way. A Kotlin
+keyword such as `in` is escaped for the key but not for the object, because `In` is not a keyword.
 
 A key that no Kotlin name can hold fails the task and the message names the key: a key with one of
 the characters `. ; [ ] / < > :` or a backslash, a line break, or a key that is only underscores.
