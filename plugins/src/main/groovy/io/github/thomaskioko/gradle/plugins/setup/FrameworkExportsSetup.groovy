@@ -44,7 +44,7 @@ final class FrameworkExportsSetup {
      * Registers the task once, gives it the resolved graph of each framework export configuration of
      * the module, and makes {@code check} depend on it.
      *
-     * @param project the module that builds the framework.
+     * @param project the module that builds the framework or calls {@code allowExport}.
      * @return the task.
      */
     static TaskProvider<CheckFrameworkExportsTask> checkFrameworkExports(Project project) {
