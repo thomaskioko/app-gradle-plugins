@@ -148,6 +148,37 @@ class MokoResourceGeneratorTaskTest {
     }
 
     @Test
+    fun `should write the object and the accessor in backticks given a key with a combining mark`() {
+        val task = createTask()
+        val packageName = "com.thomaskioko.tvmaniac.i18n"
+        val source = File.createTempFile("MokoMark", ".kt").apply {
+            deleteOnExit()
+            writeText("public expect val MR.strings.cafe\u0301_name: StringResource\n")
+        }
+        val (stringKeys, _) = task.readKeys(listOf(source))
+
+        val text = task.stringResourceKeyFileSpec(packageName, stringKeys, ClassName(packageName, "MR")).toString()
+
+        assertTrue(
+            text,
+            text.contains("public data object `Cafe\u0301Name` : StringResourceKey(lazy { MR.strings.`cafe\u0301_name` })"),
+        )
+    }
+
+    @Test
+    fun `should write the accessor in backticks given a plural key with a combining mark`() {
+        val task = createTask()
+        val packageName = "com.thomaskioko.tvmaniac.i18n"
+
+        val text = task.pluralsResourceKeyFileSpec(packageName, listOf("cafe\u0301_count"), ClassName(packageName, "MR")).toString()
+
+        assertTrue(
+            text,
+            text.contains("public data object `Cafe\u0301Count` : PluralsResourceKey(lazy { MR.plurals.`cafe\u0301_count` })"),
+        )
+    }
+
+    @Test
     fun `should fail naming the key given a key that cannot be a Kotlin name`() {
         val task = createTask()
         val packageName = "com.thomaskioko.tvmaniac.i18n"

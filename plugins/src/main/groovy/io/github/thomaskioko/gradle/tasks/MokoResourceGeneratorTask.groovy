@@ -49,6 +49,7 @@ abstract class MokoResourceGeneratorTask extends DefaultTask {
 
     private static final String MOKO_RESOURCES_PACKAGE = 'dev.icerock.moko.resources'
     private static final ClassName LAZY_CLASS = new ClassName('kotlin', 'Lazy')
+    private static final Pattern PLAIN_KOTLIN_NAME = Pattern.compile('[\\p{L}\\p{Nl}\\p{Nd}_]+')
     private static final Pattern NOT_ALLOWED_IN_KOTLIN_NAME = Pattern.compile('[.;\\[\\]/<>:\\\\\\r\\n]')
 
     /**
@@ -176,6 +177,10 @@ abstract class MokoResourceGeneratorTask extends DefaultTask {
         name
     }
 
+    private static String backtickedUnlessPlain(String name) {
+        PLAIN_KOTLIN_NAME.matcher(name).matches() ? name : "`${name}`".toString()
+    }
+
     private FileSpec resourceKeyFileSpec(
         String packageName,
         String className,
@@ -188,10 +193,10 @@ abstract class MokoResourceGeneratorTask extends DefaultTask {
         ParameterizedTypeName lazyResourceType = ParameterizedTypeName.get(LAZY_CLASS, resourceType)
 
         List<TypeSpec> objects = keys.collect { String key ->
-            TypeSpec.objectBuilder(objectNameOf(key))
+            TypeSpec.objectBuilder(backtickedUnlessPlain(objectNameOf(key)))
                 .addModifiers(KModifier.DATA)
                 .superclass(new ClassName(packageName, className))
-                .addSuperclassConstructorParameter("lazy { %T.${mrAccessor}.%N }".toString(), mrClass, key)
+                .addSuperclassConstructorParameter("lazy { %T.${mrAccessor}.%N }".toString(), mrClass, backtickedUnlessPlain(key))
                 .build()
         }
 
