@@ -52,7 +52,10 @@ scaffold {
 
 - `allowExport` takes the same type-safe project accessor as the `export()` line, so the
   settings need `enableFeaturePreview("TYPESAFE_PROJECT_ACCESSORS")`.
-- A reason with no visible character fails the build.
+- A reason with no visible character fails the build. A visible character is a letter, mark,
+  number, punctuation mark or symbol. Spaces, control characters, format characters, characters
+  that Unicode marks as default ignorable (such as U+3164 and U+200B), U+2800 and unassigned
+  code points are not visible.
 - The task prints each allowed module and its reason on every run, so each one stays in view.
 - The task fails when an allowed module is not exported, so remove the `allowExport` call
   together with its `export()` line.
