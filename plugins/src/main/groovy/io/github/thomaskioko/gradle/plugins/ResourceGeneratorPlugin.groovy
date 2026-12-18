@@ -45,7 +45,9 @@ import org.jetbrains.kotlin.gradle.tasks.KotlinCompilationTask
  * applied, the task runs after {@code generateMRcommonMain} so the keys it scans are up to date.
  * Generated sources are added to the {@code commonMain} source set, and every Kotlin compile task
  * that includes {@code commonMain} depends on the generation task. If Moko Resources is applied but
- * registers no {@code generateMRcommonMain}, the build fails and names the missing task.</p>
+ * registers no {@code generateMRcommonMain}, a build that runs {@code generateMokoStrings}, or
+ * {@code generateSwiftStringKeys} with its file set, fails and names the missing task. Other builds,
+ * such as {@code help}, still succeed.</p>
  *
  * <p>The plugin also registers {@code generateSwiftStringKeys}, which writes the Swift
  * {@code StringKey} and {@code PluralKey} enums from the same keys. The plugin skips the task until

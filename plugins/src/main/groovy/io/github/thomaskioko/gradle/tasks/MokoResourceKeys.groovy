@@ -23,10 +23,11 @@ import kotlin.Pair
 /**
  * Reads the string and plural keys that the {@code MR} sources of Moko Resources declare. Moko writes
  * the accessors with KotlinPoet, which puts a Kotlin keyword such as {@code in} or {@code object}
- * in backticks, and puts any name that is not a plain identifier in backticks too, so the reader
- * accepts any backticked name and returns it bare. KotlinPoet also wraps a long declaration after
- * the colon, and a bare key can hold any Unicode letter, mark or digit, so the reader accepts any
- * whitespace around the colon and Unicode identifier characters. Keys are sorted by code point.
+ * in backticks, and puts some other names in backticks too, such as a name that starts with a digit.
+ * The reader accepts any backticked name and returns it bare. A name that is not in backticks can
+ * hold any Unicode letter, mark or digit and an underscore. KotlinPoet also wraps a long
+ * declaration after the colon, so the reader accepts any whitespace around the colon. Keys are
+ * sorted by code point.
  */
 final class MokoResourceKeys {
 
