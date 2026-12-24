@@ -113,14 +113,16 @@ abstract class MokoResourceGeneratorTask extends DefaultTask {
             return
         }
 
-        outputDir.deleteDir()
-        outputDir.mkdirs()
-
         ClassName mrClass = new ClassName(packageName, 'MR')
         Pair<List<String>, List<String>> keys = readKeys(sources)
+        List<FileSpec> files = [
+            stringResourceKeyFileSpec(packageName, keys.first, mrClass),
+            pluralsResourceKeyFileSpec(packageName, keys.second, mrClass),
+        ]
 
-        stringResourceKeyFileSpec(packageName, keys.first, mrClass).writeTo(outputDir)
-        pluralsResourceKeyFileSpec(packageName, keys.second, mrClass).writeTo(outputDir)
+        outputDir.deleteDir()
+        outputDir.mkdirs()
+        files.each { FileSpec file -> file.writeTo(outputDir) }
     }
 
     /**
@@ -177,6 +179,17 @@ abstract class MokoResourceGeneratorTask extends DefaultTask {
         name
     }
 
+    private void failOnSharedObjectName(List<String> keys) {
+        Map<String, List<String>> clashes = keys.groupBy { String key -> objectNameOf(key) }
+            .findAll { String name, List<String> sameName -> sameName.size() > 1 }
+        if (clashes.isEmpty()) return
+
+        String details = clashes.collect { String name, List<String> sameName ->
+            "'${sameName.join("', '")}' (${name})".toString()
+        }.join(', ')
+        throw new GradleException("These keys give the same Kotlin object name: ${details}. Rename the keys until each object name is unique".toString())
+    }
+
     private static String backtickedUnlessPlain(String name) {
         PLAIN_KOTLIN_NAME.matcher(name).matches() ? name : "`${name}`".toString()
     }
@@ -189,6 +202,8 @@ abstract class MokoResourceGeneratorTask extends DefaultTask {
         List<String> keys,
         ClassName mrClass
     ) {
+        failOnSharedObjectName(keys)
+
         ClassName resourceType = new ClassName(MOKO_RESOURCES_PACKAGE, resourceTypeName)
         ParameterizedTypeName lazyResourceType = ParameterizedTypeName.get(LAZY_CLASS, resourceType)
 

@@ -226,6 +226,38 @@ class MokoResourceGeneratorTaskTest {
     }
 
     @Test
+    fun `should fail naming every shared object name given string keys with the same object names`() {
+        val message = generateFailureMessage(strings = listOf("aB", "a_b", "cD", "c_d"))
+
+        assertTrue(message, message.contains("'aB', 'a_b' (AB), 'cD', 'c_d' (CD)"))
+    }
+
+    @Test
+    fun `should fail naming the shared object name given plural keys with the same object name`() {
+        val message = generateFailureMessage(strings = listOf("app_name"), plurals = listOf("`2fa__count`", "`2fa_count`"))
+
+        assertTrue(message, message.contains("'2fa__count', '2fa_count' (2faCount)"))
+    }
+
+    private fun generateFailureMessage(strings: List<String>, plurals: List<String> = emptyList()): String {
+        val task = createTask()
+        val sourceDir = File(task.project.projectDir, "moko").apply { mkdirs() }
+        val accessors = strings.map { "public expect val MR.strings.$it: StringResource" } +
+            plurals.map { "public expect val MR.plurals.$it: PluralsResource" }
+        File(sourceDir, "MR.kt").writeText(accessors.joinToString("\n"))
+        val outputDir = File(task.project.layout.buildDirectory.get().asFile, "resource-keys").apply { mkdirs() }
+        val earlierFile = File(outputDir, "StringResourceKey.kt").apply { writeText("earlier") }
+        task.mokoGeneratedDir.set(sourceDir)
+        task.commonMainOutput.set(outputDir)
+
+        val failure = assertThrows(GradleException::class.java) { task.generate() }
+
+        assertEquals(listOf(earlierFile), outputDir.walk().filter { it.isFile }.toList())
+        assertEquals("earlier", earlierFile.readText())
+        return failure.message!!
+    }
+
+    @Test
     fun `stringResourceKeyFileSpec matches expected output`() {
         val task = createTask()
         val packageName = "com.thomaskioko.tvmaniac.i18n"

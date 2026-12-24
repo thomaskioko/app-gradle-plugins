@@ -29,6 +29,9 @@ keyword such as `in` is escaped for the key but not for the object, because `In`
 A key that no Kotlin name can hold fails the task and the message names the key: a key with one of
 the characters `. ; [ ] / < > :` or a backslash, a line break, or a key that is only underscores.
 
+Two string keys, or two plural keys, that give the same object name fail the task too, such as `aB`
+and `a_b`, which both give `AB`. The message names the keys and the object name.
+
 Renaming or removing a key now gives you a compile error. Without it, you'd get a string that
 silently fails to resolve at runtime.
 
