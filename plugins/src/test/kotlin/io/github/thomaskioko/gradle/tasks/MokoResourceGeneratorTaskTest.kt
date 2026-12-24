@@ -226,27 +226,33 @@ class MokoResourceGeneratorTaskTest {
     }
 
     @Test
-    fun `should fail naming both keys and the object name given two string keys with the same object name`() {
-        val task = createTask()
-        val packageName = "com.thomaskioko.tvmaniac.i18n"
+    fun `should fail naming every shared object name given string keys with the same object names`() {
+        val message = generateFailureMessage(strings = listOf("aB", "a_b", "cD", "c_d"))
 
-        val failure = assertThrows(GradleException::class.java) {
-            task.stringResourceKeyFileSpec(packageName, listOf("aB", "a_b", "app_name"), ClassName(packageName, "MR"))
-        }
-
-        assertTrue(failure.message!!, failure.message!!.contains("'aB', 'a_b' (AB)"))
+        assertTrue(message, message.contains("'aB', 'a_b' (AB), 'cD', 'c_d' (CD)"))
     }
 
     @Test
-    fun `should fail naming both keys and the object name given two plural keys with the same object name`() {
+    fun `should fail naming the shared object name given plural keys with the same object name`() {
+        val message = generateFailureMessage(strings = listOf("app_name"), plurals = listOf("`2fa__count`", "`2fa_count`"))
+
+        assertTrue(message, message.contains("'2fa__count', '2fa_count' (2faCount)"))
+    }
+
+    private fun generateFailureMessage(strings: List<String>, plurals: List<String> = emptyList()): String {
         val task = createTask()
-        val packageName = "com.thomaskioko.tvmaniac.i18n"
+        val sourceDir = File(task.project.projectDir, "moko").apply { mkdirs() }
+        val accessors = strings.map { "public expect val MR.strings.$it: StringResource" } +
+            plurals.map { "public expect val MR.plurals.$it: PluralsResource" }
+        File(sourceDir, "MR.kt").writeText(accessors.joinToString("\n"))
+        val outputDir = File(task.project.layout.buildDirectory.get().asFile, "resource-keys")
+        task.mokoGeneratedDir.set(sourceDir)
+        task.commonMainOutput.set(outputDir)
 
-        val failure = assertThrows(GradleException::class.java) {
-            task.pluralsResourceKeyFileSpec(packageName, listOf("2fa__count", "2fa_count"), ClassName(packageName, "MR"))
-        }
+        val failure = assertThrows(GradleException::class.java) { task.generate() }
 
-        assertTrue(failure.message!!, failure.message!!.contains("'2fa__count', '2fa_count' (2faCount)"))
+        assertEquals(emptyList<File>(), outputDir.walk().filter { it.isFile }.toList())
+        return failure.message!!
     }
 
     @Test

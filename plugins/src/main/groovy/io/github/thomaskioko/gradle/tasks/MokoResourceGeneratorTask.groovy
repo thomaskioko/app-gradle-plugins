@@ -113,14 +113,16 @@ abstract class MokoResourceGeneratorTask extends DefaultTask {
             return
         }
 
-        outputDir.deleteDir()
-        outputDir.mkdirs()
-
         ClassName mrClass = new ClassName(packageName, 'MR')
         Pair<List<String>, List<String>> keys = readKeys(sources)
+        List<FileSpec> files = [
+            stringResourceKeyFileSpec(packageName, keys.first, mrClass),
+            pluralsResourceKeyFileSpec(packageName, keys.second, mrClass),
+        ]
 
-        stringResourceKeyFileSpec(packageName, keys.first, mrClass).writeTo(outputDir)
-        pluralsResourceKeyFileSpec(packageName, keys.second, mrClass).writeTo(outputDir)
+        outputDir.deleteDir()
+        outputDir.mkdirs()
+        files.each { FileSpec file -> file.writeTo(outputDir) }
     }
 
     /**
@@ -185,7 +187,7 @@ abstract class MokoResourceGeneratorTask extends DefaultTask {
         String details = clashes.collect { String name, List<String> sameName ->
             "'${sameName.join("', '")}' (${name})".toString()
         }.join(', ')
-        throw new GradleException("These keys give the same Kotlin object name: ${details}. Rename one key of each group".toString())
+        throw new GradleException("These keys give the same Kotlin object name: ${details}. Rename the keys until each object name is unique".toString())
     }
 
     private static String backtickedUnlessPlain(String name) {
