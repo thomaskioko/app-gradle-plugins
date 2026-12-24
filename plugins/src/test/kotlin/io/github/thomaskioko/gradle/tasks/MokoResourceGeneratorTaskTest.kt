@@ -245,13 +245,15 @@ class MokoResourceGeneratorTaskTest {
         val accessors = strings.map { "public expect val MR.strings.$it: StringResource" } +
             plurals.map { "public expect val MR.plurals.$it: PluralsResource" }
         File(sourceDir, "MR.kt").writeText(accessors.joinToString("\n"))
-        val outputDir = File(task.project.layout.buildDirectory.get().asFile, "resource-keys")
+        val outputDir = File(task.project.layout.buildDirectory.get().asFile, "resource-keys").apply { mkdirs() }
+        val earlierFile = File(outputDir, "StringResourceKey.kt").apply { writeText("earlier") }
         task.mokoGeneratedDir.set(sourceDir)
         task.commonMainOutput.set(outputDir)
 
         val failure = assertThrows(GradleException::class.java) { task.generate() }
 
-        assertEquals(emptyList<File>(), outputDir.walk().filter { it.isFile }.toList())
+        assertEquals(listOf(earlierFile), outputDir.walk().filter { it.isFile }.toList())
+        assertEquals("earlier", earlierFile.readText())
         return failure.message!!
     }
 
