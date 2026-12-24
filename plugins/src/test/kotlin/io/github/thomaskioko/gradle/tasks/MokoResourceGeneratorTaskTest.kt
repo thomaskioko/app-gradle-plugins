@@ -226,6 +226,30 @@ class MokoResourceGeneratorTaskTest {
     }
 
     @Test
+    fun `should fail naming both keys and the object name given two string keys with the same object name`() {
+        val task = createTask()
+        val packageName = "com.thomaskioko.tvmaniac.i18n"
+
+        val failure = assertThrows(GradleException::class.java) {
+            task.stringResourceKeyFileSpec(packageName, listOf("aB", "a_b", "app_name"), ClassName(packageName, "MR"))
+        }
+
+        assertTrue(failure.message!!, failure.message!!.contains("'aB', 'a_b' (AB)"))
+    }
+
+    @Test
+    fun `should fail naming both keys and the object name given two plural keys with the same object name`() {
+        val task = createTask()
+        val packageName = "com.thomaskioko.tvmaniac.i18n"
+
+        val failure = assertThrows(GradleException::class.java) {
+            task.pluralsResourceKeyFileSpec(packageName, listOf("2fa__count", "2fa_count"), ClassName(packageName, "MR"))
+        }
+
+        assertTrue(failure.message!!, failure.message!!.contains("'2fa__count', '2fa_count' (2faCount)"))
+    }
+
+    @Test
     fun `stringResourceKeyFileSpec matches expected output`() {
         val task = createTask()
         val packageName = "com.thomaskioko.tvmaniac.i18n"

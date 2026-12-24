@@ -177,6 +177,17 @@ abstract class MokoResourceGeneratorTask extends DefaultTask {
         name
     }
 
+    private void failOnSharedObjectName(List<String> keys) {
+        Map<String, List<String>> clashes = keys.groupBy { String key -> objectNameOf(key) }
+            .findAll { String name, List<String> sameName -> sameName.size() > 1 }
+        if (clashes.isEmpty()) return
+
+        String details = clashes.collect { String name, List<String> sameName ->
+            "'${sameName.join("', '")}' (${name})".toString()
+        }.join(', ')
+        throw new GradleException("These keys give the same Kotlin object name: ${details}. Rename one key of each group".toString())
+    }
+
     private static String backtickedUnlessPlain(String name) {
         PLAIN_KOTLIN_NAME.matcher(name).matches() ? name : "`${name}`".toString()
     }
@@ -189,6 +200,8 @@ abstract class MokoResourceGeneratorTask extends DefaultTask {
         List<String> keys,
         ClassName mrClass
     ) {
+        failOnSharedObjectName(keys)
+
         ClassName resourceType = new ClassName(MOKO_RESOURCES_PACKAGE, resourceTypeName)
         ParameterizedTypeName lazyResourceType = ParameterizedTypeName.get(LAZY_CLASS, resourceType)
 
