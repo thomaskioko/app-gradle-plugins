@@ -275,6 +275,35 @@ class CiCollectorTest {
     }
 
     @Test
+    fun `should list a job once given a later attempt that did not run it again`() {
+        FakeGitHub().use { github ->
+            github.runsPage(page = 1, next = false, runs = listOf(run(105, attempt = 2)))
+            github.jobs(
+                runId = 105,
+                attempt = 1,
+                jobs = listOf(
+                    job(name = "lint", createdAt = "2026-12-01T10:00:00Z", startedAt = "2026-12-01T10:00:05Z", completedAt = "2026-12-01T10:01:05Z"),
+                    job(name = "test", createdAt = "2026-12-01T10:00:00Z", startedAt = "2026-12-01T10:00:05Z", completedAt = "2026-12-01T10:02:05Z", conclusion = "failure"),
+                ),
+            )
+            github.jobs(
+                runId = 105,
+                attempt = 2,
+                jobs = listOf(
+                    job(name = "lint", createdAt = "2026-12-01T11:00:00Z", startedAt = "2026-12-01T10:00:05Z", completedAt = "2026-12-01T10:01:05Z"),
+                    job(name = "test", createdAt = "2026-12-01T11:00:00Z", startedAt = "2026-12-01T11:00:05Z", completedAt = "2026-12-01T11:02:05Z"),
+                ),
+            )
+
+            collect(github)
+
+            assertEquals(listOf(1), attemptsOf("lint").map { it["attempt"] })
+            assertEquals(listOf(5), attemptsOf("lint").map { it["queuedSeconds"] })
+            assertEquals(listOf(1, 2), attemptsOf("test").map { it["attempt"] })
+        }
+    }
+
+    @Test
     fun `should list one entry for each job sorted by name given a run with two jobs`() {
         FakeGitHub().use { github ->
             github.runsPage(page = 1, next = false, runs = listOf(run(105)))

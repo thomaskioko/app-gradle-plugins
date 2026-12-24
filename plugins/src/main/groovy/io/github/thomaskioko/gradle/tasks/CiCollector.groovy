@@ -52,7 +52,7 @@ final class CiCollector {
         Map<String, List<Map<String, Object>>> byName = new TreeMap<>()
         client.listRuns(repository, workflow, branch, createdFrom).each { WorkflowRun run ->
             for (int attempt = 1; attempt <= run.attempt; attempt++) {
-                attemptEntries(repository, run, attempt).each { Map<String, Object> entry ->
+                attemptEntries(repository, run, attempt).findAll { Map<String, Object> entry -> ranInAttempt(entry) }.each { Map<String, Object> entry ->
                     Map<String, Object> named = new LinkedHashMap<>(entry)
                     if (withWorkflowName) {
                         named.put('name', run.name + ' / ' + entry.get('name'))
@@ -75,6 +75,13 @@ final class CiCollector {
                 } as List<Map<String, Object>>
             [name: name, attempts: attempts] as Map<String, Object>
         }
+    }
+
+    // A later attempt lists each job it did not run again, with the times of the attempt that ran it
+    // and its own createdAt, so such a job starts before it was created.
+    private static boolean ranInAttempt(Map<String, Object> entry) {
+        Number queued = (Number) entry.get('queuedSeconds')
+        return ((Number) entry.get('attempt')).intValue() == 1 || queued == null || queued.longValue() >= 0
     }
 
     private static int compareAttempts(Map<String, Object> a, Map<String, Object> b) {
