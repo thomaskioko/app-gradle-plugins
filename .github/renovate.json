@@ -6,7 +6,7 @@
         ":semanticCommitsDisabled"
     ],
     "labels": ["renovate"],
-    "platformCommit": true,
+    "platformCommit": "enabled",
     "rebaseWhen": "conflicted",
     "gitAuthor": "Renovate Bot <renovate-bot@github.com>",
     "ignorePaths": [
