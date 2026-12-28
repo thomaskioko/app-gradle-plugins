@@ -18,10 +18,38 @@
                 "maven"
             ],
             "registryUrls": [
-                "https://repo.maven.apache.org/maven2",
+                "https://maven-central.storage-download.googleapis.com/maven2/",
+                "https://dl.google.com/android/maven2"
+            ]
+        },
+        {
+            "matchDatasources": [
+                "maven"
+            ],
+            "description": "Skip the Plugin Portal for plugins it redirects to Maven Central.",
+            "matchDepTypes": [
+                "plugin"
+            ],
+            "matchPackageNames": [
+                "!com.android.lint:*",
+                "!com.google.devtools.ksp:*",
+                "!com.vanniktech.maven.publish:*"
+            ],
+            "registryUrls": [
+                "https://maven-central.storage-download.googleapis.com/maven2/",
                 "https://dl.google.com/android/maven2",
                 "https://plugins.gradle.org/m2"
             ]
+        },
+        {
+            "matchDatasources": [
+                "maven"
+            ],
+            "matchPackageNames": [
+                "com.example.fixture:*",
+                "com.example.codegen:*"
+            ],
+            "enabled": false
         },
         {
             "groupName": "Kotlin & KSP",
