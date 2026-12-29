@@ -17,6 +17,7 @@ package io.github.thomaskioko.gradle.plugins.functional
 
 import org.gradle.testkit.runner.TaskOutcome
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -31,9 +32,10 @@ class FrameworkExportsFunctionalTest {
     fun `should pass and print each allowed module given presenter nav api and allowed exports`() {
         val project = fixture(exports = DEFAULT_EXPORTS + ":data:implementation", allowed = TWO_ALLOWED)
 
-        val build = project.runner(":framework:checkFrameworkExports").build()
+        val build = project.runner(":framework:checkFrameworkExports", "--info").build()
 
         assertEquals(TaskOutcome.SUCCESS, build.task(":framework:checkFrameworkExports")?.outcome)
+        assertFalse(build.output.contains("Keeping Kotlin/Native cache defaults for Fixture"))
         assertOutputContains(build.output, "Allowed export :core:test-tags: Swift UI tests read the test tags")
         assertOutputContains(build.output, "Allowed export :data:implementation: Swift reads the cached shows")
     }
@@ -156,6 +158,26 @@ class FrameworkExportsFunctionalTest {
         assertOutputContains(second.output, "Reusing configuration cache.")
     }
 
+    @Test
+    fun `should keep the compiler cache default only for the selected simulator framework given an opt in`() {
+        val project = fixture(
+            frameworkArguments = """"Fixture", false, { it.target.name == "iosSimulatorArm64" && it.buildType.name == "DEBUG" }""",
+        )
+
+        val first = project.runner(":framework:checkFrameworkExports", "--configuration-cache", "--info").build()
+        val second = project.runner(":framework:checkFrameworkExports", "--configuration-cache", "--info").build()
+
+        assertEquals(
+            listOf("Keeping Kotlin/Native cache defaults for Fixture on iosSimulatorArm64 DEBUG"),
+            first.output.lines().filter { it.startsWith("Keeping Kotlin/Native cache defaults for Fixture") },
+        )
+        listOf(first, second).forEach { build ->
+            assertEquals(TaskOutcome.SUCCESS, build.task(":framework:checkFrameworkExports")?.outcome)
+            assertOutputContains(build.output, "Allowed export :core:test-tags: Swift UI tests read the test tags")
+        }
+        assertOutputContains(second.output, "Reusing configuration cache.")
+    }
+
     private fun fixture(
         exports: List<String> = DEFAULT_EXPORTS,
         presenterApi: List<String> = emptyList(),
@@ -164,6 +186,7 @@ class FrameworkExportsFunctionalTest {
         allowed: Map<String, String> = mapOf(":core:test-tags" to "Swift UI tests read the test tags"),
         allowFirst: Boolean = false,
         withFramework: Boolean = true,
+        frameworkArguments: String = "\"Fixture\"",
         folder: String = "project",
     ): FixtureProject {
         val project = Fixtures.extract("framework-exports", tempFolder.newFolder(folder))
@@ -172,7 +195,7 @@ class FrameworkExportsFunctionalTest {
         val allowLines = allowed.map { (path, reason) -> "    allowExport(${accessor(path)}, \"$reason\")" }
         val transitiveLines = if (transitiveExport) listOf("        framework.transitiveExport = true") else emptyList()
         val frameworkLines = if (withFramework) {
-            listOf("    addIosTargetsWithXcFramework(\"Fixture\") { framework ->") + transitiveLines + exportLines + "    }"
+            listOf("    addIosTargetsWithXcFramework($frameworkArguments) { framework ->") + transitiveLines + exportLines + "    }"
         } else {
             listOf("    addIosTargets()")
         }
