@@ -13,7 +13,7 @@ from zipfile import ZipFile
 
 sys.dont_write_bytecode = True
 
-from fixture import GROUPS, HERE, ROOT, create
+from fixture import GROUPS, HERE, ROOT, SNAPSHOT_VERSION, create
 from report import measurements, summary
 from verify import framework_files, verify_apk
 
@@ -82,7 +82,7 @@ def main():
         work = Path(directory)
         subprocess.run([
             ROOT / "gradlew", "publishLocal", "--no-configuration-cache", "--no-scan", "--max-workers=2",
-            f"-Dmaven.repo.local={work / 'repository'}", "-PVERSION_NAME=0.0.0-benchmark-SNAPSHOT",
+            f"-Dmaven.repo.local={work / 'repository'}", f"-PVERSION_NAME={SNAPSHOT_VERSION}",
         ], cwd=ROOT, check=True)
         reference = None
         for name in GROUPS[args.group]:

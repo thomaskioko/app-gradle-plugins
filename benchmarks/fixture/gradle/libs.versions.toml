@@ -7,7 +7,10 @@ android-min = "24"
 android-target = "35"
 metro = "@metro@"
 spotless = "@spotless@"
-benchmark = "0.9.1"
+benchmark = "@benchmark@"
+
+[plugins]
+benchmark-root = { id = "io.github.thomaskioko.gradle.plugins.root", version.ref = "benchmark" }
 
 [libraries]
 android-desugarJdkLibs = { module = "com.android.tools:desugar_jdk_libs", version = "2.1.5" }

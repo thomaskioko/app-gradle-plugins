@@ -2,6 +2,8 @@
 
 Measure a change to the plugins from this checkout. The runner publishes a temporary snapshot to a private directory, creates independent Gradle projects and benchmarks them with [Gradle Profiler 0.26.0](https://github.com/gradle/gradle-profiler/releases/tag/v0.26.0). It leaves the release version and your Maven local repository alone.
 
+The runner uses one snapshot version for publication and the generated version catalog. The root plugin, annotations and processor share that version. Gradle resolves them only from the temporary repository. A missing artifact stops the run before it can report timings for a published release.
+
 ## Run locally
 
 Use Python 3.11 or newer, JDK 21, curl, Android SDK platform 35, Android SDK Build Tools 36.0.0 and the Android SDK command-line tools. Set `JAVA_HOME` and `ANDROID_HOME`. The runner looks for `apkanalyzer` in `$ANDROID_HOME/cmdline-tools/latest/bin` first, then on `PATH`. The multiplatform modules need the Android SDK even for iOS. The iOS scenarios also require Apple silicon and Xcode with its iOS SDK. They link simulator frameworks without booting a simulator.

@@ -6,7 +6,13 @@ import org.gradle.tooling.events.task.TaskSuccessResult
 
 pluginManagement {
     repositories {
-        maven { url = uri("../repository") }
+        exclusiveContent {
+            forRepository { maven { url = uri("../repository") } }
+            filter {
+                includeGroup("io.github.thomaskioko.gradle.plugins.root")
+                includeGroup("io.github.thomaskioko.gradle.plugins")
+            }
+        }
         gradlePluginPortal()
         mavenCentral()
         google()
@@ -19,7 +25,10 @@ plugins {
 
 dependencyResolutionManagement {
     repositories {
-        maven { url = uri("../repository") }
+        exclusiveContent {
+            forRepository { maven { url = uri("../repository") } }
+            filter { includeGroup("io.github.thomaskioko.gradle.plugins") }
+        }
         mavenCentral()
         google()
     }

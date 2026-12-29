@@ -4,6 +4,7 @@ import shutil
 import tomllib
 from pathlib import Path
 
+SNAPSHOT_VERSION = "0.0.0-benchmark-SNAPSHOT"
 FEATURES = ("one", "two", "three", "four", "five", "six")
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
@@ -34,7 +35,12 @@ def create(project, scenario):
     shutil.copytree(ROOT / "gradle/wrapper", project / "gradle/wrapper")
     versions = tomllib.loads((ROOT / "gradle/libs.versions.toml").read_text())["versions"]
     catalog = project / "gradle/libs.versions.toml"
-    catalog.write_text(catalog.read_text().replace("@metro@", versions["metro"]).replace("@spotless@", versions["spotless"]))
+    catalog.write_text(
+        catalog.read_text()
+        .replace("@metro@", versions["metro"])
+        .replace("@spotless@", versions["spotless"])
+        .replace("@benchmark@", SNAPSHOT_VERSION)
+    )
     with (project / "gradle.properties").open("a") as properties:
         properties.write("app.enableIos=" + ("false" if scenario == "apk" else "true") + "\n")
     if scenario == "apk":
