@@ -338,6 +338,39 @@ class ModuleTypesFunctionalTest {
     }
 
     @Test
+    fun `should generate presenter bindings for Android given a standalone debug APK build`() {
+        val project = presenterApp("scaffold { useCodegen() }")
+        val arguments = arrayOf(":app:assembleDebug", "-Papp.debugOnly=true", "--configuration-cache")
+
+        val build = project.runner(*arguments).build()
+        val second = project.runner(*arguments).build()
+
+        assertTrue(second.output, second.output.contains("Reusing configuration cache."))
+        assertTrue(build.output, build.output.contains("androidSources:true"))
+        val declared = declared(build)
+        assertTrue(declared.toString(), declared.contains("kspAndroid$CODEGEN_PROCESSOR"))
+        assertFalse(declared.contains("kspCommonMainMetadata$CODEGEN_PROCESSOR"))
+    }
+
+    @Test
+    fun `should generate presenter bindings in commonMain given a mixed or multiplatform build`() {
+        val project = presenterApp()
+        val requests = listOf(
+            arrayOf(":app:assembleDebug", "help", "-Papp.debugOnly=true"),
+            arrayOf(":app:assembleDebug", "-Papp.debugOnly=true", "-Papp.enableIos=true"),
+            arrayOf(":app:assembleDebug", "-Papp.debugOnly=false"),
+        )
+
+        requests.forEach { arguments ->
+            val build = project.runner(*arguments).build()
+            assertTrue(build.output, build.output.contains("androidSources:false"))
+            val declared = declared(build)
+            assertTrue(declared.toString(), declared.contains("kspCommonMainMetadata$CODEGEN_PROCESSOR"))
+            assertFalse(declared.contains("kspAndroid$CODEGEN_PROCESSOR"))
+        }
+    }
+
+    @Test
     fun `should apply the codegen given a presenter module`() {
         val project = fixture(
             presenterBuildFile = presenterBuildFile(
@@ -750,6 +783,28 @@ class ModuleTypesFunctionalTest {
         assertTrue("Expected a reused cache, got:\n${second.output}", second.output.contains("Reusing configuration cache."))
     }
 
+    private fun presenterApp(body: String = ""): FixtureProject {
+        val project = fixture(
+            presenterBuildFile = presenterBuildFile(
+                """
+                $body
+                tasks.register("checkSources") {
+                    val androidOutput = layout.buildDirectory.dir("generated/ksp/android/androidMain/kotlin").get().asFile
+                    val sources = kotlin.sourceSets.getByName("commonMain").kotlin.srcDirs
+                    val includesAndroid = androidOutput in sources
+                    doLast { println("androidSources:${'$'}includesAndroid") }
+                }
+                """.trimIndent(),
+            ),
+        )
+        File(project.rootDir, "settings.gradle.kts").appendText("\ninclude(\":app\")\n")
+        val app = File(project.rootDir, "app").apply { mkdirs() }
+        File(app, "build.gradle.kts").writeText(
+            """tasks.register("assembleDebug") { dependsOn("$PRESENTER_TASK", "$PRESENTER:checkSources") }""",
+        )
+        return project
+    }
+
     private fun fixture(
         navBody: String = "",
         presenterBuildFile: String = JVM_BUILD_FILE,
@@ -843,7 +898,7 @@ class ModuleTypesFunctionalTest {
         const val BAR_IMPLEMENTATION = ":data:bar:implementation"
         const val BAR_TESTING = ":data:bar:testing"
         val KMP_CONFIGURATIONS = listOf("commonMainApi", "commonMainImplementation", "commonTestImplementation")
-        val PRESENTER_CONFIGURATIONS = KMP_CONFIGURATIONS + "kspCommonMainMetadata"
+        val PRESENTER_CONFIGURATIONS = KMP_CONFIGURATIONS + listOf("kspCommonMainMetadata", "kspAndroid")
         val UI_CONFIGURATIONS = listOf("api", "implementation", "testImplementation", "testRuntimeOnly", "ksp")
         val NAV_SETUP = listOf("commonMainImplementation$SERIALIZATION_CORE")
         val PRESENTER_SETUP = listOf(
