@@ -11,7 +11,7 @@ buildscript {
 }
 
 plugins {
-    id("io.github.thomaskioko.gradle.plugins.root") version "0.0.0-benchmark-SNAPSHOT"
+    id("io.github.thomaskioko.gradle.plugins.root") version "0.9.1"
 }
 
 // Profiler runs cleanup tasks outside the measured interval. A different return
