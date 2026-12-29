@@ -80,9 +80,10 @@ Use the path of your framework module.
 ./gradlew :shared:linkDebugFrameworkIosSimulatorArm64 -Papp.enableIos=true -Papp.iosSimulatorCodegen=true
 ```
 
-For `:shared:embedAndSignAppleFrameworkForXcode`, the same flags apply when Xcode sets
-`PLATFORM_NAME=iphonesimulator`, `ARCHS=arm64` and `CONFIGURATION=Debug`. Device, Catalyst,
-release and multi-architecture builds keep shared generation. Request the framework on its own.
+For `:shared:embedAndSignAppleFrameworkForXcode`, use the same flags. Xcode must set
+`PLATFORM_NAME=iphonesimulator`, `ARCHS=arm64`, `CONFIGURATION=Debug` and a simulator SDK
+such as `SDK_NAME=iphonesimulator26.0`. Device, Catalyst, release and multi-architecture
+builds keep shared generation. Request the framework on its own.
 
 The simulator processor reads only `commonMain` sources. A presenter keeps shared navigation
 generation if it has another processor in `kspIosSimulatorArm64`, `kspCommonMainMetadata` or `ksp`.

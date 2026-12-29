@@ -374,7 +374,7 @@ class ModuleTypesFunctionalTest {
     }
 
     @Test
-    fun `should generate simulator bindings given a standalone debug framework opt-in`() {
+    fun `should select the simulator processor and reuse configuration given a standalone debug framework opt-in`() {
         val project = simulatorApp()
         val arguments = arrayOf(SIMULATOR_LINK, ENABLE_IOS, SIMULATOR_CODEGEN, "--configuration-cache")
 
@@ -395,12 +395,13 @@ class ModuleTypesFunctionalTest {
             tasks.register("checkSimulatorInputs") {
                 val processor = tasks.named<com.google.devtools.ksp.gradle.KspAATask>("kspKotlinIosSimulatorArm64").get()
                 val inputs = processor.kspConfig.sourceRoots.files.map { it.name }
+                val javaInputs = processor.kspConfig.javaSourceRoots.files.map { it.name }
                 val platform = kotlin.sourceSets.getByName("iosSimulatorArm64Main")
                 val common = kotlin.sourceSets.getByName("commonMain")
                 val binding = layout.buildDirectory.file("generated/ksp/iosSimulatorArm64/iosSimulatorArm64Main/kotlin/Binding.kt").get().asFile
                 val shared = binding in common.kotlin.files
                 val duplicated = binding in platform.kotlin.files || binding in platform.generatedKotlin.files
-                doLast { println("Inputs: " + inputs + " shared=" + shared + " duplicate=" + duplicated) }
+                doLast { println("Inputs: " + inputs + " java=" + javaInputs + " shared=" + shared + " duplicate=" + duplicated) }
             }
             """.trimIndent(),
         )
@@ -418,7 +419,27 @@ class ModuleTypesFunctionalTest {
 
         val result = project.runner(SIMULATOR_LINK, ENABLE_IOS, SIMULATOR_CODEGEN).build()
 
-        assertTrue(result.output, result.output.contains("Inputs: [Shared.kt] shared=true duplicate=false"))
+        assertTrue(result.output, result.output.contains("Inputs: [Shared.kt] java=[Shared.kt] shared=true duplicate=false"))
+    }
+
+    @Test
+    fun `should run simulator generation before metadata needed by another presenter`() {
+        val project = simulatorApp(
+            """
+            configurations.configureEach {
+                exclude(group = "com.example.codegen")
+                exclude(group = "com.example.fixture")
+            }
+            tasks.configureEach { if (name == "declaredDependencies") dependsOn("compileCommonMainKotlinMetadata") }
+            """.trimIndent(),
+        )
+
+        val output = project.runner(SIMULATOR_LINK, ENABLE_IOS, SIMULATOR_CODEGEN, "--dry-run").build().output
+
+        val generation = output.indexOf("$PRESENTER:kspKotlinIosSimulatorArm64")
+        assertTrue(output, generation >= 0)
+        assertTrue(output, output.indexOf("$PRESENTER:kspCommonMainKotlinMetadata") > generation)
+        assertTrue(output, output.indexOf("$PRESENTER:compileCommonMainKotlinMetadata") > generation)
     }
 
     @Test
@@ -426,6 +447,7 @@ class ModuleTypesFunctionalTest {
         val project = simulatorApp()
         val debug = mapOf(
             "PLATFORM_NAME" to "iphonesimulator",
+            "SDK_NAME" to "iphonesimulator26.0",
             "ARCHS" to "arm64",
             "CONFIGURATION" to "Debug",
             "IS_MACCATALYST" to "NO",
@@ -436,6 +458,8 @@ class ModuleTypesFunctionalTest {
         val simulator = project.runnerWithEnvironment(debug, *args).build()
         assertTrue(simulator.output, declared(simulator).contains("kspIosSimulatorArm64$CODEGEN_PROCESSOR"))
         listOf(
+            "SDK_NAME" to "iphoneos26.0",
+            "SDK_NAME" to null,
             "PLATFORM_NAME" to "iphoneos",
             "ARCHS" to "arm64 x86_64",
             "CONFIGURATION" to "Release",
@@ -446,6 +470,36 @@ class ModuleTypesFunctionalTest {
             assertTrue(fallback.output, declared(fallback).contains("kspCommonMainMetadata$CODEGEN_PROCESSOR"))
             assertFalse(declared(fallback).contains("kspIosSimulatorArm64$CODEGEN_PROCESSOR"))
         }
+    }
+
+    @Test
+    fun `should keep shared bindings given a custom presenter without a simulator target`() {
+        val project = simulatorApp()
+        File(project.rootDir, "features/x/presenter/build.gradle.kts").writeText(
+            """
+            plugins {
+                id("org.jetbrains.kotlin.multiplatform")
+                id("com.android.kotlin.multiplatform.library")
+                id("io.github.thomaskioko.gradle.plugins.base")
+            }
+            kotlin {
+                jvm()
+                android {
+                    namespace = "sample.presenter"
+                    compileSdk = 35
+                }
+            }
+            scaffold { useCodegen() }
+            tasks.register("declaredDependencies") {
+                val processors = configurations.getByName("kspCommonMainMetadata").dependencies.map { it.name }
+                doLast { println("Shared processors: " + processors) }
+            }
+            """.trimIndent(),
+        )
+
+        val result = project.runner(SIMULATOR_LINK, ENABLE_IOS, SIMULATOR_CODEGEN).build()
+
+        assertTrue(result.output, result.output.contains("Shared processors: [processor]"))
     }
 
     @Test

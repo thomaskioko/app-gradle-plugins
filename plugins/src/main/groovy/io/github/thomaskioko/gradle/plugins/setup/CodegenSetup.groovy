@@ -145,11 +145,14 @@ final class CodegenSetup {
                     restrictNavigationInputs(task.kspConfig.javaSourceRoots, shared, useTarget)
                 }
             })
-            // Only the Linux job also consumes the generated bindings on Android.
-            if (processorTask != 'kspKotlinJvm') return
+            // A downstream presenter can still need shared metadata. The Linux job also
+            // consumes the JVM bindings on Android.
+            List<String> consumers = processorTask == 'kspKotlinJvm'
+                ? ['kspAndroidMain', 'compileAndroidMain']
+                : ['kspCommonMainKotlinMetadata', 'compileCommonMainKotlinMetadata']
             evaluated.tasks.configureEach((Task task) -> {
-                if (task.name in ['kspAndroidMain', 'compileAndroidMain']) {
-                    task.dependsOn(useTarget.map((Boolean enabled) -> enabled ? ['kspKotlinJvm'] : []))
+                if (task.name in consumers) {
+                    task.dependsOn(useTarget.map((Boolean enabled) -> enabled ? [processorTask] : []))
                 }
             })
         })
@@ -175,6 +178,7 @@ final class CodegenSetup {
 
         // Xcode uses one task name for device, simulator and release builds.
         return project.providers.environmentVariable('PLATFORM_NAME').orNull == 'iphonesimulator' &&
+            project.providers.environmentVariable('SDK_NAME').orNull?.startsWith('iphonesimulator') &&
             project.providers.environmentVariable('ARCHS').orNull?.trim() == 'arm64' &&
             project.providers.environmentVariable('CONFIGURATION').orNull == 'Debug' &&
             project.providers.environmentVariable('IS_MACCATALYST').orNull != 'YES'
@@ -198,7 +202,9 @@ final class CodegenSetup {
         if (GradlePropertiesExtensions.isIosDebugBuildEnabled(project)) {
             ScaffoldProperties properties = ScaffoldProperties.scaffoldProperties(project)
             if (!properties.enableIos.get() || !properties.iosSimulatorCodegen.get()) return null
-            return isDebugSimulatorRequest(project, task) ? 'iosSimulatorArm64' : null
+            if (!isDebugSimulatorRequest(project, task)) return null
+            KotlinMultiplatformExtension kotlin = project.extensions.getByType(KotlinMultiplatformExtension)
+            return kotlin.targets.names.contains('iosSimulatorArm64') ? 'iosSimulatorArm64' : null
         }
 
         if (task in [':app:assembleDebug', 'app:assembleDebug']) {
