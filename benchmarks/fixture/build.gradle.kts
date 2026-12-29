@@ -1,9 +1,4 @@
 buildscript {
-    repositories {
-        gradlePluginPortal()
-        mavenCentral()
-        google()
-    }
     dependencies {
         classpath(libs.spotless.gradle.plugin)
         classpath(libs.metro.gradle.plugin)
@@ -11,7 +6,7 @@ buildscript {
 }
 
 plugins {
-    id("io.github.thomaskioko.gradle.plugins.root") version "0.9.1"
+    alias(libs.plugins.benchmark.root)
 }
 
 // Profiler runs cleanup tasks outside the measured interval. A different return

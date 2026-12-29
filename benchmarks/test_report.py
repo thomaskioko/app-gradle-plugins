@@ -1,11 +1,12 @@
 import os
 import tempfile
+import tomllib
 import unittest
 from pathlib import Path
 from unittest.mock import patch
 from zipfile import ZipFile
 
-from fixture import create
+from fixture import SNAPSHOT_VERSION, create
 from verify import verify_apk, framework_files
 from report import measurements, summary
 
@@ -129,6 +130,22 @@ class ReportTest(unittest.TestCase):
 
 
 class ConsumerTest(unittest.TestCase):
+    def test_should_use_the_published_snapshot_for_the_root_plugin_and_codegen(self):
+        with tempfile.TemporaryDirectory() as directory:
+            project = Path(directory) / "ios-shared"
+            create(project, "ios-shared")
+            catalog = tomllib.loads((project / "gradle/libs.versions.toml").read_text())
+            version = catalog["versions"]["benchmark"]
+            self.assertEqual(SNAPSHOT_VERSION, version)
+            self.assertTrue(version.endswith("-SNAPSHOT"), version)
+            self.assertIn("alias(libs.plugins.benchmark.root)", (project / "build.gradle.kts").read_text())
+            for entry in (
+                catalog["plugins"]["benchmark-root"],
+                catalog["libraries"]["codegen-annotations"],
+                catalog["libraries"]["codegen-processor"],
+            ):
+                self.assertEqual("benchmark", entry["version"]["ref"])
+
     @patch("subprocess.check_output")
     def test_should_reject_an_apk_that_only_references_a_feature(self, analyze):
         with tempfile.TemporaryDirectory() as directory:
