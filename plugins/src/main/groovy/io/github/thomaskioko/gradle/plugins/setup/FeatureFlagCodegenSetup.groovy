@@ -37,8 +37,7 @@ final class FeatureFlagCodegenSetup {
      * bindings reference {@code @Provides}, {@code @ContributesTo}, and {@code @SingleIn} from
      * {@code dev.zacsweers.metro}.</p>
      *
-     * <p>Unlike {@link CodegenSetup#setupCodegen}, which keeps the navigation processor on
-     * {@code commonMain} only, this tier uses {@code addKspDependencyForAllTargets} so an anchor
+     * <p>This tier uses {@code addKspDependencyForAllTargets} so an anchor
      * placed in a platform source set ({@code iosMain}, {@code androidMain}) is generated into that
      * platform's compilation. The processor's source-set guard keeps each anchor generated exactly
      * once, so attaching to every run does not redeclare the {@code commonMain} anchors. The

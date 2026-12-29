@@ -19,10 +19,14 @@ import com.google.devtools.ksp.gradle.KspGradleSubplugin
 import io.github.thomaskioko.gradle.plugins.utils.DependencyExtensions
 import io.github.thomaskioko.gradle.plugins.utils.GradlePropertiesExtensions
 import io.github.thomaskioko.gradle.plugins.utils.VersionCatalog
+import org.gradle.api.Action
 import org.gradle.api.Project
+import org.gradle.api.artifacts.Configuration
+import org.gradle.api.artifacts.Dependency
 import org.gradle.api.artifacts.MinimalExternalModuleDependency
 import org.gradle.api.file.Directory
 import org.gradle.api.file.FileTreeElement
+import org.gradle.api.provider.Property
 import org.gradle.api.provider.Provider
 import org.gradle.api.specs.Spec
 import org.jetbrains.kotlin.gradle.dsl.KotlinMultiplatformExtension
@@ -51,29 +55,54 @@ final class CodegenSetup {
         DependencyExtensions.addImplementationDependency(project, VersionCatalog.getDependency(project, 'codegen-annotations'))
         Provider<MinimalExternalModuleDependency> processor = VersionCatalog.getDependency(project, 'codegen-processor')
         String target = presenterCodegenTarget(project)
-        if (target != null) {
-            project.plugins.apply('com.google.devtools.ksp')
-            project.dependencies.add(target == 'jvm' ? 'kspJvm' : 'kspAndroid', processor)
-
-            // Shared presenter code references the generated navigation graphs.
-            KotlinMultiplatformExtension kotlin = project.extensions.getByType(KotlinMultiplatformExtension)
-            Provider<Directory> output = KspGradleSubplugin.getKspKotlinOutputDir(project, target + 'Main', target)
-            kotlin.sourceSets.named('commonMain', (KotlinSourceSet sourceSet) -> {
-                sourceSet.kotlin.srcDir(output)
-            })
-            if (target == 'jvm') {
-                // Kotlin requires each file to belong to one source set. KSP registers this directory
-                // in generatedKotlin with isolated projects and in kotlin otherwise.
-                kotlin.sourceSets.named('jvmMain', (KotlinSourceSet jvm) -> {
-                    Spec<FileTreeElement> generated = (FileTreeElement entry) -> entry.file.toPath().startsWith(output.get().asFile.toPath())
-                    jvm.generatedKotlin.exclude(generated)
-                    jvm.kotlin.exclude(generated)
-                })
-            }
-        } else {
-            KspSetup.setupKsp(project)
-            DependencyExtensions.addKspDependencyForCommonMain(project, processor)
+        if (target == null) {
+            registerSharedProcessor(project, processor)
+            return
         }
+
+        project.plugins.apply('com.google.devtools.ksp')
+        KotlinMultiplatformExtension kotlin = project.extensions.getByType(KotlinMultiplatformExtension)
+        Provider<Directory> output = KspGradleSubplugin.getKspKotlinOutputDir(project, target + 'Main', target)
+        if (target == 'android') {
+            project.dependencies.add('kspAndroid', processor)
+            kotlin.sourceSets.getByName('commonMain').kotlin.srcDir(output)
+            return
+        }
+
+        Configuration jvm = project.configurations.getByName('kspJvm')
+        Configuration global = project.configurations.getByName('ksp')
+        if (!jvm.allDependencies.isEmpty() || !global.allDependencies.isEmpty()) {
+            registerSharedProcessor(project, processor)
+            return
+        }
+
+        Dependency navigation = project.dependencies.add('kspJvm', processor.get())
+        Property<Boolean> useJvm = project.objects.property(Boolean).convention(true)
+        // A processor added by the build script may generate JVM-only declarations in
+        // the same directory. Switch navigation back to shared generation in that case.
+        Action<Dependency> otherProcessor = (Dependency dependency) -> {
+            if (useJvm.get() && dependency != navigation) {
+                useJvm.set(false)
+                jvm.dependencies.remove(navigation)
+                registerSharedProcessor(project, processor)
+            }
+        }
+        jvm.allDependencies.whenObjectAdded(otherProcessor)
+        global.allDependencies.whenObjectAdded(otherProcessor)
+
+        // Only commonMain can expose the generated graphs to shared code. Kotlin
+        // rejects duplicate source ownership, so exclude the directory KSP adds.
+        kotlin.sourceSets.getByName('commonMain').kotlin.srcDir(output.map((Directory dir) -> useJvm.get() ? [dir] : []))
+        kotlin.sourceSets.named('jvmMain', (KotlinSourceSet sourceSet) -> {
+            Spec<FileTreeElement> generated = (FileTreeElement entry) -> useJvm.get() && entry.file.toPath().startsWith(output.get().asFile.toPath())
+            sourceSet.generatedKotlin.exclude(generated)
+            sourceSet.kotlin.exclude(generated)
+        })
+    }
+
+    private static void registerSharedProcessor(Project project, Provider<MinimalExternalModuleDependency> processor) {
+        KspSetup.setupKsp(project)
+        DependencyExtensions.addKspDependencyForCommonMain(project, processor)
     }
 
     private static String presenterCodegenTarget(Project project) {

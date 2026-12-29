@@ -353,7 +353,7 @@ class ModuleTypesFunctionalTest {
     }
 
     @Test
-    fun `should generate navigation bindings once given a single JVM test task`() {
+    fun `should include JVM bindings only in shared sources given a single JVM test task`() {
         val project = presenterApp()
         val presenter = File(project.rootDir, "features/x/presenter")
         val binding = File(presenter, "build/generated/ksp/jvm/jvmMain/kotlin/Binding.kt")
@@ -371,6 +371,19 @@ class ModuleTypesFunctionalTest {
         assertTrue(declared.toString(), declared.contains("kspJvm$CODEGEN_PROCESSOR"))
         assertFalse(declared.contains("kspCommonMainMetadata$CODEGEN_PROCESSOR"))
         assertFalse(declared.contains("kspAndroid$CODEGEN_PROCESSOR"))
+    }
+
+    @Test
+    fun `should keep shared navigation bindings given another JVM processor`() {
+        val project = presenterApp("""dependencies { add("kspJvm", "com.example.fixture:other-processor:1.0") }""")
+
+        val build = project.runner("$PRESENTER:jvmTest", "-Papp.debugOnly=true").build()
+
+        val declared = declared(build)
+        assertTrue(declared.toString(), declared.contains("kspCommonMainMetadata$CODEGEN_PROCESSOR"))
+        assertTrue(declared.toString(), declared.contains("kspJvm:com.example.fixture:other-processor"))
+        assertFalse(declared.contains("kspJvm$CODEGEN_PROCESSOR"))
+        assertFalse(build.output.contains("commonBinding:"))
     }
 
     @Test

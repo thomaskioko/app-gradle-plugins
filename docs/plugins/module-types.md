@@ -64,7 +64,8 @@ This skips Kotlin metadata work for navigation in the requested presenter and th
 it depends on. The plugin makes the generated bindings available to shared code in `commonMain`.
 
 IDE sync, iOS builds, aggregate tasks such as `jvmTest` and `linuxTest`, and commands that request
-multiple tasks still use the shared processor.
+multiple tasks still use the shared processor. A presenter that declares another processor in
+`kspJvm` or `ksp` also keeps shared navigation generation so its JVM files stay in `jvmMain`.
 
 The module keeps its own `scaffold {}` calls and its own `dependencies {}` block. The plugin
 removes nothing that a module declares.
