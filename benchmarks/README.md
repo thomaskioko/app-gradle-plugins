@@ -4,7 +4,7 @@ Measure a change to the plugins from this checkout. The runner publishes a tempo
 
 ## Run locally
 
-Use Python 3.11 or newer, JDK 21, curl, Android SDK platform 35 and the Android SDK command-line tools. Set `JAVA_HOME` and `ANDROID_HOME`. The multiplatform modules need the Android SDK even for iOS. The iOS scenarios also require Apple silicon and Xcode with its iOS SDK. They link simulator frameworks without booting a simulator.
+Use Python 3.11 or newer, JDK 21, curl, Android SDK platform 35, Android SDK Build Tools 36.0.0 and the Android SDK command-line tools. Set `JAVA_HOME` and `ANDROID_HOME`. The runner looks for `apkanalyzer` in `$ANDROID_HOME/cmdline-tools/latest/bin` first, then on `PATH`. The multiplatform modules need the Android SDK even for iOS. The iOS scenarios also require Apple silicon and Xcode with its iOS SDK. They link simulator frameworks without booting a simulator.
 
 From the repository root, choose a command.
 

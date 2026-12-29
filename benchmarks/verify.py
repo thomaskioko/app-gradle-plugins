@@ -1,6 +1,5 @@
 """Check the actual outputs before accepting any timing samples."""
 import os
-import shutil
 import subprocess
 from pathlib import Path
 
@@ -8,7 +7,9 @@ from fixture import FEATURES
 
 
 def verify_apk(path):
-    tool = shutil.which("apkanalyzer") or Path(os.getenv("ANDROID_HOME", "")) / "cmdline-tools/latest/bin/apkanalyzer"
+    sdk = os.getenv("ANDROID_HOME")
+    local = Path(sdk) / "cmdline-tools/latest/bin/apkanalyzer" if sdk else None
+    tool = local if local and local.is_file() else "apkanalyzer"
     listing = subprocess.check_output([tool, "dex", "packages", "--defined-only", path], text=True)
     # A reference in ProbeKt can survive even if the feature class itself is missing.
     defined = {fields[-1] for line in listing.splitlines() if (fields := line.split())[:2] == ["C", "d"]}

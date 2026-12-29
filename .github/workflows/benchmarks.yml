@@ -32,8 +32,8 @@ jobs:
         with:
           python-version: '3.13'
       - uses: android-actions/setup-android@v4
-      - name: Install Android platform for the multiplatform modules
-        run: sdkmanager 'platforms;android-35'
+      - name: Install the Android platform and build tools
+        run: sdkmanager 'platforms;android-35' 'build-tools;36.0.0'
       - name: Measure builds
         run: ./benchmarks/run ${{ matrix.platform }}
       - name: Summarize results

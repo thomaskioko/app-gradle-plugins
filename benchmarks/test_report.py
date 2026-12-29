@@ -1,3 +1,4 @@
+import os
 import tempfile
 import unittest
 from pathlib import Path
@@ -113,6 +114,20 @@ class ConsumerTest(unittest.TestCase):
                 verify_apk(apk)
             analyze.return_value += "\nC d 1\t1\t100\tsample.Feature1Kt"
             verify_apk(apk)
+
+    @patch("subprocess.check_output", return_value="")
+    def test_should_use_android_home_when_path_contains_another_sdk(self, analyze):
+        with tempfile.TemporaryDirectory() as directory:
+            sdk = Path(directory)
+            tool = sdk / "cmdline-tools/latest/bin/apkanalyzer"
+            tool.parent.mkdir(parents=True)
+            for executable in (tool, sdk / "apkanalyzer"):
+                executable.touch()
+                executable.chmod(0o755)
+            with patch.dict(os.environ, ANDROID_HOME=directory, PATH=directory):
+                with self.assertRaisesRegex(ValueError, "APK is missing"):
+                    verify_apk(sdk / "fixture.apk")
+            self.assertEqual(tool, Path(analyze.call_args.args[0][0]))
 
     def test_should_reject_a_framework_without_the_generated_bindings(self):
         with tempfile.TemporaryDirectory() as directory:
