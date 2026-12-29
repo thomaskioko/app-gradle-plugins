@@ -135,6 +135,36 @@ class AppPluginFunctionalTest {
         assertTrue(output.contains("robolectricServer=https://maven-central.storage-download.googleapis.com/maven2"))
     }
 
+    @Test
+    fun `should compile against the minor sdk version given a catalog with a minor version`() {
+        val output = printCompileSdk("36.1")
+
+        assertTrue(output, output.contains("compileSdk=36 minor=1"))
+    }
+
+    @Test
+    fun `should compile against the major sdk version given a catalog with no minor version`() {
+        val output = printCompileSdk("36")
+
+        assertTrue(output, output.contains("compileSdk=36 minor=null"))
+    }
+
+    private fun printCompileSdk(version: String): String {
+        val project = Fixtures.extract("app-only", tempFolder.newFolder("project"))
+        val catalog = File(project.rootDir, "gradle/libs.versions.toml")
+        catalog.writeText(catalog.readText().replace("android-compile = \"35\"", "android-compile = \"$version\""))
+        File(project.rootDir, "app/build.gradle.kts").appendText(
+            """
+
+            extensions.getByType<com.android.build.api.variant.ApplicationAndroidComponentsExtension>().finalizeDsl {
+                it.compileSdk { println("compileSdk=${'$'}{this.version?.apiLevel} minor=${'$'}{this.version?.minorApiLevel}") }
+            }
+            """.trimIndent(),
+        )
+
+        return project.runner(":app:help").build().output
+    }
+
     private companion object {
         val GIT_ENVIRONMENT: Map<String, String> = mapOf(
             "GIT_CONFIG_GLOBAL" to "/dev/null",
