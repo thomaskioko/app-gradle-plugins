@@ -27,6 +27,7 @@ internal class FixtureProject(val rootDir: File) {
                 buildList {
                     addAll(args.asList())
                     add("-Dorg.gradle.isolated-projects=true")
+                    add("--no-watch-fs")
                     add("--stacktrace")
                 },
             )
