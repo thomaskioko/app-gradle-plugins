@@ -77,8 +77,8 @@ final class KspSetup {
      * Wires {@code kspCommonMainKotlinMetadata} output into the {@code commonMain} source set and
      * orders every downstream task after it.
      *
-     * <p>Adds {@code build/generated/ksp/metadata/commonMain/kotlin} as a {@code commonMain} Kotlin
-     * source directory so the IDE indexes generated symbols alongside hand-written
+     * <p>Adds {@code build/generated/ksp/metadata/commonMain/kotlin} as a generated
+     * {@code commonMain} source directory so the IDE indexes generated symbols alongside hand-written
      * {@code commonMain} code. Configures every Kotlin compilation task and per-target {@code ksp*}
      * task (except the metadata task itself) to depend on {@code kspCommonMainKotlinMetadata} so
      * Gradle never reads the generated output before it is produced.</p>
@@ -90,7 +90,8 @@ final class KspSetup {
 
         project.extensions.configure(KotlinMultiplatformExtension, (KotlinMultiplatformExtension kotlin) -> {
             kotlin.sourceSets.named('commonMain', (KotlinSourceSet sourceSet) -> {
-                sourceSet.kotlin.srcDir(metadataDir)
+                // KSP reads commonMain.kotlin as input. Its own output would invalidate the next build.
+                sourceSet.generatedKotlin.srcDir(metadataDir)
             })
         })
 
