@@ -29,6 +29,7 @@ import org.gradle.api.Task
 import org.gradle.api.artifacts.Configuration
 import org.gradle.api.artifacts.Dependency
 import org.gradle.api.artifacts.MinimalExternalModuleDependency
+import org.gradle.api.file.ConfigurableFileCollection
 import org.gradle.api.file.Directory
 import org.gradle.api.file.FileCollection
 import org.gradle.api.file.FileTreeElement
@@ -76,8 +77,13 @@ final class CodegenSetup {
         }
 
         Configuration jvm = project.configurations.getByName('kspJvm')
-        Configuration global = project.configurations.getByName('ksp')
-        if (!jvm.allDependencies.isEmpty() || !global.allDependencies.isEmpty()) {
+        boolean linux = project.gradle.startParameter.taskNames == [BasePlugin.LINUX_TEST]
+        List<Configuration> processors = [jvm, project.configurations.getByName('ksp')]
+        if (linux) {
+            // Keep the metadata source directory and task dependencies for any other shared processor.
+            processors.add(project.configurations.getByName('kspCommonMainMetadata'))
+        }
+        if (processors.any((Configuration configuration) -> !configuration.allDependencies.isEmpty())) {
             // The presenter plugin already calls useCodegen(). A module can call it again.
             MinimalExternalModuleDependency existing = processor.get()
             for (Dependency dependency : jvm.dependencies) {
@@ -98,10 +104,11 @@ final class CodegenSetup {
                 registerSharedProcessor(project, processor)
             }
         }
-        jvm.allDependencies.whenObjectAdded(otherProcessor)
-        global.allDependencies.whenObjectAdded(otherProcessor)
+        for (Configuration configuration : processors) {
+            configuration.allDependencies.whenObjectAdded(otherProcessor)
+        }
 
-        if (project.gradle.startParameter.taskNames == [BasePlugin.LINUX_TEST]) {
+        if (linux) {
             configureLinuxCodegen(project, kotlin, output, useJvm)
         }
 
@@ -132,16 +139,23 @@ final class CodegenSetup {
             )
             evaluated.tasks.withType(KspAATask).configureEach((KspAATask task) -> {
                 if (task.name == 'kspKotlinJvm') {
-                    task.kspConfig.sourceRoots.setFrom(shared)
-                    task.kspConfig.javaSourceRoots.setFrom(shared)
+                    restrictNavigationInputs(task.kspConfig.sourceRoots, shared, useJvm)
+                    restrictNavigationInputs(task.kspConfig.javaSourceRoots, shared, useJvm)
                 }
             })
             evaluated.tasks.configureEach((Task task) -> {
                 if (task.name in ['kspAndroidMain', 'compileAndroidMain']) {
-                    task.dependsOn('kspKotlinJvm')
+                    task.dependsOn(useJvm.map((Boolean enabled) -> enabled ? ['kspKotlinJvm'] : []))
                 }
             })
         })
+    }
+
+    private static void restrictNavigationInputs(ConfigurableFileCollection roots, FileCollection shared, Provider<Boolean> useJvm) {
+        // A later module callback can still add a processor after KSP created the task.
+        // Preserve its original inputs, including source sets outside commonMain.
+        List<Object> original = new ArrayList<>(roots.from)
+        roots.setFrom(useJvm.map((Boolean enabled) -> enabled ? [shared] : original))
     }
 
     private static void registerSharedProcessor(Project project, Provider<MinimalExternalModuleDependency> processor) {

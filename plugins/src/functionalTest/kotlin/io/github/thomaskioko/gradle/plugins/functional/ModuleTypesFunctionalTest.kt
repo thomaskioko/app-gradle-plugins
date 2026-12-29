@@ -421,31 +421,35 @@ class ModuleTypesFunctionalTest {
     }
 
     @Test
-    fun `should generate bindings before Android compilation given Linux tests without JVM tests`() {
+    fun `should schedule JVM generation before Android compilation given Linux tests without JVM tests`() {
         val project = presenterApp(
             """
             configurations.configureEach {
                 exclude(group = "com.example.codegen")
                 exclude(group = "com.example.fixture")
             }
-            tasks.named("linuxTest") { dependsOn("compileAndroidMain") }
+            dependencies { add("kspAndroid", "com.example.fixture:android-processor:1.0") }
+            tasks.named("linuxTest") { dependsOn(providers.gradleProperty("androidTask").get()) }
             """.trimIndent(),
         )
 
-        val build = project.runner(
-            "linuxTest",
-            "-Papp.debugOnly=false",
-            LINUX_CODEGEN,
-            "-x",
-            "$NAV:linuxTest",
-            "-x",
-            "$PRESENTER:jvmTest",
-            "--dry-run",
-        ).build()
+        listOf("kspAndroidMain", "compileAndroidMain").forEach { androidTask ->
+            val build = project.runner(
+                "linuxTest",
+                "-Papp.debugOnly=false",
+                LINUX_CODEGEN,
+                "-PandroidTask=$androidTask",
+                "-x",
+                "$NAV:linuxTest",
+                "-x",
+                "$PRESENTER:jvmTest",
+                "--dry-run",
+            ).build()
 
-        val generation = build.output.indexOf("$PRESENTER:kspKotlinJvm")
-        assertTrue(build.output, generation >= 0)
-        assertTrue(build.output, build.output.indexOf("$PRESENTER:compileAndroidMain") > generation)
+            val generation = build.output.indexOf("$PRESENTER:kspKotlinJvm")
+            assertTrue(build.output, generation >= 0)
+            assertTrue(build.output, build.output.indexOf("$PRESENTER:$androidTask") > generation)
+        }
     }
 
     @Test
@@ -470,16 +474,65 @@ class ModuleTypesFunctionalTest {
     }
 
     @Test
-    fun `should keep shared bindings given Linux tests with another JVM processor`() {
-        val project = presenterApp("""dependencies { add("kspJvm", "com.example.fixture:other-processor:1.0") }""")
+    fun `should keep shared bindings given Linux tests with another processor`() {
+        val project = presenterApp(
+            """
+            val otherProcessor = providers.gradleProperty("otherProcessor").get()
+            dependencies { add(otherProcessor, "com.example.fixture:other-processor:1.0") }
+            """.trimIndent(),
+        )
 
-        val build = project.runner("linuxTest", "-x", "$NAV:linuxTest", "-Papp.debugOnly=false", LINUX_CODEGEN).build()
+        listOf("kspJvm", "ksp", "kspCommonMainMetadata").forEach { configuration ->
+            val build = project.runner(
+                "linuxTest",
+                "-x",
+                "$NAV:linuxTest",
+                "-Papp.debugOnly=false",
+                LINUX_CODEGEN,
+                "-PotherProcessor=$configuration",
+                "-Pksp.allow.all.target.configuration=${configuration == "ksp"}",
+            ).build()
 
-        val declared = declared(build)
-        assertTrue(build.output, declared.contains("kspCommonMainMetadata$CODEGEN_PROCESSOR"))
-        assertTrue(build.output, declared.contains("kspJvm:com.example.fixture:other-processor"))
-        assertFalse(declared.contains("kspJvm$CODEGEN_PROCESSOR"))
-        assertFalse(build.output.contains("commonBinding:"))
+            val declared = declared(build)
+            assertTrue(build.output, declared.contains("kspCommonMainMetadata$CODEGEN_PROCESSOR"))
+            assertTrue(build.output, declared.contains("$configuration:com.example.fixture:other-processor"))
+            assertFalse(declared.contains("kspJvm$CODEGEN_PROCESSOR"))
+            assertFalse(build.output.contains("commonBinding:"))
+        }
+    }
+
+    @Test
+    fun `should preserve JVM sources given a Linux processor added after evaluation`() {
+        val project = presenterApp(
+            """
+            val otherProcessor = providers.gradleProperty("otherProcessor").get()
+            afterEvaluate { dependencies.add(otherProcessor, "com.example.fixture:other-processor:1.0") }
+            tasks.named("linuxTest") { dependsOn("checkJvmSources") }
+            tasks.register("checkJvmSources") {
+                val processor = tasks.named<com.google.devtools.ksp.gradle.KspAATask>("kspKotlinJvm").get()
+                val inputs = processor.kspConfig.sourceRoots.files.intersect(processor.kspConfig.javaSourceRoots.files).map { it.name }
+                doLast { println("Other processor inputs: " + inputs) }
+            }
+            """.trimIndent(),
+        )
+        val source = File(project.rootDir, "features/x/presenter/src/jvmMain/kotlin/JvmOnly.kt")
+        source.parentFile.mkdirs()
+        source.writeText("class JvmOnly")
+
+        listOf("kspJvm", "ksp").forEach { configuration ->
+            val build = project.runner(
+                "linuxTest",
+                "-x",
+                "$NAV:linuxTest",
+                "-Papp.debugOnly=false",
+                LINUX_CODEGEN,
+                "-PotherProcessor=$configuration",
+                "-Pksp.allow.all.target.configuration=${configuration == "ksp"}",
+            ).build()
+
+            assertTrue(build.output, declared(build).contains("kspCommonMainMetadata$CODEGEN_PROCESSOR"))
+            assertTrue(build.output, build.output.contains("Other processor inputs: [JvmOnly.kt]"))
+        }
     }
 
     @Test
@@ -1061,7 +1114,7 @@ class ModuleTypesFunctionalTest {
         const val BAR_IMPLEMENTATION = ":data:bar:implementation"
         const val BAR_TESTING = ":data:bar:testing"
         val KMP_CONFIGURATIONS = listOf("commonMainApi", "commonMainImplementation", "commonTestImplementation")
-        val PRESENTER_CONFIGURATIONS = KMP_CONFIGURATIONS + listOf("kspCommonMainMetadata", "kspAndroid", "kspJvm")
+        val PRESENTER_CONFIGURATIONS = KMP_CONFIGURATIONS + listOf("kspCommonMainMetadata", "kspAndroid", "kspJvm", "ksp")
         val UI_CONFIGURATIONS = listOf("api", "implementation", "testImplementation", "testRuntimeOnly", "ksp")
         val NAV_SETUP = listOf("commonMainImplementation$SERIALIZATION_CORE")
         val PRESENTER_SETUP = listOf(

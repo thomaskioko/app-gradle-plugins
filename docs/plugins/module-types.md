@@ -81,6 +81,8 @@ generation for this command only. Leave `app.enableIos` off and set `app.debugOn
 
 The JVM processor reads only `commonMain` sources. Both JVM and Android compile the resulting
 bindings. This skips the native metadata work that shared navigation generation requires.
+If the module declares another processor in `kspCommonMainMetadata`, the Linux job keeps
+shared navigation generation so that processor can still supply its own bindings.
 The same command works locally. Switching between this command and a mixed request can make
 Gradle rerun tests or restore their previous results. Leave the flag out of `gradle.properties`
 to keep other builds on the default path.
