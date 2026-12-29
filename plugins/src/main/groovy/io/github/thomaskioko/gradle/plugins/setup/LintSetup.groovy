@@ -16,6 +16,8 @@
 package io.github.thomaskioko.gradle.plugins.setup
 
 import com.android.build.api.dsl.CommonExtension
+import com.android.build.api.dsl.CompileSdkReleaseSpec
+import com.android.build.api.dsl.CompileSdkSpec
 import com.android.build.api.dsl.KotlinMultiplatformAndroidHostTest
 import com.android.build.api.dsl.KotlinMultiplatformAndroidLibraryTarget
 import com.android.build.api.dsl.Lint
@@ -53,7 +55,7 @@ final class LintSetup {
     static void configureCommonAndroid(Project project) {
         CommonExtension android = project.extensions.getByType(CommonExtension)
         android.namespace = Extensions.pathBasedAndroidNamespace(project)
-        android.compileSdk = Integer.parseInt(VersionCatalog.getVersion(project, 'android-compile'))
+        android.compileSdk(new CatalogCompileSdk(VersionCatalog.getVersion(project, 'android-compile')))
         android.defaultConfig.minSdk = Integer.parseInt(VersionCatalog.getVersion(project, 'android-min'))
         configure(android.lint, project)
     }
@@ -68,7 +70,7 @@ final class LintSetup {
      */
     static void configureCommonAndroid(KotlinMultiplatformAndroidLibraryTarget target, Project project) {
         target.namespace = Extensions.pathBasedAndroidNamespace(project)
-        target.compileSdk = Integer.parseInt(VersionCatalog.getVersion(project, 'android-compile'))
+        target.compileSdk(new CatalogCompileSdk(VersionCatalog.getVersion(project, 'android-compile')))
         target.minSdk = Integer.parseInt(VersionCatalog.getVersion(project, 'android-min'))
         configure(target.lint, project)
     }
@@ -131,6 +133,43 @@ final class IncludeAndroidResources implements Function1<KotlinMultiplatformAndr
     @Override
     Unit invoke(KotlinMultiplatformAndroidHostTest hostTest) {
         hostTest.includeAndroidResources = true
+        return Unit.INSTANCE
+    }
+}
+
+/**
+ * Sets the compile SDK from a version such as {@code 37} or {@code 37.1}, as the function type of
+ * the Android Gradle plugin requires.
+ */
+final class CatalogCompileSdk implements Function1<CompileSdkSpec, Unit> {
+
+    private final int major
+    private final Integer minor
+
+    /**
+     * Reads the major version and the optional minor version.
+     *
+     * @param version the major version, or the major and minor versions with a dot between them.
+     * @throws NumberFormatException when a part of the version is not a whole number.
+     */
+    CatalogCompileSdk(String version) {
+        String[] parts = version.split('\\.', 2)
+        major = Integer.parseInt(parts[0])
+        minor = parts.length == 2 ? Integer.valueOf(parts[1]) : null
+    }
+
+    /**
+     * Selects the released SDK of the version.
+     *
+     * @param spec the compile SDK to set.
+     * @return the Kotlin {@code Unit} value.
+     */
+    @Override
+    Unit invoke(CompileSdkSpec spec) {
+        spec.version = spec.release(major, (CompileSdkReleaseSpec release) -> {
+            release.minorApiLevel = minor
+            return Unit.INSTANCE
+        })
         return Unit.INSTANCE
     }
 }

@@ -84,6 +84,10 @@ kotlin-multiplatform = { id = "org.jetbrains.kotlin.multiplatform", version.ref 
 spotless = { id = "com.diffplug.spotless", version.ref = "spotless" }
 ```
 
+To compile against a minor SDK release, add its number to `android-compile`, such as `"36.1"`. A
+version with no minor number, such as `"36"`, selects the major release. `android-min` and
+`android-target` take only a major version.
+
 Options inside `scaffold {}` read more entries when you switch them on. `useMetro()` reads
 `metro-runtime`, `useCodegen()` reads `codegen-annotations` and `codegen-processor`, and so on.
 Each option's documentation names the entries it looks for.
