@@ -6,7 +6,7 @@ android-compile = "35"
 android-min = "24"
 android-target = "35"
 desugar = "2.1.5"
-kotlinx-serialization = "1.8.0"
+kotlinx-serialization = "1.13.0"
 metro = "1.6.1"
 
 [libraries]
