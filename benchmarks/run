@@ -13,7 +13,7 @@ from zipfile import ZipFile
 
 sys.dont_write_bytecode = True
 
-from fixture import HERE, ROOT, create
+from fixture import GROUPS, HERE, ROOT, create
 from report import measurements, summary
 from verify import framework_files, verify_apk
 
@@ -64,11 +64,11 @@ def profile(work, output, scenario, args):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("platform", choices=["android", "ios", "all"])
+    parser.add_argument("group", choices=GROUPS, help="Use ios-clean to compare the two simulator generation paths.")
     parser.add_argument("--warmups", type=positive, default=2)
     parser.add_argument("--iterations", type=positive, default=5)
     args = parser.parse_args()
-    if args.platform != "android" and (sys.platform != "darwin" or platform.machine() != "arm64"):
+    if args.group != "android" and (sys.platform != "darwin" or platform.machine() != "arm64"):
         parser.error("The iOS scenarios need Apple silicon and Xcode. Use 'android' on this host.")
     base = ROOT / "build/benchmarks"
     base.mkdir(parents=True, exist_ok=True)
@@ -84,32 +84,30 @@ def main():
             ROOT / "gradlew", "publishLocal", "--no-configuration-cache", "--no-scan", "--max-workers=2",
             f"-Dmaven.repo.local={work / 'repository'}", "-PVERSION_NAME=0.0.0-benchmark-SNAPSHOT",
         ], cwd=ROOT, check=True)
-        if args.platform in ("android", "all"):
-            rows.extend(profile(work, output, "apk", args))
-            verify_apk(work / "apk/app/build/outputs/apk/debug/app-debug.apk")
-
-        if args.platform in ("ios", "all"):
-            reference = None
-            for name in ("ios-shared", "ios-simulator", "ios-body"):
-                samples = profile(work, output, name, args)
-                target = "iosSimulatorArm64" if name == "ios-simulator" else "metadata"
-                files = framework_files(work / name, target)
-                if reference is not None and files != reference:
-                    raise ValueError(f"{name}: generated bindings or framework exports changed")
-                reference = files
-                rows.extend(samples)
+        reference = None
+        for name in GROUPS[args.group]:
+            rows.extend(profile(work, output, name, args))
+            if name == "apk":
+                verify_apk(work / "apk/app/build/outputs/apk/debug/app-debug.apk")
+                continue
+            target = "iosSimulatorArm64" if name == "ios-simulator" else "metadata"
+            files = framework_files(work / name, target)
+            if reference is not None and files != reference:
+                raise ValueError(f"{name}: generated bindings or framework exports changed")
+            reference = files
 
     with (output / "runs.csv").open("w", newline="") as stream:
         writer = csv.DictWriter(stream, fieldnames=rows[0].keys())
         writer.writeheader()
         writer.writerows(rows)
-    label = {"android": "Android", "ios": "iOS", "all": "Android and iOS"}[args.platform]
+    label = {"android": "Android", "ios-clean": "Clean iOS simulator", "ios": "iOS", "all": "Android and iOS"}[args.group]
     report = (
         f"## {label} build benchmarks\n\n"
         f"Revision `{revision}` on {platform.system()} {platform.machine()} with Gradle Profiler {VERSION}. "
-        f"Medians below. Warmups per scenario = {args.warmups}. Build and configuration caches off.\n\n"
+        f"Warmups per scenario = {args.warmups}. Build and configuration caches off.\n\n"
         + summary(rows)
-        + "\nTask work sums task durations and includes parallel work. First task includes startup and configuration.\n"
+        + "\nConfigure build and script compilation use Gradle operations. Project evaluation is part of configuration. "
+        "First task includes startup. Task work sums parallel durations. These times overlap.\n"
     )
     (output / "summary.md").write_text(report)
     print(report)

@@ -1,20 +1,36 @@
-apk {
+include required("groups.json")
+
+default-scenarios = []
+
+base {
+    measured-build-ops = [
+        { type = "org.gradle.initialization.ConfigureBuildBuildOperationType", measurement-kind = "wall_clock_time" },
+        { type = "org.gradle.internal.scripts.CompileScriptBuildOperationType", measurement-kind = "wall_clock_time" }
+    ]
+}
+
+apk = ${base} {
+    title = ${setup-parameters.titles.apk}
     tasks = [":app:assembleDebug"]
     cleanup-tasks = ["clean"]
 }
 
-ios-shared {
+simulator = ${base} {
     tasks = [":framework:linkDebugFrameworkIosSimulatorArm64"]
+}
+
+ios-shared = ${simulator} {
+    title = ${setup-parameters.titles.ios-shared}
     cleanup-tasks = ["clean"]
 }
 
-ios-simulator {
-    tasks = [":framework:linkDebugFrameworkIosSimulatorArm64"]
+ios-simulator = ${simulator} {
+    title = ${setup-parameters.titles.ios-simulator}
     cleanup-tasks = ["clean"]
     gradle-args = ["-Papp.iosSimulatorCodegen=true"]
 }
 
-ios-body {
-    tasks = [":framework:linkDebugFrameworkIosSimulatorArm64"]
+ios-body = ${simulator} {
+    title = ${setup-parameters.titles.ios-body}
     cleanup-tasks = ["editBody"]
 }

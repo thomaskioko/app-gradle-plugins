@@ -4,6 +4,11 @@ from collections import defaultdict
 from math import isfinite
 from statistics import median
 
+from fixture import TITLES
+
+CONFIGURE = "ConfigureBuildBuildOperationType (Wall Clock Time)"
+SCRIPTS = "CompileScriptBuildOperationType (Wall Clock Time)"
+
 
 def measurements(result, scenario, warmups, iterations):
     def duration(value):
@@ -12,17 +17,25 @@ def measurements(result, scenario, warmups, iterations):
             raise ValueError(f"{scenario}: invalid duration")
         return number
 
+    title = TITLES[scenario]
     samples = defaultdict(dict)
     with (result / "benchmark.csv").open(newline="") as stream:
         for row in csv.DictReader(stream):
-            if row["Phase"] == "MEASURE" and row["Scenario"] == scenario:
+            if row["Phase"] == "MEASURE" and row["Scenario"] == title:
                 sample = samples[int(row["Iteration"])]
-                if row["Sample"] in sample:
+                metric = row["Sample"]
+                if metric in sample:
                     raise ValueError(f"{scenario}: duplicate measurements")
-                sample[row["Sample"]] = duration(row["Duration"])
+                sample[metric] = duration(row["Duration"])
+                if metric in (CONFIGURE, SCRIPTS):
+                    count = int(row["Count"])
+                    if count < 0 or (count == 0 and (metric == CONFIGURE or sample[metric] != 0)):
+                        raise ValueError(f"{scenario}: invalid operation count")
+                    if metric == SCRIPTS:
+                        sample["scripts_compiled"] = count
 
     if set(samples) != set(range(1, iterations + 1)) or any(
-        not {"total execution time", "task start"} <= sample.keys() for sample in samples.values()
+        not {"total execution time", "task start", CONFIGURE, SCRIPTS} <= sample.keys() for sample in samples.values()
     ):
         raise ValueError(f"{scenario}: expected {iterations} complete measurements")
 
@@ -48,11 +61,12 @@ def measurements(result, scenario, warmups, iterations):
             raise ValueError(f"{scenario}: edited source did not compile in iteration {index}")
         times = samples[index]
         rows.append(dict(
-            scenario=scenario, iteration=index, total_ms=times["total execution time"],
-            configuration_ms=configuration, first_task_ms=times["task start"],
+            scenario=scenario, title=title, iteration=index, total_ms=times["total execution time"],
+            configure_build_ms=times[CONFIGURE], configuration_ms=configuration,
+            script_compilation_ms=times[SCRIPTS], first_task_ms=times["task start"],
             task_work_ms=sum(tasks.values()),
             link_ms=tasks.get(":framework:linkDebugFrameworkIosSimulatorArm64", 0),
-            executed=len(tasks),
+            scripts_compiled=times["scripts_compiled"], executed=len(tasks),
             jvm=sum(t.endswith(":compileKotlinJvm") for t in tasks),
             android=sum(t.endswith((":compileAndroidMain", ":compileDebugKotlin")) for t in tasks),
             metadata=sum(t.endswith(":compileCommonMainKotlinMetadata") for t in tasks),
@@ -62,16 +76,31 @@ def measurements(result, scenario, warmups, iterations):
 
 
 def summary(rows):
+    groups = defaultdict(list)
+    for row in rows:
+        groups[row["title"]].append(row)
+
     lines = [
-        "| Scenario | Runs | Total ms | Configuration ms | First task ms | Task work ms | Link ms | Executed | JVM | Android | Metadata | Native |",
-        "|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|",
+        "### Median times in milliseconds",
+        "",
+        "| Scenario | Total | Configure build | Project evaluation | Script compilation | First task | Task work | Link |",
+        "|---|---:|---:|---:|---:|---:|---:|---:|",
     ]
-    for name in sorted({row["scenario"] for row in rows}):
-        group = [row for row in rows if row["scenario"] == name]
-        values = []
-        for key in group[0]:
-            if key not in ("scenario", "iteration"):
-                value = median(row[key] for row in group)
-                values.append(f"{value:.1f}" if key.endswith("_ms") else f"{value:g}")
-        lines.append(f"| {name} | {len(group)} | " + " | ".join(values) + " |")
+    timings = ("total_ms", "configure_build_ms", "configuration_ms", "script_compilation_ms",
+               "first_task_ms", "task_work_ms", "link_ms")
+    for title, group in groups.items():
+        values = [median(row[key] for row in group) for key in timings]
+        lines.append(f"| {title} | " + " | ".join(f"{v:.1f}" for v in values) + " |")
+
+    lines.extend([
+        "",
+        "### Median work per build",
+        "",
+        "| Scenario | Runs | Tasks executed | Scripts compiled | JVM | Android | Metadata | Native |",
+        "|---|---:|---:|---:|---:|---:|---:|---:|",
+    ])
+    counts = ("executed", "scripts_compiled", "jvm", "android", "metadata", "native")
+    for title, group in groups.items():
+        values = [median(row[key] for row in group) for key in counts]
+        lines.append(f"| {title} | {len(group)} | " + " | ".join(f"{v:g}" for v in values) + " |")
     return "\n".join(lines) + "\n"

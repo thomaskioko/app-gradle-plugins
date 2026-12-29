@@ -1,4 +1,5 @@
 """Create independent consumers in a disposable directory next to the publication."""
+import json
 import shutil
 import tomllib
 from pathlib import Path
@@ -6,6 +7,9 @@ from pathlib import Path
 FEATURES = ("one", "two", "three", "four", "five", "six")
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
+SCENARIOS = json.loads((HERE / "groups.json").read_text())
+GROUPS = SCENARIOS["scenario-groups"]
+TITLES = SCENARIOS["setup-parameters"]["titles"]
 PLUGIN = "io.github.thomaskioko.gradle.plugins"
 
 
