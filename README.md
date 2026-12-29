@@ -54,6 +54,8 @@ system can't enforce.
 ./deploy_website.sh --local # read the site while editing it
 ```
 
+[Build benchmarks](benchmarks/README.md) measure clean Android and iOS builds and Kotlin edits in standalone projects.
+
 Releasing is documented in [RELEASING.md](RELEASING.md).
 
 ## License

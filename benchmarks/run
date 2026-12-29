@@ -1,0 +1,119 @@
+#!/usr/bin/env python3
+"""Measure standalone builds of the current checkout."""
+import argparse
+import csv
+import hashlib
+import platform
+import shutil
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+from zipfile import ZipFile
+
+sys.dont_write_bytecode = True
+
+from fixture import HERE, ROOT, create
+from report import measurements, summary
+from verify import framework_files, verify_apk
+
+
+VERSION = "0.26.0"
+SHA256 = "c573cdaffac8ecfa60cdd0624274511f46cbdde77fbba39ce35eae0fae7c9877"
+
+
+def profiler(base):
+    # Install the same binary locally and on CI without changing the system PATH.
+    name = f"gradle-profiler-{VERSION}"
+    executable = base / name / "bin/gradle-profiler"
+    if not executable.exists():
+        url = f"https://github.com/gradle/gradle-profiler/releases/download/v{VERSION}/{name}.zip"
+        with tempfile.TemporaryDirectory(dir=base) as directory:
+            archive = Path(directory) / "profiler.zip"
+            subprocess.run(["curl", "-fsSL", "--retry", "3", "-o", archive, url], check=True)
+            with archive.open("rb") as stream:
+                if hashlib.file_digest(stream, "sha256").hexdigest() != SHA256:
+                    raise ValueError("Gradle Profiler checksum mismatch")
+            with ZipFile(archive) as distribution:
+                distribution.extractall(directory)
+            (Path(directory) / name / "bin/gradle-profiler").chmod(0o755)
+            (Path(directory) / name).rename(base / name)
+    return executable
+
+
+def positive(value):
+    if int(value) < 1:
+        raise argparse.ArgumentTypeError("expected a positive count")
+    return int(value)
+
+
+def profile(work, output, scenario, args):
+    project = work / scenario
+    create(project, scenario)
+    result = output / scenario
+    subprocess.run([
+        profiler(output.parent), "--benchmark", "--csv-format", "long", "--measure-config-time",
+        "--project-dir", project, "--scenario-file", HERE / "builds.scenarios",
+        "--gradle-user-home", ROOT / "build/benchmarks/gradle-home",
+        "--warmups", str(args.warmups), "--iterations", str(args.iterations),
+        "--output-dir", result, scenario,
+    ], check=True)
+    shutil.copyfile(project / "tasks.tsv", result / "tasks.tsv")
+    return measurements(result, scenario, args.warmups, args.iterations)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("platform", choices=["android", "ios", "all"])
+    parser.add_argument("--warmups", type=positive, default=2)
+    parser.add_argument("--iterations", type=positive, default=5)
+    args = parser.parse_args()
+    if args.platform != "android" and (sys.platform != "darwin" or platform.machine() != "arm64"):
+        parser.error("The iOS scenarios need Apple silicon and Xcode. Use 'android' on this host.")
+    base = ROOT / "build/benchmarks"
+    base.mkdir(parents=True, exist_ok=True)
+    output = Path(tempfile.mkdtemp(prefix="results-", dir=base))
+    print(f"Results: {output}", flush=True)
+    revision = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True, cwd=ROOT).strip()
+    if subprocess.check_output(["git", "status", "--porcelain"], cwd=ROOT):
+        revision += " (dirty)"
+    rows = []
+    with tempfile.TemporaryDirectory(dir=base) as directory:
+        work = Path(directory)
+        subprocess.run([
+            ROOT / "gradlew", "publishLocal", "--no-configuration-cache", "--no-scan", "--max-workers=2",
+            f"-Dmaven.repo.local={work / 'repository'}", "-PVERSION_NAME=0.0.0-benchmark-SNAPSHOT",
+        ], cwd=ROOT, check=True)
+        if args.platform in ("android", "all"):
+            rows.extend(profile(work, output, "apk", args))
+            verify_apk(work / "apk/app/build/outputs/apk/debug/app-debug.apk")
+
+        if args.platform in ("ios", "all"):
+            reference = None
+            for name in ("ios-shared", "ios-simulator", "ios-body"):
+                samples = profile(work, output, name, args)
+                target = "iosSimulatorArm64" if name == "ios-simulator" else "metadata"
+                files = framework_files(work / name, target)
+                if reference is not None and files != reference:
+                    raise ValueError(f"{name}: generated bindings or framework exports changed")
+                reference = files
+                rows.extend(samples)
+
+    with (output / "runs.csv").open("w", newline="") as stream:
+        writer = csv.DictWriter(stream, fieldnames=rows[0].keys())
+        writer.writeheader()
+        writer.writerows(rows)
+    report = (
+        f"## {args.platform} build benchmarks\n\n"
+        f"Revision `{revision}` on {platform.system()} {platform.machine()} with Gradle Profiler {VERSION}. "
+        f"Median of {args.iterations} builds after {args.warmups} warmups. Both Gradle caches off.\n\n"
+        + summary(rows)
+        + "\nTask work sums task durations and includes parallel work. First task includes startup and configuration.\n"
+    )
+    (output / "summary.md").write_text(report)
+    print(report)
+    print(f"Results: {output}")
+
+
+if __name__ == "__main__":
+    main()
