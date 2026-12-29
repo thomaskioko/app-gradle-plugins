@@ -136,17 +136,17 @@ class AppPluginFunctionalTest {
     }
 
     @Test
-    fun `should compile against the minor sdk version given a catalog with a minor version`() {
+    fun `should select the minor sdk version given a catalog with a minor version`() {
         val output = printCompileSdk("36.1")
 
-        assertTrue(output, output.contains("compileSdk=36 minor=1"))
+        assertTrue(output, output.lines().contains("compileSdk=36 minor=1"))
     }
 
     @Test
-    fun `should compile against the major sdk version given a catalog with no minor version`() {
+    fun `should select the major sdk version given a catalog with no minor version`() {
         val output = printCompileSdk("36")
 
-        assertTrue(output, output.contains("compileSdk=36 minor=null"))
+        assertTrue(output, output.lines().contains("compileSdk=36 minor=null"))
     }
 
     private fun printCompileSdk(version: String): String {
