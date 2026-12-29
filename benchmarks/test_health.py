@@ -45,7 +45,7 @@ class HealthTest(unittest.TestCase):
             dict(entry, event="pull_request"), dict(entry, durationSeconds=None),
         ]}]
         self.assertEqual([dict(id=12, attempt=1, commit="abc", date=entry["startedAt"],
-                               total_ms=82000, queue_ms=None)], ci_jobs(jobs)["Build"])
+                               total_ms=82000, queue_ms=None)], ci_jobs(jobs, "2026-11-12")["Build"])
 
     def test_should_keep_the_live_site_given_a_missing_triggering_run(self):
         with self.assertRaisesRegex(ValueError, "run 19"):
@@ -53,3 +53,16 @@ class HealthTest(unittest.TestCase):
         self.assertEqual([], snapshot("2026-12-29", [], [], None)["runs"])
         data = snapshot("2026-12-29", [{"id": 19}], [], "19")
         self.assertEqual([{"id": 19}], data["runs"])
+
+    def test_should_export_only_the_last_30_utc_dates_in_start_order(self):
+        entry = dict(runId=12, attempt=1, headSha="abc", headBranch="main", event="push",
+                     conclusion="success", durationSeconds=82, queuedSeconds=0)
+        jobs = [{"name": "Build", "attempts": [
+            dict(entry, startedAt="2026-12-29T03:00:00Z"),
+            dict(entry, startedAt="2026-12-30T00:00:00Z"),
+            dict(entry, startedAt="2026-11-29T23:59:59Z"),
+            dict(entry, startedAt="2026-11-30T00:00:00Z"),
+        ]}]
+        report = snapshot("2026-12-29", [], jobs, None)
+        self.assertEqual(["2026-11-30T00:00:00Z", "2026-12-29T03:00:00Z"],
+                         [row["date"] for row in report["jobs"]["Build"]])

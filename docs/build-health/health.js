@@ -86,11 +86,16 @@
       };
       cards.append(button);
     }
-    get("metric").replaceChildren(...Object.entries(metrics[view]).map(([id, label]) => new Option(label, id)));
+    const metric = get("metric");
+    const previousMetric = metric.value;
+    metric.replaceChildren(...Object.entries(metrics[view]).map(([id, label]) => new Option(label, id)));
+    if (Object.hasOwn(metrics[view], previousMetric)) metric.value = previousMetric;
     const scope = get("scope");
+    const previousRun = scope.value;
     scope.hidden = ci || runs.length < 2;
     scope.replaceChildren(new Option("Run history", ""), ...runs.toReversed().map(r =>
       new Option(stamp(r.date) + " UTC", String(r.id))));
+    if (!ci && runs.some(r => String(r.id) === previousRun)) scope.value = previousRun;
     scope.onchange = () => selectSeries(series[key]);
     selectSeries(series[key]);
   }

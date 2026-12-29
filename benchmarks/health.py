@@ -4,7 +4,7 @@ import json
 import os
 import subprocess
 import tempfile
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 from math import isfinite
 from pathlib import Path
 
@@ -39,7 +39,13 @@ def benchmark_run(root):
     return samples
 
 
-def ci_jobs(jobs):
+def first_day(as_of):
+    # Both endpoints are included in a 30-day window.
+    return (date.fromisoformat(as_of) - timedelta(days=29)).isoformat()
+
+
+def ci_jobs(jobs, as_of):
+    since = first_day(as_of)
     result = {}
     for job in jobs:
         entries = []
@@ -47,13 +53,15 @@ def ci_jobs(jobs):
             if (item["event"] != "push" or item["headBranch"] != "main"
                     or item["conclusion"] != "success" or item["durationSeconds"] is None):
                 continue
+            if not item["startedAt"] or not since <= item["startedAt"][:10] <= as_of:
+                continue
             queue = item["queuedSeconds"]
             entries.append(dict(
                 id=item["runId"], attempt=item["attempt"], commit=item["headSha"], date=item["startedAt"],
                 total_ms=item["durationSeconds"] * 1000, queue_ms=None if queue is None else queue * 1000,
             ))
         if entries:
-            result[job["name"]] = entries
+            result[job["name"]] = sorted(entries, key=lambda entry: entry["date"])
     return result
 
 
@@ -83,12 +91,12 @@ def benchmarks(since):
 def snapshot(as_of, runs, jobs, required_run):
     if required_run and not any(str(run["id"]) == required_run for run in runs):
         raise ValueError(f"Missing benchmark run {required_run}. Keep the previous deployment.")
-    return dict(asOf=as_of, runs=runs, jobs=ci_jobs(jobs))
+    return dict(asOf=as_of, runs=runs, jobs=ci_jobs(jobs, as_of))
 
 
 if __name__ == "__main__":
-    today = datetime.now(timezone.utc).date()
+    today = datetime.now(timezone.utc).date().isoformat()
     ci = json.loads((ROOT / "build/metrics-site/data/ci.json").read_text())
-    runs = list(benchmarks(today - timedelta(days=29)))
-    data = snapshot(str(today), runs, ci["jobs"], os.getenv("BENCHMARK_RUN_ID"))
+    runs = list(benchmarks(first_day(today)))
+    data = snapshot(today, runs, ci["jobs"], os.getenv("BENCHMARK_RUN_ID"))
     (ROOT / "site/build-health/data.json").write_text(json.dumps(data, allow_nan=False))
