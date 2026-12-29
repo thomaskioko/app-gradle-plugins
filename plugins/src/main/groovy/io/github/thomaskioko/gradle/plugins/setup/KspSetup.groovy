@@ -19,8 +19,10 @@ import com.google.devtools.ksp.gradle.KspExtension
 import org.gradle.api.Project
 import org.gradle.api.Task
 import org.gradle.api.file.Directory
+import org.gradle.api.file.FileTreeElement
 import org.gradle.api.plugins.AppliedPlugin
 import org.gradle.api.provider.Provider
+import org.gradle.api.specs.Spec
 import org.gradle.process.CommandLineArgumentProvider
 import org.jetbrains.kotlin.gradle.dsl.KotlinMultiplatformExtension
 import org.jetbrains.kotlin.gradle.plugin.KotlinSourceSet
@@ -77,8 +79,8 @@ final class KspSetup {
      * Wires {@code kspCommonMainKotlinMetadata} output into the {@code commonMain} source set and
      * orders every downstream task after it.
      *
-     * <p>Adds {@code build/generated/ksp/metadata/commonMain/kotlin} as a {@code commonMain} Kotlin
-     * source directory so the IDE indexes generated symbols alongside hand-written
+     * <p>Adds {@code build/generated/ksp/metadata/commonMain/kotlin} as a generated
+     * {@code commonMain} source directory so the IDE indexes generated symbols alongside hand-written
      * {@code commonMain} code. Configures every Kotlin compilation task and per-target {@code ksp*}
      * task (except the metadata task itself) to depend on {@code kspCommonMainKotlinMetadata} so
      * Gradle never reads the generated output before it is produced.</p>
@@ -90,7 +92,12 @@ final class KspSetup {
 
         project.extensions.configure(KotlinMultiplatformExtension, (KotlinMultiplatformExtension kotlin) -> {
             kotlin.sourceSets.named('commonMain', (KotlinSourceSet sourceSet) -> {
+                // Target KSP tasks read kotlin.srcDirs, but metadata KSP reads kotlin.files.
+                // Keep the root for downstream processors and compile its files as generated sources.
                 sourceSet.kotlin.srcDir(metadataDir)
+                Spec<FileTreeElement> generated = (FileTreeElement entry) -> entry.file.toPath().startsWith(metadataDir.get().asFile.toPath())
+                sourceSet.kotlin.exclude(generated)
+                sourceSet.generatedKotlin.srcDir(metadataDir)
             })
         })
 

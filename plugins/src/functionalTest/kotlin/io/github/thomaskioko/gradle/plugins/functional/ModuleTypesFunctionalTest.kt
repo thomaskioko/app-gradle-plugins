@@ -387,6 +387,38 @@ class ModuleTypesFunctionalTest {
     }
 
     @Test
+    fun `should keep generated bindings out of the metadata processor inputs given a previous build`() {
+        val project = presenterApp(
+            """
+            dependencies { add("kspJvm", "com.example.fixture:other-processor:1.0") }
+            tasks.register("checkMetadataInputs") {
+                val processor = tasks.named<com.google.devtools.ksp.gradle.KspAATask>("kspCommonMainKotlinMetadata").get()
+                val inputs = processor.kspConfig.commonSourceRoots.files.map { it.name }
+                val common = kotlin.sourceSets.getByName("commonMain")
+                val binding = layout.buildDirectory.file("generated/ksp/metadata/commonMain/kotlin/Binding.kt").get().asFile
+                val visible = binding in common.kotlin.files || binding in common.generatedKotlin.files
+                val jvm = tasks.named<com.google.devtools.ksp.gradle.KspAATask>("kspKotlinJvm").get()
+                val downstream = binding in jvm.kspConfig.sourceRoots.files && binding in jvm.kspConfig.javaSourceRoots.files
+                doLast { println("Metadata inputs: " + inputs + " binding visible=" + visible + " downstream=" + downstream) }
+            }
+            """.trimIndent(),
+        )
+        val presenter = File(project.rootDir, "features/x/presenter")
+        listOf(
+            "src/commonMain/kotlin/Shared.kt",
+            "build/generated/ksp/metadata/commonMain/kotlin/Binding.kt",
+        ).forEach { path ->
+            val file = File(presenter, path)
+            file.parentFile.mkdirs()
+            file.writeText("class ${file.nameWithoutExtension}")
+        }
+
+        val build = project.runner("$PRESENTER:checkMetadataInputs", ENABLE_IOS).build()
+
+        assertTrue(build.output, build.output.contains("Metadata inputs: [Shared.kt] binding visible=true downstream=true"))
+    }
+
+    @Test
     fun `should only read common sources given simulator navigation generation`() {
         val project = simulatorApp(
             """
