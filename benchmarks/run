@@ -103,10 +103,11 @@ def main():
         writer = csv.DictWriter(stream, fieldnames=rows[0].keys())
         writer.writeheader()
         writer.writerows(rows)
+    label = {"android": "Android", "ios": "iOS", "all": "Android and iOS"}[args.platform]
     report = (
-        f"## {args.platform} build benchmarks\n\n"
+        f"## {label} build benchmarks\n\n"
         f"Revision `{revision}` on {platform.system()} {platform.machine()} with Gradle Profiler {VERSION}. "
-        f"Median of {args.iterations} builds after {args.warmups} warmups. Both Gradle caches off.\n\n"
+        f"Medians below. Warmups per scenario = {args.warmups}. Build and configuration caches off.\n\n"
         + summary(rows)
         + "\nTask work sums task durations and includes parallel work. First task includes startup and configuration.\n"
     )

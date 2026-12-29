@@ -1,7 +1,8 @@
 import tempfile
-from zipfile import ZipFile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
+from zipfile import ZipFile
 
 from fixture import create
 from verify import verify_apk, framework_files
@@ -65,6 +66,22 @@ class ReportTest(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "apk.*duration"):
                 measurements(result, "apk", 0, 1)
 
+    def test_should_reject_invalid_configuration_and_task_durations(self):
+        with tempfile.TemporaryDirectory() as directory:
+            result = Path(directory)
+            (result / "benchmark.csv").write_text(
+                "Scenario,Phase,Iteration,Sample,Duration\n"
+                "apk,MEASURE,1,total execution time,3000\n"
+                "apk,MEASURE,1,task start,400\n"
+            )
+            for config, package in (("NaN", 50), (-1, 50), (250, -1)):
+                with self.subTest(config=config, package=package):
+                    (result / "tasks.tsv").write_text(
+                        f"configuration\t{config}\n:app:packageDebug\tEXECUTED\t{package}\n"
+                    )
+                    with self.assertRaisesRegex(ValueError, "apk.*duration"):
+                        measurements(result, "apk", 0, 1)
+
     def test_should_reject_an_unchanged_native_build_given_a_body_edit(self):
         with tempfile.TemporaryDirectory() as directory:
             result = Path(directory)
@@ -83,20 +100,26 @@ class ReportTest(unittest.TestCase):
 
 
 class ConsumerTest(unittest.TestCase):
-    def test_should_reject_an_apk_that_omits_a_feature(self):
+    @patch("subprocess.check_output")
+    def test_should_reject_an_apk_that_only_references_a_feature(self, analyze):
         with tempfile.TemporaryDirectory() as directory:
             apk = Path(directory) / "sample.apk"
             with ZipFile(apk, "w") as output:
-                output.writestr("classes.dex", "Lexample/demo/ProbeKt;Lsample/SharedKt;")
+                names = ["example.demo.ProbeKt", "sample.SharedKt", *(f"sample.Feature{i}Kt" for i in range(1, 9))]
+                output.writestr("classes.dex", "".join("L" + n.replace(".", "/") + ";" for n in names))
+            analyze.return_value = "\n".join(f"C d 1\t1\t100\t{n}" for n in names if n != "sample.Feature1Kt")
+            analyze.return_value += "\nC r 1\t1\t100\tsample.Feature1Kt"
             with self.assertRaisesRegex(ValueError, "Feature1Kt"):
                 verify_apk(apk)
+            analyze.return_value += "\nC d 1\t1\t100\tsample.Feature1Kt"
+            verify_apk(apk)
 
     def test_should_reject_a_framework_without_the_generated_bindings(self):
         with tempfile.TemporaryDirectory() as directory:
             with self.assertRaisesRegex(ValueError, "bindings"):
                 framework_files(Path(directory), "metadata")
 
-    def test_should_edit_only_the_fixture_given_a_native_body_scenario(self):
+    def test_should_create_a_private_six_presenter_fixture_given_a_native_body_scenario(self):
         with tempfile.TemporaryDirectory() as directory:
             project = Path(directory) / "ios-body"
             create(project, "ios-body")

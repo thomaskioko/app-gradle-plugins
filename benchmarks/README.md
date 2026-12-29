@@ -4,7 +4,7 @@ Measure a change to the plugins from this checkout. The runner publishes a tempo
 
 ## Run locally
 
-Use Python 3.11 or newer, JDK 21, curl and Android SDK platform 35. Set `JAVA_HOME` and `ANDROID_HOME`. The multiplatform modules need the Android SDK even for iOS. The iOS scenarios also require Apple silicon and Xcode with its iOS SDK. They link simulator frameworks without booting a simulator.
+Use Python 3.11 or newer, JDK 21, curl, Android SDK platform 35 and the Android SDK command-line tools. Set `JAVA_HOME` and `ANDROID_HOME`. The multiplatform modules need the Android SDK even for iOS. The iOS scenarios also require Apple silicon and Xcode with its iOS SDK. They link simulator frameworks without booting a simulator.
 
 From the repository root, choose a command.
 
@@ -25,7 +25,7 @@ The first run downloads Gradle Profiler, verifies its SHA-256 and prepares a sep
 
 [The scenarios](builds.scenarios) run two warmups and five measured builds by default. Gradle Profiler runs cleanup tasks outside the timed interval. The fixtures disable the build cache, configuration cache and [file system watching](https://docs.gradle.org/current/userguide/file_system_watching.html) so Gradle reads the changed sources on every build. Each scenario starts with its own project and uses two Gradle workers. The body edit keeps the public signature and previous outputs so the native compilation count shows the effect on downstream modules.
 
-Every measured Android build must package the APK. Before writing the summary, the runner checks the final APK for the expected class descriptors. For iOS it compares the generated bindings, Objective-C header and module map byte for byte. The processor expects specific navigation types, so the fixture declares minimal versions of those types locally. Every measured iOS build must link and every measured edit must recompile the changed module.
+Every measured Android build must package the APK. Before writing the summary, the runner uses [APK Analyzer](https://developer.android.com/tools/apkanalyzer) to verify that the final APK defines all ten expected classes. For iOS it compares the generated bindings, Objective-C header and module map byte for byte. The processor expects specific navigation types, so the fixture declares minimal versions of those types locally. Every measured iOS build must link and every measured edit must recompile the changed module.
 
 ## Read a report
 

@@ -6,6 +6,12 @@ from statistics import median
 
 
 def measurements(result, scenario, warmups, iterations):
+    def duration(value):
+        number = float(value)
+        if not isfinite(number) or number < 0:
+            raise ValueError(f"{scenario}: invalid duration")
+        return number
+
     samples = defaultdict(dict)
     with (result / "benchmark.csv").open(newline="") as stream:
         for row in csv.DictReader(stream):
@@ -13,10 +19,7 @@ def measurements(result, scenario, warmups, iterations):
                 sample = samples[int(row["Iteration"])]
                 if row["Sample"] in sample:
                     raise ValueError(f"{scenario}: duplicate measurements")
-                duration = float(row["Duration"])
-                if not isfinite(duration) or duration < 0:
-                    raise ValueError(f"{scenario}: invalid duration")
-                sample[row["Sample"]] = duration
+                sample[row["Sample"]] = duration(row["Duration"])
 
     if set(samples) != set(range(1, iterations + 1)) or any(
         not {"total execution time", "task start"} <= sample.keys() for sample in samples.values()
@@ -27,9 +30,11 @@ def measurements(result, scenario, warmups, iterations):
     for line in (result / "tasks.tsv").read_text().splitlines():
         task, *fields = line.split("\t")
         if task == "configuration":
-            builds.append((float(fields[0]), {}))
-        elif fields[0] == "EXECUTED":
-            builds[-1][1][task] = int(fields[1])
+            builds.append((duration(fields[0]), {}))
+        else:
+            elapsed = duration(fields[1])
+            if fields[0] == "EXECUTED":
+                builds[-1][1][task] = int(elapsed)
 
     if len(builds) != warmups + iterations:
         raise ValueError(f"{scenario}: task log has {len(builds)} builds, expected {warmups + iterations}")

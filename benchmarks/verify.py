@@ -1,15 +1,20 @@
 """Check the actual outputs before accepting any timing samples."""
-from zipfile import ZipFile
+import os
+import shutil
+import subprocess
+from pathlib import Path
 
 from fixture import FEATURES
 
 
 def verify_apk(path):
-    with ZipFile(path) as apk:
-        dex = b"".join(apk.read(n) for n in apk.namelist() if n.endswith(".dex"))
-        for name in ["example/demo/ProbeKt", "sample/SharedKt", *(f"sample/Feature{i}Kt" for i in range(1, 9))]:
-            if f"L{name};".encode() not in dex:
-                raise ValueError(f"APK is missing {name}")
+    tool = shutil.which("apkanalyzer") or Path(os.getenv("ANDROID_HOME", "")) / "cmdline-tools/latest/bin/apkanalyzer"
+    listing = subprocess.check_output([tool, "dex", "packages", "--defined-only", path], text=True)
+    # A reference in ProbeKt can survive even if the feature class itself is missing.
+    defined = {fields[-1] for line in listing.splitlines() if (fields := line.split())[:2] == ["C", "d"]}
+    expected = {"example.demo.ProbeKt", "sample.SharedKt", *(f"sample.Feature{i}Kt" for i in range(1, 9))}
+    if missing := expected - defined:
+        raise ValueError(f"APK is missing {', '.join(sorted(missing))}")
 
 
 def framework_files(project, target):
