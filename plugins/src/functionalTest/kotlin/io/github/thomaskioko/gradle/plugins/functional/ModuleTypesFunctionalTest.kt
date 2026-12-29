@@ -374,6 +374,123 @@ class ModuleTypesFunctionalTest {
     }
 
     @Test
+    fun `should generate simulator bindings given a standalone debug framework opt-in`() {
+        val project = simulatorApp()
+        val arguments = arrayOf(SIMULATOR_LINK, ENABLE_IOS, SIMULATOR_CODEGEN, "--configuration-cache")
+
+        val first = project.runner(*arguments).build()
+        val second = project.runner(*arguments).build()
+
+        assertTrue(second.output, second.output.contains("Reusing configuration cache."))
+        assertTrue(first.output, declared(first).contains("kspIosSimulatorArm64$CODEGEN_PROCESSOR"))
+        assertFalse(declared(first).contains("kspCommonMainMetadata$CODEGEN_PROCESSOR"))
+    }
+
+    @Test
+    fun `should only read common sources given simulator navigation generation`() {
+        val project = simulatorApp(
+            """
+            scaffold { useCodegen() }
+            tasks.configureEach { if (name == "declaredDependencies") dependsOn("checkSimulatorInputs") }
+            tasks.register("checkSimulatorInputs") {
+                val processor = tasks.named<com.google.devtools.ksp.gradle.KspAATask>("kspKotlinIosSimulatorArm64").get()
+                val inputs = processor.kspConfig.sourceRoots.files.map { it.name }
+                val platform = kotlin.sourceSets.getByName("iosSimulatorArm64Main")
+                val common = kotlin.sourceSets.getByName("commonMain")
+                val binding = layout.buildDirectory.file("generated/ksp/iosSimulatorArm64/iosSimulatorArm64Main/kotlin/Binding.kt").get().asFile
+                val shared = binding in common.kotlin.files
+                val duplicated = binding in platform.kotlin.files || binding in platform.generatedKotlin.files
+                doLast { println("Inputs: " + inputs + " shared=" + shared + " duplicate=" + duplicated) }
+            }
+            """.trimIndent(),
+        )
+        val presenter = File(project.rootDir, "features/x/presenter")
+        listOf(
+            "src/commonMain/kotlin/Shared.kt",
+            "src/iosMain/kotlin/Apple.kt",
+            "src/iosSimulatorArm64Main/kotlin/Simulator.kt",
+            "build/generated/ksp/iosSimulatorArm64/iosSimulatorArm64Main/kotlin/Binding.kt",
+        ).forEach { path ->
+            val file = File(presenter, path)
+            file.parentFile.mkdirs()
+            file.writeText("class ${file.nameWithoutExtension}")
+        }
+
+        val result = project.runner(SIMULATOR_LINK, ENABLE_IOS, SIMULATOR_CODEGEN).build()
+
+        assertTrue(result.output, result.output.contains("Inputs: [Shared.kt] shared=true duplicate=false"))
+    }
+
+    @Test
+    fun `should select simulator bindings only for an ARM64 debug simulator in Xcode`() {
+        val project = simulatorApp()
+        val debug = mapOf(
+            "PLATFORM_NAME" to "iphonesimulator",
+            "ARCHS" to "arm64",
+            "CONFIGURATION" to "Debug",
+            "IS_MACCATALYST" to "NO",
+            "KOTLIN_FRAMEWORK_BUILD_TYPE" to null,
+        )
+        val args = arrayOf(":app:embedAndSignAppleFrameworkForXcode", ENABLE_IOS, SIMULATOR_CODEGEN, "--configuration-cache")
+
+        val simulator = project.runnerWithEnvironment(debug, *args).build()
+        assertTrue(simulator.output, declared(simulator).contains("kspIosSimulatorArm64$CODEGEN_PROCESSOR"))
+        listOf(
+            "PLATFORM_NAME" to "iphoneos",
+            "ARCHS" to "arm64 x86_64",
+            "CONFIGURATION" to "Release",
+            "PLATFORM_NAME" to null,
+            "IS_MACCATALYST" to "YES",
+        ).forEach { change ->
+            val fallback = project.runnerWithEnvironment(debug + change, *args).build()
+            assertTrue(fallback.output, declared(fallback).contains("kspCommonMainMetadata$CODEGEN_PROCESSOR"))
+            assertFalse(declared(fallback).contains("kspIosSimulatorArm64$CODEGEN_PROCESSOR"))
+        }
+    }
+
+    @Test
+    fun `should keep shared bindings outside the simulator opt-in`() {
+        val project = simulatorApp()
+
+        listOf(
+            arrayOf(SIMULATOR_LINK, ENABLE_IOS),
+            arrayOf(SIMULATOR_LINK, SIMULATOR_CODEGEN, "-Papp.enableIos=false"),
+            arrayOf(SIMULATOR_LINK, ENABLE_IOS, SIMULATOR_CODEGEN, "help"),
+            arrayOf(SIMULATOR_LINK, ENABLE_IOS, SIMULATOR_CODEGEN, "-Didea.sync.active=true"),
+            arrayOf(":app:linkReleaseFrameworkIosSimulatorArm64", ENABLE_IOS, SIMULATOR_CODEGEN),
+            arrayOf(":app:linkDebugFrameworkIosArm64", ENABLE_IOS, SIMULATOR_CODEGEN),
+        ).forEach { args ->
+            val result = project.runner(*args).build()
+            assertTrue(result.output, declared(result).contains("kspCommonMainMetadata$CODEGEN_PROCESSOR"))
+            assertFalse(declared(result).contains("kspIosSimulatorArm64$CODEGEN_PROCESSOR"))
+        }
+    }
+
+    @Test
+    fun `should keep shared bindings given another simulator or metadata processor`() {
+        val project = simulatorApp(
+            """
+            val processorConfiguration = providers.gradleProperty("extraProcessor").get()
+            afterEvaluate { dependencies.add(processorConfiguration, "com.example.fixture:other-processor:1.0") }
+            """.trimIndent(),
+        )
+
+        listOf("kspIosSimulatorArm64", "kspCommonMainMetadata", "ksp").forEach { extra ->
+            val result = project.runner(
+                SIMULATOR_LINK,
+                ENABLE_IOS,
+                SIMULATOR_CODEGEN,
+                "-PextraProcessor=$extra",
+                "-Pksp.allow.all.target.configuration=${extra == "ksp"}",
+            ).build()
+            val dependencies = declared(result)
+            assertTrue(result.output, dependencies.contains("kspCommonMainMetadata$CODEGEN_PROCESSOR"))
+            assertTrue(result.output, dependencies.contains("$extra:com.example.fixture:other-processor"))
+            assertFalse(dependencies.contains("kspIosSimulatorArm64$CODEGEN_PROCESSOR"))
+        }
+    }
+
+    @Test
     fun `should share JVM bindings given an explicit Linux test request`() {
         val project = presenterApp()
         val binding = File(project.rootDir, "features/x/presenter/build/generated/ksp/jvm/jvmMain/kotlin/Binding.kt")
@@ -996,6 +1113,19 @@ class ModuleTypesFunctionalTest {
         assertTrue("Expected a reused cache, got:\n${second.output}", second.output.contains("Reusing configuration cache."))
     }
 
+    private fun simulatorApp(body: String = ""): FixtureProject {
+        val project = presenterApp(body)
+        File(project.rootDir, "app/build.gradle.kts").writeText(
+            """
+            tasks.register("linkDebugFrameworkIosSimulatorArm64") { dependsOn("$PRESENTER_TASK") }
+            tasks.register("linkReleaseFrameworkIosSimulatorArm64") { dependsOn("$PRESENTER_TASK") }
+            tasks.register("linkDebugFrameworkIosArm64") { dependsOn("$PRESENTER_TASK") }
+            tasks.register("embedAndSignAppleFrameworkForXcode") { dependsOn("$PRESENTER_TASK") }
+            """.trimIndent(),
+        )
+        return project
+    }
+
     private fun presenterApp(body: String = ""): FixtureProject {
         val project = fixture(
             presenterBuildFile = presenterBuildFile(
@@ -1112,6 +1242,9 @@ class ModuleTypesFunctionalTest {
         const val SERIALIZATION_CORE = ":org.jetbrains.kotlinx:kotlinx-serialization-core"
         const val METRO_RUNTIME = ":dev.zacsweers.metro:runtime"
         const val CODEGEN_ANNOTATIONS = ":com.example.codegen:annotations"
+        const val SIMULATOR_LINK = ":app:linkDebugFrameworkIosSimulatorArm64"
+        const val ENABLE_IOS = "-Papp.enableIos=true"
+        const val SIMULATOR_CODEGEN = "-Papp.iosSimulatorCodegen=true"
         const val LINUX_CODEGEN = "-Papp.linuxTestJvmCodegen=true"
         const val CODEGEN_PROCESSOR = ":com.example.codegen:processor"
         const val UI = ":features:home:ui"
@@ -1126,7 +1259,7 @@ class ModuleTypesFunctionalTest {
         const val BAR_IMPLEMENTATION = ":data:bar:implementation"
         const val BAR_TESTING = ":data:bar:testing"
         val KMP_CONFIGURATIONS = listOf("commonMainApi", "commonMainImplementation", "commonTestImplementation")
-        val PRESENTER_CONFIGURATIONS = KMP_CONFIGURATIONS + listOf("kspCommonMainMetadata", "kspAndroid", "kspJvm", "ksp")
+        val PRESENTER_CONFIGURATIONS = KMP_CONFIGURATIONS + listOf("kspCommonMainMetadata", "kspAndroid", "kspJvm", "kspIosSimulatorArm64", "ksp")
         val UI_CONFIGURATIONS = listOf("api", "implementation", "testImplementation", "testRuntimeOnly", "ksp")
         val NAV_SETUP = listOf("commonMainImplementation$SERIALIZATION_CORE")
         val PRESENTER_SETUP = listOf(

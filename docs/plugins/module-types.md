@@ -63,12 +63,29 @@ a single target. Request one task at a time.
 This skips Kotlin metadata work for navigation in the requested presenter and the presenters
 it depends on. The plugin makes the generated bindings available to shared code in `commonMain`.
 
-IDE sync, iOS builds, aggregate tasks such as `jvmTest` and commands that request multiple tasks
-use the shared processor. A presenter that declares another processor in `kspJvm` or `ksp` also
+IDE sync, aggregate tasks such as `jvmTest` and commands that request multiple tasks use the
+shared processor. A presenter that declares another processor in `kspJvm` or `ksp` also
 keeps shared navigation generation so its JVM files stay in `jvmMain`.
 
 The module keeps its own `scaffold {}` calls and its own `dependencies {}` block. The plugin
 removes nothing that a module declares.
+
+### Debug simulator frameworks
+
+By default, iOS builds generate navigation bindings from shared metadata. To skip the metadata
+compilations that navigation needs, opt in when linking a single ARM64 simulator debug framework.
+Use the path of your framework module.
+
+```bash
+./gradlew :shared:linkDebugFrameworkIosSimulatorArm64 -Papp.enableIos=true -Papp.iosSimulatorCodegen=true
+```
+
+For `:shared:embedAndSignAppleFrameworkForXcode`, the same flags apply when Xcode sets
+`PLATFORM_NAME=iphonesimulator`, `ARCHS=arm64` and `CONFIGURATION=Debug`. Device, Catalyst,
+release and multi-architecture builds keep shared generation. Request the framework on its own.
+
+The simulator processor reads only `commonMain` sources. A presenter keeps shared navigation
+generation if it has another processor in `kspIosSimulatorArm64`, `kspCommonMainMetadata` or `ksp`.
 
 ### Linux tests
 

@@ -76,31 +76,33 @@ final class CodegenSetup {
             return
         }
 
-        Configuration jvm = project.configurations.getByName('kspJvm')
+        boolean simulator = target == 'iosSimulatorArm64'
+        String suffix = simulator ? 'IosSimulatorArm64' : 'Jvm'
+        Configuration destination = project.configurations.getByName('ksp' + suffix)
         boolean linux = project.gradle.startParameter.taskNames == [BasePlugin.LINUX_TEST]
-        List<Configuration> processors = [jvm, project.configurations.getByName('ksp')]
-        if (linux) {
+        List<Configuration> processors = [destination, project.configurations.getByName('ksp')]
+        if (linux || simulator) {
             // Keep the metadata source directory and task dependencies for any other shared processor.
             processors.add(project.configurations.getByName('kspCommonMainMetadata'))
         }
         if (processors.any((Configuration configuration) -> !configuration.allDependencies.isEmpty())) {
             // The presenter plugin already calls useCodegen(). A module can call it again.
             MinimalExternalModuleDependency existing = processor.get()
-            for (Dependency dependency : jvm.dependencies) {
+            for (Dependency dependency : destination.dependencies) {
                 if (dependency.group == existing.group && dependency.name == existing.name) return
             }
             registerSharedProcessor(project, processor)
             return
         }
 
-        Dependency navigation = project.dependencies.add('kspJvm', processor.get())
-        Property<Boolean> useJvm = project.objects.property(Boolean).convention(true)
-        // A processor added by the build script may generate JVM-only declarations in
+        Dependency navigation = project.dependencies.add(destination.name, processor.get())
+        Property<Boolean> useTarget = project.objects.property(Boolean).convention(true)
+        // A processor added by the build script may generate platform-specific declarations in
         // the same directory. Switch navigation back to shared generation in that case.
         Action<Dependency> otherProcessor = (Dependency dependency) -> {
-            if (useJvm.get() && dependency != navigation) {
-                useJvm.set(false)
-                jvm.dependencies.remove(navigation)
+            if (useTarget.get() && dependency != navigation) {
+                useTarget.set(false)
+                destination.dependencies.remove(navigation)
                 registerSharedProcessor(project, processor)
             }
         }
@@ -108,59 +110,74 @@ final class CodegenSetup {
             configuration.allDependencies.whenObjectAdded(otherProcessor)
         }
 
-        if (linux) {
-            configureLinuxCodegen(project, kotlin, output, useJvm)
+        if (linux || simulator) {
+            configureCommonInputs(project, kotlin, output, useTarget, 'kspKotlin' + suffix)
         }
 
         // Only commonMain can expose the generated graphs to shared code. Kotlin
         // rejects duplicate source ownership, so exclude the directory KSP adds.
-        kotlin.sourceSets.getByName('commonMain').kotlin.srcDir(output.map((Directory dir) -> useJvm.get() ? [dir] : []))
-        kotlin.sourceSets.named('jvmMain', (KotlinSourceSet sourceSet) -> {
-            Spec<FileTreeElement> generated = (FileTreeElement entry) -> useJvm.get() && entry.file.toPath().startsWith(output.get().asFile.toPath())
+        kotlin.sourceSets.getByName('commonMain').kotlin.srcDir(output.map((Directory dir) -> useTarget.get() ? [dir] : []))
+        kotlin.sourceSets.named(target + 'Main', (KotlinSourceSet sourceSet) -> {
+            Spec<FileTreeElement> generated = (FileTreeElement entry) -> useTarget.get() && entry.file.toPath().startsWith(output.get().asFile.toPath())
             sourceSet.generatedKotlin.exclude(generated)
             sourceSet.kotlin.exclude(generated)
         })
     }
 
-    private static void configureLinuxCodegen(
+    private static void configureCommonInputs(
         Project project,
         KotlinMultiplatformExtension kotlin,
         Provider<Directory> output,
-        Provider<Boolean> useJvm
+        Provider<Boolean> useTarget,
+        String processorTask
     ) {
         // Wait for the module to declare its other processors and for KSP to add its source roots.
         project.afterEvaluate((Project evaluated) -> {
-            if (!useJvm.get()) return
+            if (!useTarget.get()) return
 
-            // Android also compiles the bindings. Keep JVM-only declarations and KSP's own
-            // output out of the processor inputs without changing the other KSP tasks.
+            // The bindings belong to commonMain. Ignore platform declarations and KSP's own output.
             FileCollection shared = kotlin.sourceSets.getByName('commonMain').kotlin.filter(
                 (File file) -> !file.toPath().startsWith(output.get().asFile.toPath())
             )
             evaluated.tasks.withType(KspAATask).configureEach((KspAATask task) -> {
-                if (task.name == 'kspKotlinJvm') {
-                    restrictNavigationInputs(task.kspConfig.sourceRoots, shared, useJvm)
-                    restrictNavigationInputs(task.kspConfig.javaSourceRoots, shared, useJvm)
+                if (task.name == processorTask) {
+                    restrictNavigationInputs(task.kspConfig.sourceRoots, shared, useTarget)
+                    restrictNavigationInputs(task.kspConfig.javaSourceRoots, shared, useTarget)
                 }
             })
+            // Only the Linux job also consumes the generated bindings on Android.
+            if (processorTask != 'kspKotlinJvm') return
             evaluated.tasks.configureEach((Task task) -> {
                 if (task.name in ['kspAndroidMain', 'compileAndroidMain']) {
-                    task.dependsOn(useJvm.map((Boolean enabled) -> enabled ? ['kspKotlinJvm'] : []))
+                    task.dependsOn(useTarget.map((Boolean enabled) -> enabled ? ['kspKotlinJvm'] : []))
                 }
             })
         })
     }
 
-    private static void restrictNavigationInputs(ConfigurableFileCollection roots, FileCollection shared, Provider<Boolean> useJvm) {
+    private static void restrictNavigationInputs(ConfigurableFileCollection roots, FileCollection shared, Provider<Boolean> useTarget) {
         // A later module callback can still add a processor after KSP created the task.
         // Preserve its original inputs, including source sets outside commonMain.
         List<Object> original = new ArrayList<>(roots.from)
-        roots.setFrom(useJvm.map((Boolean enabled) -> enabled ? [shared] : original))
+        roots.setFrom(useTarget.map((Boolean enabled) -> enabled ? [shared] : original))
     }
 
     private static void registerSharedProcessor(Project project, Provider<MinimalExternalModuleDependency> processor) {
         KspSetup.setupKsp(project)
         DependencyExtensions.addKspDependencyForCommonMain(project, processor)
+    }
+
+    private static boolean isDebugSimulatorRequest(Project project, String task) {
+        if (project.providers.systemProperty('idea.sync.active').orNull == 'true' ||
+            project.providers.gradleProperty('android.injected.build.model.only').orNull == 'true') return false
+        if (task.endsWith(':linkDebugFrameworkIosSimulatorArm64')) return true
+        if (!task.endsWith(':embedAndSignAppleFrameworkForXcode')) return false
+
+        // Xcode uses one task name for device, simulator and release builds.
+        return project.providers.environmentVariable('PLATFORM_NAME').orNull == 'iphonesimulator' &&
+            project.providers.environmentVariable('ARCHS').orNull?.trim() == 'arm64' &&
+            project.providers.environmentVariable('CONFIGURATION').orNull == 'Debug' &&
+            project.providers.environmentVariable('IS_MACCATALYST').orNull != 'YES'
     }
 
     private static String presenterCodegenTarget(Project project) {
@@ -178,7 +195,11 @@ final class CodegenSetup {
             if (GradlePropertiesExtensions.stringProperty(project, PropertyKeys.APP_DEBUG_ONLY).orNull != 'false') return null
             return project.extensions.getByType(KotlinMultiplatformExtension).targets.names.contains('jvm') ? 'jvm' : null
         }
-        if (GradlePropertiesExtensions.isIosDebugBuildEnabled(project)) return null
+        if (GradlePropertiesExtensions.isIosDebugBuildEnabled(project)) {
+            ScaffoldProperties properties = ScaffoldProperties.scaffoldProperties(project)
+            if (!properties.enableIos.get() || !properties.iosSimulatorCodegen.get()) return null
+            return isDebugSimulatorRequest(project, task) ? 'iosSimulatorArm64' : null
+        }
 
         if (task in [':app:assembleDebug', 'app:assembleDebug']) {
             return 'android'
