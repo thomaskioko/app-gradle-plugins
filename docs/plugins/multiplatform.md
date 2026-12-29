@@ -26,9 +26,37 @@ scaffold {
 |---|---|
 | `addJvmTarget()` | Adds the JVM target |
 | `addIosTargets()`<br>`addIosTargets(includeX64)` | Adds `iosArm64` and `iosSimulatorArm64`, and `iosX64` when `includeX64` is `true`. It is `false` unless you pass it |
-| `addIosTargetsWithXcFramework(frameworkName)`<br>`addIosTargetsWithXcFramework(frameworkName, configure)`<br>`addIosTargetsWithXcFramework(frameworkName, includeX64)`<br>`addIosTargetsWithXcFramework(frameworkName, includeX64, configure)` | The same, bundled into one static XCFramework. `configure` receives the target as `this` and the framework as its parameter |
+| `addIosTargetsWithXcFramework(frameworkName)`<br>`addIosTargetsWithXcFramework(frameworkName, configure)`<br>`addIosTargetsWithXcFramework(frameworkName, includeX64)`<br>`addIosTargetsWithXcFramework(frameworkName, includeX64, configure)`<br>`addIosTargetsWithXcFramework(frameworkName, includeX64, useNativeCache, configure)` | The same, bundled into one static XCFramework. `configure` receives the target as `this` and the framework as its parameter. See [Kotlin/Native compiler caches](#kotlinnative-compiler-caches) |
 | `configureNativeTargets()`<br>`configureNativeTargets(bundleId)`<br>`configureNativeTargets(bundleId, configure)` | Applies shared compiler and linker options to every native target. The bundle ID is the package name from `package.name` unless you pass it |
 | `allowExport(module, reason)` | Lets the XCFramework export a project module that is not a `presenter`, `nav` or `api` module. See [Framework exports](#framework-exports) |
+
+## Kotlin/Native compiler caches
+
+By default the plugin disables the Kotlin/Native compiler cache for static frameworks when
+Kotlin provides a matching workaround. Linking two cached debug frameworks into one executable
+can cause duplicate symbols or load the Kotlin runtime twice. See
+[KT-42254](https://youtrack.jetbrains.com/issue/KT-42254).
+
+If the app links a single Kotlin framework, you can keep Kotlin's cache defaults for its debug
+simulator binary. The selector runs for each binary before the configuration block. This example
+selects only the ARM64 simulator in debug builds. The second argument leaves the Intel simulator
+target off.
+
+```kotlin
+scaffold {
+    addIosTargetsWithXcFramework(
+        "Shared",
+        false,
+        { it.target.name == "iosSimulatorArm64" && it.buildType.name == "DEBUG" },
+    ) { framework ->
+        // Keep your existing framework exports here.
+    }
+}
+```
+
+The selector leaves the workaround in place for every other binary. Check the final app and
+test executables in Xcode before opting in. A successful framework build alone cannot catch
+missing symbols at the Swift link. This setting is independent of the Gradle build cache.
 
 ## Framework exports
 

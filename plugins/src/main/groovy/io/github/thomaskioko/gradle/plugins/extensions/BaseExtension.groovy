@@ -38,6 +38,7 @@ import org.gradle.api.Action
 import org.gradle.api.Project
 import org.gradle.api.artifacts.ProjectDependency
 import org.gradle.api.plugins.ExtensionAware
+import org.gradle.api.specs.Spec
 import org.jetbrains.kotlin.gradle.dsl.KotlinCommonCompilerOptions
 import org.jetbrains.kotlin.gradle.dsl.KotlinJvmCompilerOptions
 import org.jetbrains.kotlin.gradle.dsl.KotlinMultiplatformExtension
@@ -776,6 +777,27 @@ abstract class BaseExtension implements ExtensionAware {
      *   {@code export(...)} or compiler options can be added.
      */
     final void addIosTargetsWithXcFramework(String frameworkName, boolean includeX64, XcFrameworkConfiguration configure) {
+        addIosTargetsWithXcFramework(frameworkName, includeX64, (Framework ignored) -> false, configure)
+    }
+
+    /**
+     * Keeps Kotlin/Native's compiler cache defaults for the frameworks selected by {@code useNativeCache}.
+     *
+     * <p>The selector runs once per binary before {@code configure}. Select only binaries whose
+     * executable links a single static Kotlin framework. Other binaries keep the workaround for
+     * <a href="https://youtrack.jetbrains.com/issue/KT-42254">KT-42254</a>.</p>
+     *
+     * @param frameworkName base name of the framework and XCFramework.
+     * @param includeX64 adds the Intel simulator target when true.
+     * @param useNativeCache selects binaries that can use the compiler cache.
+     * @param configure per-target configuration block for the framework.
+     */
+    final void addIosTargetsWithXcFramework(
+        String frameworkName,
+        boolean includeX64,
+        Spec<Framework> useNativeCache,
+        XcFrameworkConfiguration configure
+    ) {
         addIosTargets(includeX64)
 
         Project currentProject = project
@@ -787,17 +809,12 @@ abstract class BaseExtension implements ExtensionAware {
                     framework.baseName = frameworkName
                     framework.setStatic(true)
 
-                    DisableCacheInKotlinVersion cacheVersion = nativeCacheVersion(currentProject)
-                    if (cacheVersion != null) {
-                        framework.disableNativeCache(
-                            cacheVersion,
-                            'Kotlin/Native cache bug causes double runtime injection when linking multiple frameworks. See KT-42254.',
-                            new URI('https://youtrack.jetbrains.com/issue/KT-42254'),
+                    if (useNativeCache.isSatisfiedBy(framework)) {
+                        currentProject.logger.info(
+                            "Keeping Kotlin/Native cache defaults for $frameworkName on ${target.name} ${framework.buildType.name()}".toString(),
                         )
                     } else {
-                        currentProject.logger.warn(
-                            "Kotlin ${KotlinPluginWrapperKt.getKotlinPluginVersion(currentProject)} has no DisableCacheInKotlinVersion constant. The Kotlin/Native cache stays enabled for $frameworkName.".toString(),
-                        )
+                        disableFrameworkCache(currentProject, framework)
                     }
 
                     xcFramework.add(framework)
@@ -884,6 +901,21 @@ abstract class BaseExtension implements ExtensionAware {
         return VISIBLE_TYPES.contains(Character.getType(codePoint)) &&
             codePoint != BRAILLE_PATTERN_BLANK &&
             !IGNORABLE_RANGES.any { int[] range -> codePoint >= range[0] && codePoint <= range[1] }
+    }
+
+    private static void disableFrameworkCache(Project project, Framework framework) {
+        DisableCacheInKotlinVersion cacheVersion = nativeCacheVersion(project)
+        if (cacheVersion != null) {
+            framework.disableNativeCache(
+                cacheVersion,
+                'Kotlin/Native cache bug causes double runtime injection when linking multiple frameworks. See KT-42254.',
+                new URI('https://youtrack.jetbrains.com/issue/KT-42254'),
+            )
+        } else {
+            project.logger.warn(
+                "Kotlin ${KotlinPluginWrapperKt.getKotlinPluginVersion(project)} has no DisableCacheInKotlinVersion constant. The Kotlin/Native cache stays enabled for ${framework.baseName}.".toString(),
+            )
+        }
     }
 
     private static DisableCacheInKotlinVersion nativeCacheVersion(Project project) {
