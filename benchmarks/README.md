@@ -6,17 +6,25 @@ Measure a change to the plugins from this checkout. The runner publishes a tempo
 
 Use Python 3.11 or newer, JDK 21, curl, Android SDK platform 35, Android SDK Build Tools 36.0.0 and the Android SDK command-line tools. Set `JAVA_HOME` and `ANDROID_HOME`. The runner looks for `apkanalyzer` in `$ANDROID_HOME/cmdline-tools/latest/bin` first, then on `PATH`. The multiplatform modules need the Android SDK even for iOS. The iOS scenarios also require Apple silicon and Xcode with its iOS SDK. They link simulator frameworks without booting a simulator.
 
-From the repository root, choose a command.
+From the repository root, choose a group.
 
 ```bash
-./benchmarks/run android
-./benchmarks/run ios
-./benchmarks/run all
+./benchmarks/run android    # Clean debug APK
+./benchmarks/run ios-clean  # Compare shared and simulator-only generation
+./benchmarks/run ios        # Both clean frameworks and a Kotlin body edit
+./benchmarks/run all        # All four builds
+```
+
+[Group membership and report titles](groups.json) are shared by the runner and [Gradle Profiler](builds.scenarios). The runner prepares a separate project for each scenario in a group. To inspect a group after the first run without building anything, run the following command.
+
+```bash
+build/benchmarks/gradle-profiler-0.26.0/bin/gradle-profiler \
+  --benchmark --scenario-file benchmarks/builds.scenarios --group ios-clean --dump-scenarios
 ```
 
 The first run downloads Gradle Profiler, verifies its SHA-256 and prepares a separate Gradle user home under `build/benchmarks/`. Run one benchmark command at a time. For a quick check, use `./benchmarks/run android --warmups 1 --iterations 1`.
 
-| Scenario | Fixture | Before each build |
+| Stable ID | Fixture | Before each build |
 |---|---|---|
 | `apk` | Debug APK with eight API modules and one shared dependency | Clean |
 | `ios-shared` | Debug ARM64 simulator framework with six presenters across 22 modules | Clean |
@@ -33,12 +41,24 @@ Each run prints the path to a new `build/benchmarks/results-*/` directory.
 
 | File | Contents |
 |---|---|
-| `summary.md` | Medians by scenario and the checked out Git revision |
-| `runs.csv` | One row per measured iteration, including task and compilation counts |
+| `summary.md` | Median times and work counts by scenario, with the Git revision |
+| `runs.csv` | One row per measured iteration. Use `scenario` as the stable ID for comparisons and `title` for display |
 | `<scenario>/benchmark.csv`, `benchmark.html` and `benchmark.json` | Raw Gradle Profiler results, including warmups |
 | `<scenario>/tasks.tsv` | Project evaluation time followed by task paths, outcomes and durations for each build, starting with warmups |
 
-**Total** is Gradle Profiler's elapsed time. **Configuration** measures the interval between Gradle loading the projects and finishing project evaluation. **First task** measures elapsed time until execution starts, including startup and configuration. **Task work** adds the durations of executed tasks. Parallel tasks overlap, so the sum can exceed the total. **Link** measures the framework link task and is zero for the APK. The remaining columns count executed tasks and Kotlin compilations.
+The timing columns overlap. Read each one separately.
+
+| Column | What it measures |
+|---|---|
+| Total | Gradle Profiler's elapsed time for the build |
+| Configure build | Wall-clock time in Gradle's `ConfigureBuildBuildOperationType` operation (`configure_build_ms`) |
+| Project evaluation | From projects loaded to projects evaluated. This keeps the original `configuration_ms` measurement |
+| Script compilation | Wall-clock time in `CompileScriptBuildOperationType` (`script_compilation_ms`). A build that reuses compiled scripts can report zero. A missing measurement fails the run |
+| First task | Elapsed time until task execution starts, including startup and configuration |
+| Task work | Sum of executed task durations. Parallel tasks can make this larger than the total |
+| Link | Framework link time, zero for the APK |
+
+The work table shows the number of measured builds and median counts of executed tasks, script compilations and Kotlin compilations by target. A clean build removes project outputs but retains compiled scripts in the Gradle user home. These scenarios measure builds. They do not start Android Studio or measure IDE sync.
 
 Compare the same scenario on the same runner with the same warmup and iteration counts. The profiler runs the two simulator configurations separately. Use repeated measurements before drawing conclusions about a change. These sample projects do not predict an application's build time.
 

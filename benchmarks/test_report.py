@@ -10,18 +10,59 @@ from verify import verify_apk, framework_files
 from report import measurements, summary
 
 
+def samples(title="Clean Android debug APK", values=((3000, 400, 240, 0, 0),)):
+    lines = ["Scenario,Tool,Tasks,Phase,Iteration,Sample,Duration,Count"]
+    lines.append(f"{title},Gradle 9.9.4,task,WARM_UP,1,total execution time,9000,1")
+    for i, (total, first, configure, scripts, count) in enumerate(values, 1):
+        prefix = f"{title},Gradle 9.9.4,task,MEASURE,{i}"
+        lines.extend([
+            f"{prefix},total execution time,{total},1",
+            f"{prefix},task start,{first},1",
+            f"{prefix},ConfigureBuildBuildOperationType (Wall Clock Time),{configure},1",
+            f"{prefix},CompileScriptBuildOperationType (Wall Clock Time),{scripts},{count}",
+        ])
+    return "\n".join(lines) + "\n"
+
+
 class ReportTest(unittest.TestCase):
+    def test_should_preserve_ids_and_clean_simulator_group_order(self):
+        from fixture import GROUPS, TITLES
+        self.assertEqual(["ios-shared", "ios-simulator"], GROUPS["ios-clean"])
+        self.assertEqual(["ios-shared", "ios-simulator", "ios-body"], GROUPS["ios"])
+        self.assertEqual(["apk"], GROUPS["android"])
+        self.assertEqual(GROUPS["android"] + GROUPS["ios"], GROUPS["all"])
+        self.assertEqual(set(GROUPS["all"]), set(TITLES))
+        self.assertEqual(4, len(set(TITLES.values())))
+
+    def test_should_reject_missing_operations_but_accept_no_script_compilations(self):
+        with tempfile.TemporaryDirectory() as directory:
+            result = Path(directory)
+            (result / "tasks.tsv").write_text("configuration\t100\n:app:packageDebug\tEXECUTED\t100\n")
+            csv_file = result / "benchmark.csv"
+            for operation in ("CompileScript", "ConfigureBuild"):
+                csv_file.write_text("\n".join(line for line in samples().splitlines() if operation not in line))
+                with self.assertRaisesRegex(ValueError, "apk.*measurements"):
+                    measurements(result, "apk", 0, 1)
+            csv_file.write_text(samples())
+            row = measurements(result, "apk", 0, 1)[0]
+            self.assertEqual(0, row["script_compilation_ms"])
+            self.assertEqual(0, row["scripts_compiled"])
+
+    def test_should_reject_missing_configuration_or_impossible_script_counts(self):
+        with tempfile.TemporaryDirectory() as directory:
+            result = Path(directory)
+            (result / "tasks.tsv").write_text("configuration\t100\n:app:packageDebug\tEXECUTED\t100\n")
+            for invalid in (samples().replace(",240,1", ",0,0"),
+                            samples(values=((3000, 400, 240, 5, 0),)),
+                            samples(values=((3000, 400, 240, 0, -1),))):
+                (result / "benchmark.csv").write_text(invalid)
+                with self.assertRaisesRegex(ValueError, "apk.*operation count"):
+                    measurements(result, "apk", 0, 1)
+
     def test_should_exclude_warmups_and_report_medians_given_repeated_builds(self):
         with tempfile.TemporaryDirectory() as directory:
             result = Path(directory)
-            (result / "benchmark.csv").write_text(
-                "Scenario,Tool,Tasks,Phase,Iteration,Sample,Duration,Count\n"
-                "apk,Gradle 9.9.4,:app:assembleDebug,WARM_UP,1,total execution time,9000,1\n"
-                "apk,Gradle 9.9.4,:app:assembleDebug,MEASURE,1,total execution time,3200,1\n"
-                "apk,Gradle 9.9.4,:app:assembleDebug,MEASURE,1,task start,440,1\n"
-                "apk,Gradle 9.9.4,:app:assembleDebug,MEASURE,2,total execution time,3000,1\n"
-                "apk,Gradle 9.9.4,:app:assembleDebug,MEASURE,2,task start,404,1\n"
-            )
+            (result / "benchmark.csv").write_text(samples(values=((3200, 440, 245, 25, 1), (3000, 404, 225, 0, 0))))
             (result / "tasks.tsv").write_text(
                 "configuration\t999\n:app:packageDebug\tEXECUTED\t8000\n"
                 "configuration\t220\n:lib:compileKotlinJvm\tEXECUTED\t110\n:app:packageDebug\tEXECUTED\t120\n"
@@ -32,16 +73,15 @@ class ReportTest(unittest.TestCase):
 
             self.assertEqual([1, 2], [row["iteration"] for row in rows])
             self.assertEqual([1, 0], [row["jvm"] for row in rows])
-            self.assertIn("| apk | 2 | 3100.0 | 210.0 | 422.0 |", summary(rows))
+            self.assertEqual("apk", rows[0]["scenario"])
+            self.assertEqual("Clean Android debug APK", rows[0]["title"])
+            self.assertEqual([1, 0], [row["scripts_compiled"] for row in rows])
+            self.assertIn("| Clean Android debug APK | 3100.0 | 235.0 | 210.0 | 12.5 | 422.0 |", summary(rows))
 
     def test_should_reject_incomplete_runs_given_missing_tasks_or_profiler_samples(self):
         with tempfile.TemporaryDirectory() as directory:
             result = Path(directory)
-            (result / "benchmark.csv").write_text(
-                "Scenario,Phase,Iteration,Sample,Duration\n"
-                "apk,MEASURE,1,total execution time,3000\n"
-                "apk,MEASURE,1,task start,400\n"
-            )
+            (result / "benchmark.csv").write_text(samples())
             tasks = result / "tasks.tsv"
             tasks.write_text("configuration\t100\n:app:packageDebug\tEXECUTED\t1000\n")
             with self.assertRaisesRegex(ValueError, "apk.*measurements"):
@@ -53,11 +93,7 @@ class ReportTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             result = Path(directory)
             sample = result / "benchmark.csv"
-            sample.write_text(
-                "Scenario,Phase,Iteration,Sample,Duration\n"
-                "apk,MEASURE,1,total execution time,3000\n"
-                "apk,MEASURE,1,task start,400\n"
-            )
+            sample.write_text(samples())
             tasks = result / "tasks.tsv"
             tasks.write_text("configuration\t100\n:app:packageDebug\tUP-TO-DATE\t1\n")
             with self.assertRaisesRegex(ValueError, "apk.*package"):
@@ -70,11 +106,7 @@ class ReportTest(unittest.TestCase):
     def test_should_reject_invalid_configuration_and_task_durations(self):
         with tempfile.TemporaryDirectory() as directory:
             result = Path(directory)
-            (result / "benchmark.csv").write_text(
-                "Scenario,Phase,Iteration,Sample,Duration\n"
-                "apk,MEASURE,1,total execution time,3000\n"
-                "apk,MEASURE,1,task start,400\n"
-            )
+            (result / "benchmark.csv").write_text(samples())
             for config, package in (("NaN", 50), (-1, 50), (250, -1)):
                 with self.subTest(config=config, package=package):
                     (result / "tasks.tsv").write_text(
@@ -86,11 +118,7 @@ class ReportTest(unittest.TestCase):
     def test_should_reject_an_unchanged_native_build_given_a_body_edit(self):
         with tempfile.TemporaryDirectory() as directory:
             result = Path(directory)
-            (result / "benchmark.csv").write_text(
-                "Scenario,Phase,Iteration,Sample,Duration\n"
-                "ios-body,MEASURE,1,total execution time,1200\n"
-                "ios-body,MEASURE,1,task start,400\n"
-            )
+            (result / "benchmark.csv").write_text(samples("iOS simulator rebuild after a Kotlin body edit"))
             (result / "tasks.tsv").write_text(
                 "configuration\t100\n:data:api:compileKotlinIosSimulatorArm64\tUP-TO-DATE\t1\n"
                 ":framework:linkDebugFrameworkIosSimulatorArm64\tEXECUTED\t200\n"

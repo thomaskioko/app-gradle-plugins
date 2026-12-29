@@ -1,0 +1,16 @@
+{
+  "scenario-groups": {
+    "android": ["apk"],
+    "ios-clean": ["ios-shared", "ios-simulator"],
+    "ios": ["ios-shared", "ios-simulator", "ios-body"],
+    "all": ["apk", "ios-shared", "ios-simulator", "ios-body"]
+  },
+  "setup-parameters": {
+    "titles": {
+      "apk": "Clean Android debug APK",
+      "ios-shared": "Clean iOS simulator framework (shared generation)",
+      "ios-simulator": "Clean iOS simulator framework (simulator-only generation)",
+      "ios-body": "iOS simulator rebuild after a Kotlin body edit"
+    }
+  }
+}
