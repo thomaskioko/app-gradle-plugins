@@ -7,7 +7,7 @@ android-min = "24"
 android-target = "35"
 metro = "@metro@"
 spotless = "@spotless@"
-benchmark = "0.0.0-benchmark-SNAPSHOT"
+benchmark = "0.9.1"
 
 [libraries]
 android-desugarJdkLibs = { module = "com.android.tools:desugar_jdk_libs", version = "2.1.5" }
