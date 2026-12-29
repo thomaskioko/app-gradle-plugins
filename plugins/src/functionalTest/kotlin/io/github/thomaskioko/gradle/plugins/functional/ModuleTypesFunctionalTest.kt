@@ -428,28 +428,40 @@ class ModuleTypesFunctionalTest {
                 exclude(group = "com.example.codegen")
                 exclude(group = "com.example.fixture")
             }
-            dependencies { add("kspAndroid", "com.example.fixture:android-processor:1.0") }
-            tasks.named("linuxTest") { dependsOn(providers.gradleProperty("androidTask").get()) }
+            val androidTask = providers.gradleProperty("androidTask").get()
+            if (androidTask == "kspAndroidMain") {
+                dependencies { add("kspAndroid", "com.example.fixture:android-processor:1.0") }
+            }
+            if (providers.gradleProperty("lateProcessor").isPresent) {
+                afterEvaluate { dependencies.add("kspJvm", "com.example.fixture:other-processor:1.0") }
+            }
+            tasks.named("linuxTest") { dependsOn(androidTask) }
             """.trimIndent(),
         )
 
-        listOf("kspAndroidMain", "compileAndroidMain").forEach { androidTask ->
-            val build = project.runner(
-                "linuxTest",
-                "-Papp.debugOnly=false",
-                LINUX_CODEGEN,
-                "-PandroidTask=$androidTask",
-                "-x",
-                "$NAV:linuxTest",
-                "-x",
-                "$PRESENTER:jvmTest",
-                "--dry-run",
-            ).build()
-
-            val generation = build.output.indexOf("$PRESENTER:kspKotlinJvm")
-            assertTrue(build.output, generation >= 0)
-            assertTrue(build.output, build.output.indexOf("$PRESENTER:$androidTask") > generation)
+        fun schedule(androidTask: String, lateProcessor: Boolean = false): String {
+            val arguments = buildList {
+                addAll(listOf("linuxTest", "-Papp.debugOnly=false", LINUX_CODEGEN, "-PandroidTask=$androidTask"))
+                addAll(listOf("-x", "$NAV:linuxTest", "-x", "$PRESENTER:jvmTest", "--dry-run"))
+                if (androidTask == "compileAndroidMain") addAll(listOf("-x", "$PRESENTER:kspAndroidMain"))
+                if (lateProcessor) add("-PlateProcessor=true")
+            }
+            return project.runner(*arguments.toTypedArray()).build().output
         }
+
+        listOf("kspAndroidMain", "compileAndroidMain").forEach { androidTask ->
+            val output = schedule(androidTask)
+            val generation = output.indexOf("$PRESENTER:kspKotlinJvm")
+            assertTrue(output, generation >= 0)
+            assertTrue(output, output.indexOf("$PRESENTER:$androidTask") > generation)
+            if (androidTask == "compileAndroidMain") assertFalse(output, output.contains("$PRESENTER:kspAndroidMain"))
+        }
+
+        val fallback = schedule("compileAndroidMain", lateProcessor = true)
+        val metadata = fallback.indexOf("$PRESENTER:kspCommonMainKotlinMetadata")
+        assertTrue(fallback, metadata >= 0)
+        assertTrue(fallback, fallback.indexOf("$PRESENTER:compileAndroidMain") > metadata)
+        assertFalse(fallback, fallback.contains("$PRESENTER:kspKotlinJvm"))
     }
 
     @Test
