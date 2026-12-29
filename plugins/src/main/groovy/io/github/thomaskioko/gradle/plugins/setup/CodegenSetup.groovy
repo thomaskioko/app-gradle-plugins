@@ -72,6 +72,11 @@ final class CodegenSetup {
         Configuration jvm = project.configurations.getByName('kspJvm')
         Configuration global = project.configurations.getByName('ksp')
         if (!jvm.allDependencies.isEmpty() || !global.allDependencies.isEmpty()) {
+            // The presenter plugin already calls useCodegen(). A module can call it again.
+            MinimalExternalModuleDependency existing = processor.get()
+            for (Dependency dependency : jvm.dependencies) {
+                if (dependency.group == existing.group && dependency.name == existing.name) return
+            }
             registerSharedProcessor(project, processor)
             return
         }

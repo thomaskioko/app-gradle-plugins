@@ -354,7 +354,7 @@ class ModuleTypesFunctionalTest {
 
     @Test
     fun `should include JVM bindings only in shared sources given a single JVM test task`() {
-        val project = presenterApp()
+        val project = presenterApp("scaffold { useCodegen() }")
         val presenter = File(project.rootDir, "features/x/presenter")
         val binding = File(presenter, "build/generated/ksp/jvm/jvmMain/kotlin/Binding.kt")
         binding.parentFile.mkdirs()
