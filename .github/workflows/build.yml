@@ -113,6 +113,9 @@ jobs:
       - name: Setup Android SDK
         uses: android-actions/setup-android@v4
 
+      - name: Test benchmark reporting
+        run: python3 -m unittest discover -s benchmarks -v
+
       - name: Run tests
         run: |
           ./gradlew \

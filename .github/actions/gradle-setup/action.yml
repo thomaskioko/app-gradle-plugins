@@ -1,4 +1,5 @@
 name: Gradle Setup
+description: Set up JDK 21 and Gradle with wrapper validation
 
 runs:
   using: "composite"

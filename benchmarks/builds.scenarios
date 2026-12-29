@@ -1,0 +1,20 @@
+apk {
+    tasks = [":app:assembleDebug"]
+    cleanup-tasks = ["clean"]
+}
+
+ios-shared {
+    tasks = [":framework:linkDebugFrameworkIosSimulatorArm64"]
+    cleanup-tasks = ["clean"]
+}
+
+ios-simulator {
+    tasks = [":framework:linkDebugFrameworkIosSimulatorArm64"]
+    cleanup-tasks = ["clean"]
+    gradle-args = ["-Papp.iosSimulatorCodegen=true"]
+}
+
+ios-body {
+    tasks = [":framework:linkDebugFrameworkIosSimulatorArm64"]
+    cleanup-tasks = ["editBody"]
+}

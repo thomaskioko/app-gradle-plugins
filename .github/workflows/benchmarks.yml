@@ -1,0 +1,51 @@
+name: Build benchmarks
+
+on:
+  schedule:
+    - cron: '27 2 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: benchmarks-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  measure:
+    name: Measure ${{ matrix.platform }} builds
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: android
+            runner: ubuntu-24.04
+          - platform: ios
+            runner: macos-26
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/gradle-setup
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.13'
+      - uses: android-actions/setup-android@v4
+      - name: Install the Android platform and build tools
+        run: sdkmanager 'platforms;android-35' 'build-tools;36.0.0'
+      - name: Measure builds
+        run: ./benchmarks/run ${{ matrix.platform }}
+      - name: Summarize results
+        run: cat build/benchmarks/results-*/summary.md >> "$GITHUB_STEP_SUMMARY"
+      - name: Upload results
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: build-benchmarks-${{ matrix.platform }}
+          path: |
+            build/benchmarks/results-*/summary.md
+            build/benchmarks/results-*/runs.csv
+            build/benchmarks/results-*/*/benchmark.*
+            build/benchmarks/results-*/*/tasks.tsv
+          retention-days: 30
