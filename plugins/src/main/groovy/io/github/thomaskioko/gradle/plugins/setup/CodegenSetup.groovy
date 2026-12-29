@@ -15,9 +15,15 @@
  */
 package io.github.thomaskioko.gradle.plugins.setup
 
+import com.google.devtools.ksp.gradle.KspGradleSubplugin
 import io.github.thomaskioko.gradle.plugins.utils.DependencyExtensions
+import io.github.thomaskioko.gradle.plugins.utils.GradlePropertiesExtensions
 import io.github.thomaskioko.gradle.plugins.utils.VersionCatalog
 import org.gradle.api.Project
+import org.gradle.api.artifacts.MinimalExternalModuleDependency
+import org.gradle.api.provider.Provider
+import org.jetbrains.kotlin.gradle.dsl.KotlinMultiplatformExtension
+import org.jetbrains.kotlin.gradle.plugin.KotlinSourceSet
 
 /**
  * Wires the navigation codegen into a consumer module.
@@ -29,7 +35,7 @@ final class CodegenSetup {
 
     /**
      * Applies Metro when absent, applies KSP, adds the codegen annotations to the implementation
-     * dependencies, and registers the codegen processor against the {@code commonMain} metadata run.
+     * dependencies, and registers the navigation processor.
      *
      * @param project the project that receives the codegen.
      */
@@ -39,8 +45,31 @@ final class CodegenSetup {
             MetroSetup.setupMetro(project)
         }
 
-        KspSetup.setupKsp(project)
         DependencyExtensions.addImplementationDependency(project, VersionCatalog.getDependency(project, 'codegen-annotations'))
-        DependencyExtensions.addKspDependencyForCommonMain(project, VersionCatalog.getDependency(project, 'codegen-processor'))
+        Provider<MinimalExternalModuleDependency> processor = VersionCatalog.getDependency(project, 'codegen-processor')
+        if (isAndroidPresenterBuild(project)) {
+            project.plugins.apply('com.google.devtools.ksp')
+            project.dependencies.add('kspAndroid', processor)
+
+            // Common presenter code references the graphs. Android sources alone are invisible to it.
+            KotlinMultiplatformExtension kotlin = project.extensions.getByType(KotlinMultiplatformExtension)
+            kotlin.sourceSets.named('commonMain', (KotlinSourceSet sourceSet) -> {
+                sourceSet.kotlin.srcDir(KspGradleSubplugin.getKspKotlinOutputDir(project, 'androidMain', 'android'))
+            })
+        } else {
+            KspSetup.setupKsp(project)
+            DependencyExtensions.addKspDependencyForCommonMain(project, processor)
+        }
+    }
+
+    private static boolean isAndroidPresenterBuild(Project project) {
+        if (!project.path.endsWith(':presenter') || !project.plugins.hasPlugin('com.android.kotlin.multiplatform.library')) {
+            return false
+        }
+
+        // A debug-only project can still run JVM tests or build the iOS framework.
+        List<String> tasks = project.gradle.startParameter.taskNames
+        return tasks.size() == 1 && tasks.get(0) in [':app:assembleDebug', 'app:assembleDebug'] &&
+            !GradlePropertiesExtensions.isIosDebugBuildEnabled(project)
     }
 }
