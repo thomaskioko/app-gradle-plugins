@@ -19,8 +19,10 @@ import com.google.devtools.ksp.gradle.KspExtension
 import org.gradle.api.Project
 import org.gradle.api.Task
 import org.gradle.api.file.Directory
+import org.gradle.api.file.FileTreeElement
 import org.gradle.api.plugins.AppliedPlugin
 import org.gradle.api.provider.Provider
+import org.gradle.api.specs.Spec
 import org.gradle.process.CommandLineArgumentProvider
 import org.jetbrains.kotlin.gradle.dsl.KotlinMultiplatformExtension
 import org.jetbrains.kotlin.gradle.plugin.KotlinSourceSet
@@ -90,7 +92,11 @@ final class KspSetup {
 
         project.extensions.configure(KotlinMultiplatformExtension, (KotlinMultiplatformExtension kotlin) -> {
             kotlin.sourceSets.named('commonMain', (KotlinSourceSet sourceSet) -> {
-                // KSP reads commonMain.kotlin as input. Its own output would invalidate the next build.
+                // Target KSP tasks read kotlin.srcDirs, but metadata KSP reads kotlin.files.
+                // Keep the root for downstream processors and compile its files as generated sources.
+                sourceSet.kotlin.srcDir(metadataDir)
+                Spec<FileTreeElement> generated = (FileTreeElement entry) -> entry.file.toPath().startsWith(metadataDir.get().asFile.toPath())
+                sourceSet.kotlin.exclude(generated)
                 sourceSet.generatedKotlin.srcDir(metadataDir)
             })
         })
