@@ -353,12 +353,50 @@ class ModuleTypesFunctionalTest {
     }
 
     @Test
+    fun `should include JVM bindings only in shared sources given a single JVM test task`() {
+        val project = presenterApp("scaffold { useCodegen() }")
+        val presenter = File(project.rootDir, "features/x/presenter")
+        val binding = File(presenter, "build/generated/ksp/jvm/jvmMain/kotlin/Binding.kt")
+        binding.parentFile.mkdirs()
+        binding.writeText("class Binding")
+        val arguments = arrayOf("$PRESENTER:jvmTest", "-Papp.debugOnly=true", "--configuration-cache")
+
+        val build = project.runner(*arguments).build()
+        val second = project.runner(*arguments).build()
+
+        assertTrue(second.output, second.output.contains("Reusing configuration cache."))
+        assertTrue(build.output, build.output.contains("commonBinding:true"))
+        assertTrue(build.output, build.output.contains("jvmBinding:false"))
+        val declared = declared(build)
+        assertTrue(declared.toString(), declared.contains("kspJvm$CODEGEN_PROCESSOR"))
+        assertFalse(declared.contains("kspCommonMainMetadata$CODEGEN_PROCESSOR"))
+        assertFalse(declared.contains("kspAndroid$CODEGEN_PROCESSOR"))
+    }
+
+    @Test
+    fun `should keep shared navigation bindings given another JVM processor`() {
+        val project = presenterApp("""dependencies { add("kspJvm", "com.example.fixture:other-processor:1.0") }""")
+
+        val build = project.runner("$PRESENTER:jvmTest", "-Papp.debugOnly=true").build()
+
+        val declared = declared(build)
+        assertTrue(declared.toString(), declared.contains("kspCommonMainMetadata$CODEGEN_PROCESSOR"))
+        assertTrue(declared.toString(), declared.contains("kspJvm:com.example.fixture:other-processor"))
+        assertFalse(declared.contains("kspJvm$CODEGEN_PROCESSOR"))
+        assertFalse(build.output.contains("commonBinding:"))
+    }
+
+    @Test
     fun `should generate presenter bindings in commonMain given a mixed or multiplatform build`() {
         val project = presenterApp()
         val requests = listOf(
             arrayOf(":app:assembleDebug", "help", "-Papp.debugOnly=true"),
             arrayOf(":app:assembleDebug", "-Papp.debugOnly=true", "-Papp.enableIos=true"),
             arrayOf(":app:assembleDebug", "-Papp.debugOnly=false"),
+            arrayOf("jvmTest", "-x", "$NAV:jvmTest", "-Papp.debugOnly=true"),
+            arrayOf("$PRESENTER:jvmTest", "help", "-Papp.debugOnly=true"),
+            arrayOf("$PRESENTER:jvmTest", "-Papp.debugOnly=true", "-Papp.enableIos=true"),
+            arrayOf("$PRESENTER:jvmTest", "-Papp.debugOnly=false"),
         )
 
         requests.forEach { arguments ->
@@ -367,6 +405,7 @@ class ModuleTypesFunctionalTest {
             val declared = declared(build)
             assertTrue(declared.toString(), declared.contains("kspCommonMainMetadata$CODEGEN_PROCESSOR"))
             assertFalse(declared.contains("kspAndroid$CODEGEN_PROCESSOR"))
+            assertFalse(declared.contains("kspJvm$CODEGEN_PROCESSOR"))
         }
     }
 
@@ -788,10 +827,24 @@ class ModuleTypesFunctionalTest {
             presenterBuildFile = presenterBuildFile(
                 """
                 $body
+                tasks.named<Test>("jvmTest") {
+                    classpath = files()
+                    testClassesDirs = files()
+                    dependsOn("declaredDependencies", "checkSources")
+                }
                 tasks.register("checkSources") {
+                    val jvmOutput = layout.buildDirectory.dir("generated/ksp/jvm/jvmMain/kotlin").get().asFile
                     val androidOutput = layout.buildDirectory.dir("generated/ksp/android/androidMain/kotlin").get().asFile
                     val sources = kotlin.sourceSets.getByName("commonMain").kotlin.srcDirs
                     val includesAndroid = androidOutput in sources
+                    if (jvmOutput in sources) {
+                        val binding = jvmOutput.resolve("Binding.kt")
+                        val commonMain = kotlin.sourceSets.getByName("commonMain")
+                        val jvmMain = kotlin.sourceSets.getByName("jvmMain")
+                        val inCommon = binding in commonMain.kotlin.files
+                        val inJvm = binding in jvmMain.kotlin.files || binding in jvmMain.generatedKotlin.files
+                        doLast { println("commonBinding:${'$'}inCommon jvmBinding:${'$'}inJvm") }
+                    }
                     doLast { println("androidSources:${'$'}includesAndroid") }
                 }
                 """.trimIndent(),
@@ -898,7 +951,7 @@ class ModuleTypesFunctionalTest {
         const val BAR_IMPLEMENTATION = ":data:bar:implementation"
         const val BAR_TESTING = ":data:bar:testing"
         val KMP_CONFIGURATIONS = listOf("commonMainApi", "commonMainImplementation", "commonTestImplementation")
-        val PRESENTER_CONFIGURATIONS = KMP_CONFIGURATIONS + listOf("kspCommonMainMetadata", "kspAndroid")
+        val PRESENTER_CONFIGURATIONS = KMP_CONFIGURATIONS + listOf("kspCommonMainMetadata", "kspAndroid", "kspJvm")
         val UI_CONFIGURATIONS = listOf("api", "implementation", "testImplementation", "testRuntimeOnly", "ksp")
         val NAV_SETUP = listOf("commonMainImplementation$SERIALIZATION_CORE")
         val PRESENTER_SETUP = listOf(

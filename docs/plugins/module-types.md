@@ -52,13 +52,20 @@ The plugin does four things, in this order:
 4. Adds the [defaults](#defaults) that your project names, to `commonMainApi`,
    `commonMainImplementation` and `commonTestImplementation`.
 
-When you request only `:app:assembleDebug` with `app.debugOnly=true` and `app.enableIos=false`,
-KSP generates the presenter bindings for Android. This avoids building the Kotlin metadata
-of the presenter's dependencies for navigation. The plugin includes the generated files in
-`commonMain` so shared code can use the bindings.
+With `app.debugOnly=true` and `app.enableIos=false`, KSP can generate presenter bindings for
+a single target. Request one task at a time.
 
-Other requests use the shared KSP task. This includes IDE sync, tests, iOS builds and commands
-that request more than one task.
+| Task | Target |
+| --- | --- |
+| `:app:assembleDebug` | Android |
+| A presenter JVM test such as `:features:discover:presenter:jvmTest` | JVM |
+
+This skips Kotlin metadata work for navigation in the requested presenter and the presenters
+it depends on. The plugin makes the generated bindings available to shared code in `commonMain`.
+
+IDE sync, iOS builds, aggregate tasks such as `jvmTest` and `linuxTest`, and commands that request
+multiple tasks still use the shared processor. A presenter that declares another processor in
+`kspJvm` or `ksp` also keeps shared navigation generation so its JVM files stay in `jvmMain`.
 
 The module keeps its own `scaffold {}` calls and its own `dependencies {}` block. The plugin
 removes nothing that a module declares.

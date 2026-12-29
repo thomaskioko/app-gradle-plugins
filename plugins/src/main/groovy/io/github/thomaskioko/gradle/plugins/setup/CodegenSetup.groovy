@@ -19,9 +19,16 @@ import com.google.devtools.ksp.gradle.KspGradleSubplugin
 import io.github.thomaskioko.gradle.plugins.utils.DependencyExtensions
 import io.github.thomaskioko.gradle.plugins.utils.GradlePropertiesExtensions
 import io.github.thomaskioko.gradle.plugins.utils.VersionCatalog
+import org.gradle.api.Action
 import org.gradle.api.Project
+import org.gradle.api.artifacts.Configuration
+import org.gradle.api.artifacts.Dependency
 import org.gradle.api.artifacts.MinimalExternalModuleDependency
+import org.gradle.api.file.Directory
+import org.gradle.api.file.FileTreeElement
+import org.gradle.api.provider.Property
 import org.gradle.api.provider.Provider
+import org.gradle.api.specs.Spec
 import org.jetbrains.kotlin.gradle.dsl.KotlinMultiplatformExtension
 import org.jetbrains.kotlin.gradle.plugin.KotlinSourceSet
 
@@ -47,29 +54,83 @@ final class CodegenSetup {
 
         DependencyExtensions.addImplementationDependency(project, VersionCatalog.getDependency(project, 'codegen-annotations'))
         Provider<MinimalExternalModuleDependency> processor = VersionCatalog.getDependency(project, 'codegen-processor')
-        if (isAndroidPresenterBuild(project)) {
-            project.plugins.apply('com.google.devtools.ksp')
-            project.dependencies.add('kspAndroid', processor)
-
-            // Common presenter code references the graphs. Android sources alone are invisible to it.
-            KotlinMultiplatformExtension kotlin = project.extensions.getByType(KotlinMultiplatformExtension)
-            kotlin.sourceSets.named('commonMain', (KotlinSourceSet sourceSet) -> {
-                sourceSet.kotlin.srcDir(KspGradleSubplugin.getKspKotlinOutputDir(project, 'androidMain', 'android'))
-            })
-        } else {
-            KspSetup.setupKsp(project)
-            DependencyExtensions.addKspDependencyForCommonMain(project, processor)
+        String target = presenterCodegenTarget(project)
+        if (target == null) {
+            registerSharedProcessor(project, processor)
+            return
         }
+
+        project.plugins.apply('com.google.devtools.ksp')
+        KotlinMultiplatformExtension kotlin = project.extensions.getByType(KotlinMultiplatformExtension)
+        Provider<Directory> output = KspGradleSubplugin.getKspKotlinOutputDir(project, target + 'Main', target)
+        if (target == 'android') {
+            project.dependencies.add('kspAndroid', processor)
+            kotlin.sourceSets.getByName('commonMain').kotlin.srcDir(output)
+            return
+        }
+
+        Configuration jvm = project.configurations.getByName('kspJvm')
+        Configuration global = project.configurations.getByName('ksp')
+        if (!jvm.allDependencies.isEmpty() || !global.allDependencies.isEmpty()) {
+            // The presenter plugin already calls useCodegen(). A module can call it again.
+            MinimalExternalModuleDependency existing = processor.get()
+            for (Dependency dependency : jvm.dependencies) {
+                if (dependency.group == existing.group && dependency.name == existing.name) return
+            }
+            registerSharedProcessor(project, processor)
+            return
+        }
+
+        Dependency navigation = project.dependencies.add('kspJvm', processor.get())
+        Property<Boolean> useJvm = project.objects.property(Boolean).convention(true)
+        // A processor added by the build script may generate JVM-only declarations in
+        // the same directory. Switch navigation back to shared generation in that case.
+        Action<Dependency> otherProcessor = (Dependency dependency) -> {
+            if (useJvm.get() && dependency != navigation) {
+                useJvm.set(false)
+                jvm.dependencies.remove(navigation)
+                registerSharedProcessor(project, processor)
+            }
+        }
+        jvm.allDependencies.whenObjectAdded(otherProcessor)
+        global.allDependencies.whenObjectAdded(otherProcessor)
+
+        // Only commonMain can expose the generated graphs to shared code. Kotlin
+        // rejects duplicate source ownership, so exclude the directory KSP adds.
+        kotlin.sourceSets.getByName('commonMain').kotlin.srcDir(output.map((Directory dir) -> useJvm.get() ? [dir] : []))
+        kotlin.sourceSets.named('jvmMain', (KotlinSourceSet sourceSet) -> {
+            Spec<FileTreeElement> generated = (FileTreeElement entry) -> useJvm.get() && entry.file.toPath().startsWith(output.get().asFile.toPath())
+            sourceSet.generatedKotlin.exclude(generated)
+            sourceSet.kotlin.exclude(generated)
+        })
     }
 
-    private static boolean isAndroidPresenterBuild(Project project) {
+    private static void registerSharedProcessor(Project project, Provider<MinimalExternalModuleDependency> processor) {
+        KspSetup.setupKsp(project)
+        DependencyExtensions.addKspDependencyForCommonMain(project, processor)
+    }
+
+    private static String presenterCodegenTarget(Project project) {
         if (!project.path.endsWith(':presenter') || !project.plugins.hasPlugin('com.android.kotlin.multiplatform.library')) {
-            return false
+            return null
         }
 
-        // A debug-only project can still run JVM tests or build the iOS framework.
         List<String> tasks = project.gradle.startParameter.taskNames
-        return tasks.size() == 1 && tasks.get(0) in [':app:assembleDebug', 'app:assembleDebug'] &&
-            !GradlePropertiesExtensions.isIosDebugBuildEnabled(project)
+        if (tasks.size() != 1 || GradlePropertiesExtensions.isIosDebugBuildEnabled(project)) {
+            return null
+        }
+
+        String task = tasks.get(0)
+        if (task in [':app:assembleDebug', 'app:assembleDebug']) {
+            return 'android'
+        }
+        // A presenter test can also compile other presenters on its JVM classpath.
+        if (task.endsWith(':presenter:jvmTest') || task == 'presenter:jvmTest') {
+            KotlinMultiplatformExtension kotlin = project.extensions.getByType(KotlinMultiplatformExtension)
+            if (kotlin.targets.names.contains('jvm')) {
+                return 'jvm'
+            }
+        }
+        return null
     }
 }

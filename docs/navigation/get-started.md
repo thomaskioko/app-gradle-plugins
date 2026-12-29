@@ -91,8 +91,9 @@ Android renderer annotations (target `FUNCTION`, used in the Android `ui` module
    }
    ```
 
-   `useCodegen()` applies the KSP plugin, adds `codegen-annotations` to the appropriate implementation configuration, and registers `codegen-processor` as a KSP processor
-   for every target in the module.
+   `useCodegen()` applies KSP, adds `codegen-annotations` to the implementation dependencies and registers
+   `codegen-processor`. For presenter modules, the [requested task](../plugins/module-types.md#presenter)
+   determines whether KSP generates shared, Android or JVM bindings.
 
 2. Declare the two library entries in the consumer's `libs.versions.toml` so the DSL can resolve them through the version catalog:
 
