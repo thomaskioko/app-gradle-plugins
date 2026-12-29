@@ -21,7 +21,10 @@ import io.github.thomaskioko.gradle.plugins.utils.GradlePropertiesExtensions
 import io.github.thomaskioko.gradle.plugins.utils.VersionCatalog
 import org.gradle.api.Project
 import org.gradle.api.artifacts.MinimalExternalModuleDependency
+import org.gradle.api.file.Directory
+import org.gradle.api.file.FileTreeElement
 import org.gradle.api.provider.Provider
+import org.gradle.api.specs.Spec
 import org.jetbrains.kotlin.gradle.dsl.KotlinMultiplatformExtension
 import org.jetbrains.kotlin.gradle.plugin.KotlinSourceSet
 
@@ -47,29 +50,53 @@ final class CodegenSetup {
 
         DependencyExtensions.addImplementationDependency(project, VersionCatalog.getDependency(project, 'codegen-annotations'))
         Provider<MinimalExternalModuleDependency> processor = VersionCatalog.getDependency(project, 'codegen-processor')
-        if (isAndroidPresenterBuild(project)) {
+        String target = presenterCodegenTarget(project)
+        if (target != null) {
             project.plugins.apply('com.google.devtools.ksp')
-            project.dependencies.add('kspAndroid', processor)
+            project.dependencies.add(target == 'jvm' ? 'kspJvm' : 'kspAndroid', processor)
 
-            // Common presenter code references the graphs. Android sources alone are invisible to it.
+            // Shared presenter code references the generated navigation graphs.
             KotlinMultiplatformExtension kotlin = project.extensions.getByType(KotlinMultiplatformExtension)
+            Provider<Directory> output = KspGradleSubplugin.getKspKotlinOutputDir(project, target + 'Main', target)
             kotlin.sourceSets.named('commonMain', (KotlinSourceSet sourceSet) -> {
-                sourceSet.kotlin.srcDir(KspGradleSubplugin.getKspKotlinOutputDir(project, 'androidMain', 'android'))
+                sourceSet.kotlin.srcDir(output)
             })
+            if (target == 'jvm') {
+                // Kotlin requires each file to belong to one source set. KSP registers this directory
+                // in generatedKotlin with isolated projects and in kotlin otherwise.
+                kotlin.sourceSets.named('jvmMain', (KotlinSourceSet jvm) -> {
+                    Spec<FileTreeElement> generated = (FileTreeElement entry) -> entry.file.toPath().startsWith(output.get().asFile.toPath())
+                    jvm.generatedKotlin.exclude(generated)
+                    jvm.kotlin.exclude(generated)
+                })
+            }
         } else {
             KspSetup.setupKsp(project)
             DependencyExtensions.addKspDependencyForCommonMain(project, processor)
         }
     }
 
-    private static boolean isAndroidPresenterBuild(Project project) {
+    private static String presenterCodegenTarget(Project project) {
         if (!project.path.endsWith(':presenter') || !project.plugins.hasPlugin('com.android.kotlin.multiplatform.library')) {
-            return false
+            return null
         }
 
-        // A debug-only project can still run JVM tests or build the iOS framework.
         List<String> tasks = project.gradle.startParameter.taskNames
-        return tasks.size() == 1 && tasks.get(0) in [':app:assembleDebug', 'app:assembleDebug'] &&
-            !GradlePropertiesExtensions.isIosDebugBuildEnabled(project)
+        if (tasks.size() != 1 || GradlePropertiesExtensions.isIosDebugBuildEnabled(project)) {
+            return null
+        }
+
+        String task = tasks.get(0)
+        if (task in [':app:assembleDebug', 'app:assembleDebug']) {
+            return 'android'
+        }
+        // A presenter test can also compile other presenters on its JVM classpath.
+        if (task.endsWith(':presenter:jvmTest') || task == 'presenter:jvmTest') {
+            KotlinMultiplatformExtension kotlin = project.extensions.getByType(KotlinMultiplatformExtension)
+            if (kotlin.targets.names.contains('jvm')) {
+                return 'jvm'
+            }
+        }
+        return null
     }
 }
