@@ -15,16 +15,22 @@
  */
 package io.github.thomaskioko.gradle.plugins.setup
 
+import com.google.devtools.ksp.gradle.KspAATask
 import com.google.devtools.ksp.gradle.KspGradleSubplugin
+import io.github.thomaskioko.gradle.plugins.BasePlugin
+import io.github.thomaskioko.gradle.plugins.properties.PropertyKeys
+import io.github.thomaskioko.gradle.plugins.properties.ScaffoldProperties
 import io.github.thomaskioko.gradle.plugins.utils.DependencyExtensions
 import io.github.thomaskioko.gradle.plugins.utils.GradlePropertiesExtensions
 import io.github.thomaskioko.gradle.plugins.utils.VersionCatalog
 import org.gradle.api.Action
 import org.gradle.api.Project
+import org.gradle.api.Task
 import org.gradle.api.artifacts.Configuration
 import org.gradle.api.artifacts.Dependency
 import org.gradle.api.artifacts.MinimalExternalModuleDependency
 import org.gradle.api.file.Directory
+import org.gradle.api.file.FileCollection
 import org.gradle.api.file.FileTreeElement
 import org.gradle.api.provider.Property
 import org.gradle.api.provider.Provider
@@ -95,6 +101,10 @@ final class CodegenSetup {
         jvm.allDependencies.whenObjectAdded(otherProcessor)
         global.allDependencies.whenObjectAdded(otherProcessor)
 
+        if (project.gradle.startParameter.taskNames == [BasePlugin.LINUX_TEST]) {
+            configureLinuxCodegen(project, kotlin, output, useJvm)
+        }
+
         // Only commonMain can expose the generated graphs to shared code. Kotlin
         // rejects duplicate source ownership, so exclude the directory KSP adds.
         kotlin.sourceSets.getByName('commonMain').kotlin.srcDir(output.map((Directory dir) -> useJvm.get() ? [dir] : []))
@@ -102,6 +112,35 @@ final class CodegenSetup {
             Spec<FileTreeElement> generated = (FileTreeElement entry) -> useJvm.get() && entry.file.toPath().startsWith(output.get().asFile.toPath())
             sourceSet.generatedKotlin.exclude(generated)
             sourceSet.kotlin.exclude(generated)
+        })
+    }
+
+    private static void configureLinuxCodegen(
+        Project project,
+        KotlinMultiplatformExtension kotlin,
+        Provider<Directory> output,
+        Provider<Boolean> useJvm
+    ) {
+        // Wait for the module to declare its other processors and for KSP to add its source roots.
+        project.afterEvaluate((Project evaluated) -> {
+            if (!useJvm.get()) return
+
+            // Android also compiles the bindings. Keep JVM-only declarations and KSP's own
+            // output out of the processor inputs without changing the other KSP tasks.
+            FileCollection shared = kotlin.sourceSets.getByName('commonMain').kotlin.filter(
+                (File file) -> !file.toPath().startsWith(output.get().asFile.toPath())
+            )
+            evaluated.tasks.withType(KspAATask).configureEach((KspAATask task) -> {
+                if (task.name == 'kspKotlinJvm') {
+                    task.kspConfig.sourceRoots.setFrom(shared)
+                    task.kspConfig.javaSourceRoots.setFrom(shared)
+                }
+            })
+            evaluated.tasks.configureEach((Task task) -> {
+                if (task.name in ['kspAndroidMain', 'compileAndroidMain']) {
+                    task.dependsOn('kspKotlinJvm')
+                }
+            })
         })
     }
 
@@ -116,11 +155,17 @@ final class CodegenSetup {
         }
 
         List<String> tasks = project.gradle.startParameter.taskNames
-        if (tasks.size() != 1 || GradlePropertiesExtensions.isIosDebugBuildEnabled(project)) {
-            return null
-        }
+        if (tasks.size() != 1) return null
 
         String task = tasks.get(0)
+        if (task == BasePlugin.LINUX_TEST) {
+            ScaffoldProperties properties = ScaffoldProperties.scaffoldProperties(project)
+            if (!properties.linuxTestJvmCodegen.get() || properties.enableIos.get()) return null
+            if (GradlePropertiesExtensions.stringProperty(project, PropertyKeys.APP_DEBUG_ONLY).orNull != 'false') return null
+            return project.extensions.getByType(KotlinMultiplatformExtension).targets.names.contains('jvm') ? 'jvm' : null
+        }
+        if (GradlePropertiesExtensions.isIosDebugBuildEnabled(project)) return null
+
         if (task in [':app:assembleDebug', 'app:assembleDebug']) {
             return 'android'
         }

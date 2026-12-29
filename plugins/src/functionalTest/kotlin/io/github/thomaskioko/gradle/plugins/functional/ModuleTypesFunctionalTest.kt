@@ -374,6 +374,115 @@ class ModuleTypesFunctionalTest {
     }
 
     @Test
+    fun `should share JVM bindings given an explicit Linux test request`() {
+        val project = presenterApp()
+        val binding = File(project.rootDir, "features/x/presenter/build/generated/ksp/jvm/jvmMain/kotlin/Binding.kt")
+        binding.parentFile.mkdirs()
+        binding.writeText("class Binding")
+        val arguments = arrayOf("linuxTest", "-x", "$NAV:linuxTest", "-Papp.debugOnly=false", LINUX_CODEGEN, "--configuration-cache")
+
+        val build = project.runner(*arguments).build()
+        val second = project.runner(*arguments).build()
+
+        assertTrue(second.output, second.output.contains("Reusing configuration cache."))
+        assertTrue(build.output, build.output.contains("commonBinding:true jvmBinding:false"))
+        val declared = declared(build)
+        assertTrue(declared.toString(), declared.contains("kspJvm$CODEGEN_PROCESSOR"))
+        assertFalse(declared.contains("kspCommonMainMetadata$CODEGEN_PROCESSOR"))
+    }
+
+    @Test
+    fun `should exclude JVM sources given Linux tests with shared bindings`() {
+        val project = presenterApp(
+            """
+            tasks.named("linuxTest") { dependsOn("checkLinuxSources") }
+            tasks.register("checkLinuxSources") {
+                val processor = tasks.named<com.google.devtools.ksp.gradle.KspAATask>("kspKotlinJvm").get()
+                val kotlinFiles = processor.kspConfig.sourceRoots.files.map { it.name }
+                val javaFiles = processor.kspConfig.javaSourceRoots.files.map { it.name }
+                doLast {
+                    println("Kotlin inputs: " + kotlinFiles)
+                    println("Java inputs: " + javaFiles)
+                }
+            }
+            """.trimIndent(),
+        )
+        val presenter = File(project.rootDir, "features/x/presenter")
+        listOf("src/commonMain/kotlin/Shared.kt", "src/jvmMain/kotlin/JvmOnly.kt", "build/generated/ksp/jvm/jvmMain/kotlin/Binding.kt").forEach { path ->
+            val source = File(presenter, path)
+            source.parentFile.mkdirs()
+            source.writeText("class ${source.nameWithoutExtension}")
+        }
+
+        val build = project.runner("linuxTest", "-x", "$NAV:linuxTest", "-Papp.debugOnly=false", LINUX_CODEGEN).build()
+
+        assertTrue(build.output, build.output.contains("Kotlin inputs: [Shared.kt]"))
+        assertTrue(build.output, build.output.contains("Java inputs: [Shared.kt]"))
+    }
+
+    @Test
+    fun `should generate bindings before Android compilation given Linux tests without JVM tests`() {
+        val project = presenterApp(
+            """
+            configurations.configureEach {
+                exclude(group = "com.example.codegen")
+                exclude(group = "com.example.fixture")
+            }
+            tasks.named("linuxTest") { dependsOn("compileAndroidMain") }
+            """.trimIndent(),
+        )
+
+        val build = project.runner(
+            "linuxTest",
+            "-Papp.debugOnly=false",
+            LINUX_CODEGEN,
+            "-x",
+            "$NAV:linuxTest",
+            "-x",
+            "$PRESENTER:jvmTest",
+            "--dry-run",
+        ).build()
+
+        val generation = build.output.indexOf("$PRESENTER:kspKotlinJvm")
+        assertTrue(build.output, generation >= 0)
+        assertTrue(build.output, build.output.indexOf("$PRESENTER:compileAndroidMain") > generation)
+    }
+
+    @Test
+    fun `should keep shared bindings given Linux tests outside the opt-in`() {
+        val project = presenterApp()
+        val requests = listOf(
+            arrayOf("-Papp.debugOnly=false"),
+            arrayOf("-Papp.debugOnly=false", "-Papp.linuxTestJvmCodegen=false"),
+            arrayOf(LINUX_CODEGEN),
+            arrayOf(LINUX_CODEGEN, "-Papp.debugOnly=true"),
+            arrayOf(LINUX_CODEGEN, "-Papp.debugOnly=false", "-Papp.enableIos=true"),
+            arrayOf(LINUX_CODEGEN, "-Papp.debugOnly=false", "help"),
+        )
+
+        requests.forEach { arguments ->
+            val build = project.runner("linuxTest", "-x", "$NAV:linuxTest", *arguments).build()
+            val declared = declared(build)
+            assertTrue(build.output, declared.contains("kspCommonMainMetadata$CODEGEN_PROCESSOR"))
+            assertFalse(declared.contains("kspJvm$CODEGEN_PROCESSOR"))
+            assertFalse(build.output.contains("commonBinding:"))
+        }
+    }
+
+    @Test
+    fun `should keep shared bindings given Linux tests with another JVM processor`() {
+        val project = presenterApp("""dependencies { add("kspJvm", "com.example.fixture:other-processor:1.0") }""")
+
+        val build = project.runner("linuxTest", "-x", "$NAV:linuxTest", "-Papp.debugOnly=false", LINUX_CODEGEN).build()
+
+        val declared = declared(build)
+        assertTrue(build.output, declared.contains("kspCommonMainMetadata$CODEGEN_PROCESSOR"))
+        assertTrue(build.output, declared.contains("kspJvm:com.example.fixture:other-processor"))
+        assertFalse(declared.contains("kspJvm$CODEGEN_PROCESSOR"))
+        assertFalse(build.output.contains("commonBinding:"))
+    }
+
+    @Test
     fun `should keep shared navigation bindings given another JVM processor`() {
         val project = presenterApp("""dependencies { add("kspJvm", "com.example.fixture:other-processor:1.0") }""")
 
@@ -938,6 +1047,7 @@ class ModuleTypesFunctionalTest {
         const val SERIALIZATION_CORE = ":org.jetbrains.kotlinx:kotlinx-serialization-core"
         const val METRO_RUNTIME = ":dev.zacsweers.metro:runtime"
         const val CODEGEN_ANNOTATIONS = ":com.example.codegen:annotations"
+        const val LINUX_CODEGEN = "-Papp.linuxTestJvmCodegen=true"
         const val CODEGEN_PROCESSOR = ":com.example.codegen:processor"
         const val UI = ":features:home:ui"
         const val NAV_TASK = "$NAV:declaredDependencies"

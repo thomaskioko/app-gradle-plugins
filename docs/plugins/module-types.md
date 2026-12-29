@@ -63,12 +63,27 @@ a single target. Request one task at a time.
 This skips Kotlin metadata work for navigation in the requested presenter and the presenters
 it depends on. The plugin makes the generated bindings available to shared code in `commonMain`.
 
-IDE sync, iOS builds, aggregate tasks such as `jvmTest` and `linuxTest`, and commands that request
-multiple tasks still use the shared processor. A presenter that declares another processor in
-`kspJvm` or `ksp` also keeps shared navigation generation so its JVM files stay in `jvmMain`.
+IDE sync, iOS builds, aggregate tasks such as `jvmTest` and commands that request multiple tasks
+use the shared processor. A presenter that declares another processor in `kspJvm` or `ksp` also
+keeps shared navigation generation so its JVM files stay in `jvmMain`.
 
 The module keeps its own `scaffold {}` calls and its own `dependencies {}` block. The plugin
 removes nothing that a module declares.
+
+### Linux tests
+
+By default, `linuxTest` uses shared navigation generation. For a clean CI job, opt in to JVM
+generation for this command only. Leave `app.enableIos` off and set `app.debugOnly=false`.
+
+```bash
+./gradlew linuxTest -Papp.debugOnly=false -Papp.linuxTestJvmCodegen=true
+```
+
+The JVM processor reads only `commonMain` sources. Both JVM and Android compile the resulting
+bindings. This skips the native metadata work that shared navigation generation requires.
+The same command works locally. Switching between this command and a mixed request can make
+Gradle rerun tests or restore their previous results. Leave the flag out of `gradle.properties`
+to keep other builds on the default path.
 
 ## Ui
 

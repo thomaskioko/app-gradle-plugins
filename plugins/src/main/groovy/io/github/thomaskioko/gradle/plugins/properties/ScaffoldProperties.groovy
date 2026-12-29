@@ -28,6 +28,7 @@ final class ScaffoldProperties {
     final Provider<Boolean> composeReports
     final Provider<Boolean> debugOnly
     final Provider<Boolean> enableIos
+    final Provider<Boolean> linuxTestJvmCodegen
     final Provider<Boolean> enableLintRules
     final Provider<Boolean> javaToolchainsStrict
     final Provider<Boolean> explicitApi
@@ -50,6 +51,7 @@ final class ScaffoldProperties {
         composeReports = GradlePropertiesExtensions.booleanProperty(project, PropertyKeys.COMPOSE_REPORTS, false)
         debugOnly = GradlePropertiesExtensions.booleanProperty(project, PropertyKeys.APP_DEBUG_ONLY, false)
         enableIos = GradlePropertiesExtensions.booleanProperty(project, PropertyKeys.APP_ENABLE_IOS, false)
+        linuxTestJvmCodegen = GradlePropertiesExtensions.booleanProperty(project, PropertyKeys.APP_LINUX_TEST_JVM_CODEGEN, false)
         enableLintRules = GradlePropertiesExtensions.booleanProperty(project, PropertyKeys.APP_ENABLE_LINT_RULES, false)
         javaToolchainsStrict = GradlePropertiesExtensions.booleanProperty(project, PropertyKeys.JAVA_TOOLCHAINS_STRICT, false)
         explicitApi = GradlePropertiesExtensions.booleanProperty(project, PropertyKeys.KOTLIN_EXPLICIT_API, true)

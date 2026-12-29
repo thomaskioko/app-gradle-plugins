@@ -22,6 +22,7 @@ final class PropertyKeys {
 
     public static final String APP_DEBUG_ONLY = 'app.debugOnly'
     public static final String APP_ENABLE_IOS = 'app.enableIos'
+    public static final String APP_LINUX_TEST_JVM_CODEGEN = 'app.linuxTestJvmCodegen'
     public static final String APP_ENABLE_LINT_RULES = 'app.enableLintRules'
     public static final String APP_VERSION_SUFFIX = 'app.versionSuffix'
 
