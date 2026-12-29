@@ -5,6 +5,10 @@ on:
     tags:
       - 'v*'
   workflow_dispatch:
+  workflow_run:
+    workflows: [Build benchmarks]
+    types: [completed]
+    branches: [main]
 
 permissions:
   contents: read
@@ -17,8 +21,14 @@ jobs:
   deploy-docs:
     name: Deploy Documentation
     runs-on: ubuntu-latest
-    if: github.repository == 'thomaskioko/app-gradle-plugins'
+    if: >-
+      github.repository == 'thomaskioko/app-gradle-plugins' &&
+      (github.event_name != 'workflow_run' ||
+      (github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.head_repository.full_name == github.repository))
     permissions:
+      contents: read
+      actions: read
       pages: write
       id-token: write
     environment:
@@ -42,6 +52,14 @@ jobs:
 
       - name: Build site
         run: ./deploy_website.sh --ci
+
+      - name: Collect build health
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          BENCHMARK_RUN_ID: ${{ github.event.workflow_run.id }}
+        run: |
+          ./gradlew collectMetrics --no-configuration-cache
+          python3 benchmarks/health.py
 
       - name: Configure Pages
         uses: actions/configure-pages@v6

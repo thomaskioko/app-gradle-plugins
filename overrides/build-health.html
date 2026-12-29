@@ -1,0 +1,76 @@
+{% extends "main.html" %}
+
+{% block extrahead %}
+  {{ super() }}
+  <link rel="stylesheet" href="{{ 'build-health/health.css' | url }}">
+  <script defer src="{{ 'build-health/health.js' | url }}"></script>
+{% endblock %}
+
+{% block content %}
+  {{ super() }}
+  <section id="health" aria-label="Build metrics">
+    <div id="health-message" role="status">
+      <p>View the <a href="https://github.com/thomaskioko/app-gradle-plugins/actions/workflows/benchmarks.yml">benchmark runs</a>
+        and <a href="https://github.com/thomaskioko/app-gradle-plugins/actions/workflows/build.yml">CI jobs</a> on GitHub.</p>
+      <noscript>Enable JavaScript to explore the charts.</noscript>
+    </div>
+    <div id="dashboard" hidden>
+      <div class="health-meta">
+        <span>Branch <code>main</code></span>
+        <span id="updated"></span>
+        <a href="data.json" download>Download JSON</a>
+      </div>
+      <div class="health-toolbar">
+        <div class="health-views" role="group" aria-label="Data source">
+          <button type="button" data-view="builds">Build times</button>
+          <button type="button" data-view="ci">CI jobs</button>
+        </div>
+        <div class="health-period" role="group" aria-label="Time range">
+          <button type="button" data-days="7">7 days</button>
+          <button type="button" data-days="14">14 days</button>
+          <button type="button" data-days="30">30 days</button>
+        </div>
+      </div>
+      <p id="empty" role="status" hidden></p>
+      <div id="results">
+        <div id="cards" role="group" aria-label="Select a series"></div>
+        <section class="health-panel" aria-labelledby="series">
+          <div class="health-selection">
+            <div>
+              <h2 id="series"></h2>
+              <div id="context"></div>
+            </div>
+            <div class="health-controls">
+              <select id="scope" aria-label="History or individual run"></select>
+              <select id="metric" aria-label="Chart metric"></select>
+            </div>
+          </div>
+          <div class="health-stat" aria-live="polite">
+            <strong id="value"></strong>
+            <span id="description"></span>
+          </div>
+          <div id="plot"></div>
+          <div class="health-caption">
+            <span id="caption"></span>
+            <a id="latest" href="">View run ↗</a>
+          </div>
+        </section>
+        <div class="health-selection">
+          <h2 id="records"></h2>
+          <div class="health-pager">
+            <button type="button" id="previous">Previous</button>
+            <span id="page"></span>
+            <button type="button" id="next">Next</button>
+          </div>
+        </div>
+        <div class="health-scroll" role="region" aria-labelledby="records" tabindex="0">
+          <table aria-labelledby="records">
+            <thead></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+        <p id="explanation"></p>
+      </div>
+    </div>
+  </section>
+{% endblock %}

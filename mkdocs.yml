@@ -11,6 +11,7 @@ copyright: Copyright &copy; 2026 Thomas Kioko
 
 theme:
   name: material
+  custom_dir: overrides
   features:
     - content.action.edit
     - content.code.copy
@@ -107,5 +108,6 @@ nav:
       - Data model: internals/data-model.md
       - Consumer contract: internals/consumer-contract.md
       - Testing: internals/testing.md
+  - Build health: build-health/index.md
   - Change log: changelog.md
   - Releasing: releasing.md

@@ -35,6 +35,10 @@ ktlint rules for the conventions the type system can't enforce. For example, nav
 only constructed inside the modules that own it, and a binding comes from the code generation
 annotation rather than being written by hand.
 
+## Build health
+
+[Explore build and CI timings](build-health/index.md) for the standalone benchmark projects and GitHub Actions jobs on `main`.
+
 ## Documentation
 
 The [API reference](api/plugins-groovy/index.html) covers every plugin class and every option in
