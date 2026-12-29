@@ -1,0 +1,118 @@
+#health {
+  --line: var(--md-default-fg-color--lightest);
+  --muted: color-mix(in srgb, var(--md-default-fg-color) 78%, var(--md-default-bg-color));
+  --accent: var(--md-typeset-a-color);
+  --tint: color-mix(in srgb, var(--accent) 8%, var(--md-default-bg-color));
+  font-variant-numeric: tabular-nums;
+  font-size: .72rem;
+}
+#health [hidden] { display: none; }
+.health-controls, .health-meta, .health-toolbar, .health-selection, .health-caption, .health-stat, .health-pager {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .4rem .7rem;
+}
+.health-meta, .health-caption, #context, #description, #explanation, .health-pager {
+  font-size: .68rem;
+  color: var(--muted);
+}
+.health-meta { margin: -1rem 0 1.35rem; }
+.health-meta a { margin-left: auto; }
+.health-selection, .health-toolbar, .health-caption { justify-content: space-between; }
+.health-toolbar { border-bottom: 1px solid var(--line); }
+#health :is(button, select) {
+  color: inherit;
+  cursor: pointer;
+  font-size: inherit;
+}
+#health button:disabled { opacity: .45; cursor: default; }
+#health button:enabled:hover { color: var(--accent); }
+#health :focus-visible { outline: 2px solid var(--md-accent-fg-color); outline-offset: 2px; }
+.health-views, .health-period { display: flex; gap: .2rem; }
+.health-views button {
+  padding: .55rem .55rem;
+  border-bottom: 2px solid transparent;
+  font-weight: 600;
+}
+#health button[aria-pressed="true"] { color: var(--accent); }
+.health-views button[aria-pressed="true"] { border-color: var(--accent); }
+.health-period, .health-pager { font-size: .63rem; }
+.health-period button, .health-pager button { padding: .22rem .5rem; border-radius: .2rem; }
+.health-period button[aria-pressed="true"] { background: var(--tint); font-weight: 600; }
+#cards {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: .55rem;
+  margin: 1rem 0;
+}
+#cards button {
+  display: flex;
+  flex-direction: column;
+  align-items: start;
+  gap: .18rem;
+  border: 1px solid var(--line);
+  border-radius: .35rem;
+  text-align: left;
+  padding: .7rem;
+}
+#cards button:hover, #cards button[aria-pressed="true"] { border-color: var(--accent); }
+#cards button[aria-pressed="true"] { background: var(--tint); }
+#cards strong { font-size: 1.05rem; font-weight: 600; margin-top: auto; }
+#cards span { font-size: .69rem; font-weight: 500; }
+#cards small { font-size: .62rem; color: var(--muted); }
+.health-panel {
+  border: 1px solid var(--line);
+  border-radius: .4rem;
+  padding: 1rem;
+  margin-bottom: 1.25rem;
+}
+#health h2 { font-size: .9rem; line-height: 1.4; font-weight: 550; margin: 0; }
+#health select {
+  background: var(--md-default-bg-color);
+  border: 1px solid var(--line);
+  border-radius: .2rem;
+  padding: .32rem .5rem;
+  font-size: .67rem;
+}
+#context { margin-top: .14rem; }
+.health-stat { margin-top: .7rem; align-items: baseline; }
+#value { font-size: 1.45rem; letter-spacing: -.035em; font-weight: 600; }
+#plot { position: relative; margin: .45rem 0; }
+#plot svg { display: block; overflow: visible; width: 100%; }
+#plot text { fill: var(--muted); font-size: 12px; }
+#plot .mark { fill: var(--accent); }
+#plot .grid { stroke: var(--line); }
+#plot .trend { stroke: var(--accent); stroke-width: 2; fill: none; }
+#plot .hint {
+  position: absolute;
+  background: var(--md-default-fg-color);
+  color: var(--md-default-bg-color);
+  font-size: .65rem;
+  padding: .25rem .5rem;
+  border-radius: .2rem;
+  top: 0;
+  pointer-events: none;
+}
+#plot .hit:hover { fill: var(--accent); opacity: .1; }
+.health-scroll { overflow: auto; margin-top: .6rem; }
+#health .md-typeset__table { display: block; margin-bottom: 0; padding: 0; }
+#health .md-typeset__scrollwrap { margin: 0; }
+#health table {
+  display: table;
+  width: 100%;
+  white-space: nowrap;
+  font-size: .67rem;
+  margin: 0;
+}
+#health :is(th,td) { padding: .45rem .65rem; min-width: unset; text-align: right; }
+#health :is(th,td):first-child { text-align: left; }
+#health th { background: var(--md-code-bg-color); }
+#explanation { line-height: 1.65; }
+@media (max-width: 42em) {
+  #cards { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .4rem; }
+  #cards button { padding: .55rem; }
+  .health-panel { padding: .7rem; }
+  .health-meta a { margin-left: 0; }
+  .health-toolbar { flex-direction: column; align-items: flex-start; padding-bottom: .5rem; }
+}

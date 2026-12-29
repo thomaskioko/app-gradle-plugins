@@ -18,8 +18,18 @@ plugins {
     alias(libs.plugins.publish) apply false
 
     alias(libs.plugins.app.root)
+    alias(libs.plugins.app.metrics)
     alias(libs.plugins.spotless)
     alias(libs.plugins.app.spotless)
+}
+
+metrics {
+    ci {
+        repository.set("thomaskioko/app-gradle-plugins")
+        workflow.set("build.yml")
+        days.set(30)
+        cacheDir.set(layout.buildDirectory.dir("metrics-cache/ci"))
+    }
 }
 
 spotless {

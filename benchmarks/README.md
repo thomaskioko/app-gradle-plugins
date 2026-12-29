@@ -69,3 +69,20 @@ Compare the same scenario on the same runner with the same warmup and iteration 
 [Build benchmarks](../.github/workflows/benchmarks.yml) runs daily at 02:27 UTC. To start it manually, open **Actions → Build benchmarks → Run workflow**. Android runs on Ubuntu and iOS on Apple silicon. Each job writes the medians to its summary and keeps the reports as artifacts for 30 days. Timing differences do not fail a job. A failed build, invalid output or missing measurement does.
 
 Run the report and fixture tests with `python3 -m unittest discover -s benchmarks -v`. Pull requests run these tests without running timed builds.
+
+## Build health
+
+[Build health](https://thomaskioko.github.io/app-gradle-plugins/build-health/) shows up to 30 days of hosted measurements on `main`. The **Publish Docs** workflow rebuilds the site when a main benchmark succeeds. Manual and release publishing also refresh the page.
+
+**Build times** uses each successful run's two `runs.csv` artifacts. Select a scenario, a metric and a run to inspect individual builds. The history chart uses one median per run. Missing or expired artifact pairs are skipped with a workflow warning. If the triggering run is missing, the refresh stops and the previous site stays live. **CI jobs** displays execution and queue times for successful job attempts on pushes to `main` in `build.yml`.
+
+To preview the published data, install the [site dependencies](../mkdocs-requirements.txt), authenticate the GitHub CLI and set `GITHUB_TOKEN` with read access to Actions. From the repository root, run the following commands.
+
+```bash
+./deploy_website.sh --ci
+./gradlew collectMetrics --no-configuration-cache
+python3 benchmarks/health.py
+python3 -m http.server 8000 --bind 127.0.0.1 --directory site
+```
+
+Open [the local report](http://127.0.0.1:8000/build-health/). The browser reads one static JSON file. Without the generated file the page links to GitHub Actions.
