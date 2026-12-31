@@ -19,7 +19,7 @@ kotlinPoet = "2.5.0"
 ksp="2.3.16"
 metro = "1.6.1"
 publish = "0.37.0"
-roborazzi = "1.74.0"
+roborazzi = "1.85.0"
 spotless = "8.12.0"
 
 [libraries]
