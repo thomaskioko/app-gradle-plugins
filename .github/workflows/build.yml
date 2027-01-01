@@ -64,6 +64,7 @@ jobs:
             :codegen:processor:build \
             :codegen:processor-test:build \
             :lint-rules:build \
+            :launcher:build \
             --stacktrace
 
       - name: Upload build reports
@@ -122,6 +123,7 @@ jobs:
             :plugins:test \
             :plugins:functionalTest \
             :lint-rules:test \
+            :launcher:test \
             :codegen:processor-test:test \
             --stacktrace
 

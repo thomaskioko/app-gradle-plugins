@@ -30,3 +30,4 @@ rootProject.name = "app-gradle-plugins"
 includeBuild("codegen")
 includeBuild("plugins")
 includeBuild("lint-rules")
+includeBuild("launcher")
