@@ -38,7 +38,10 @@ internal class MainTest {
 
     @Test
     fun `should exit with 1 given a wrong option`() {
-        assertEquals(1, launcher("--device", "emulator-5554", "--timeout", "0").exitCode)
+        val result = launcher("--device", "R5CT20ABCDE", "--timeout", "0")
+
+        assertEquals(1, result.exitCode)
+        assertTrue("--timeout" in result.error, result.error)
     }
 
     @Test

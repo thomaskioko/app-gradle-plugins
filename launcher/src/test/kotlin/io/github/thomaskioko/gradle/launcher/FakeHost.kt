@@ -38,6 +38,7 @@ internal class FakeHost : Host {
     private var installedPackages: String = "package:$DEBUG_APP_ID\n"
     private var results: Map<String, CommandResult> = emptyMap()
     private var time: Instant = Instant.parse("2027-01-01T12:00:00Z")
+    private var timePerClockRead: Duration = Duration.ZERO
 
     private var logReadCount: Int = 0
     private var deviceTimeReadCount: Int = 0
@@ -66,6 +67,10 @@ internal class FakeHost : Host {
         isLogReadTimingOut = true
     }
 
+    fun setTimePerClockRead(value: Duration) {
+        timePerClockRead = value
+    }
+
     fun setDeviceTimes(vararg values: String) {
         deviceTimes = values.toList()
     }
@@ -78,8 +83,7 @@ internal class FakeHost : Host {
         installedPackages = value
     }
 
-    /** Sets the result of each command that has [argument] as one of its arguments. */
-    fun setResult(argument: String, result: CommandResult) {
+    fun setResultForCommandsWith(argument: String, result: CommandResult) {
         results = results + (argument to result)
     }
 
@@ -98,7 +102,7 @@ internal class FakeHost : Host {
         return CommandResult(exitCode = 0, output = output)
     }
 
-    override fun now(): Instant = time
+    override fun now(): Instant = time.also { time += timePerClockRead }
 
     override fun pause(duration: Duration) {
         recordedPauses += duration

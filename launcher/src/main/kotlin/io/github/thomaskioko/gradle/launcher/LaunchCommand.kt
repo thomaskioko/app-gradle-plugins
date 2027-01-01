@@ -55,7 +55,8 @@ private val ANDROID_EMULATOR = Regex("emulator-\\d+")
 private val IOS_SIMULATOR = Regex("booted|[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}", RegexOption.IGNORE_CASE)
 private val IOS_DEVICE = Regex("[0-9a-f]{8}-[0-9a-f]{16}|[0-9a-f]{40}", RegexOption.IGNORE_CASE)
 
-private val LOG_POLL_INTERVAL = Duration.ofMillis(500)
+private val SHORTEST_LOG_PAUSE = Duration.ofMillis(50)
+private val LONGEST_LOG_PAUSE = Duration.ofMillis(500)
 private val LOG_START = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ssZ").withZone(ZoneOffset.UTC)
 
 internal class LaunchCommand(private val host: Host) : CoreCliktCommand(name = "launcher") {
@@ -119,12 +120,12 @@ internal class LaunchCommand(private val host: Host) : CoreCliktCommand(name = "
         if (packages.lineSequence().none { it.trim() == "package:$APP_ID" }) {
             throw CliktError("$APP_ID is not installed on $device. Install the debug app first.")
         }
+        val arguments = launchArguments(scenario)
+        val start = if (arguments.isEmpty()) null else deviceTime()
         adb("shell", "am", "force-stop", APP_ID)
         if (clear) adb("shell", "pm", "clear", APP_ID)
-        val start = deviceTime()
-        val extras = launchArguments(scenario).flatMap { (name, value) -> listOf("--es", name, "'$value'") }
-        startActivity(extras)
-        return { timeLimit -> adb("logcat", "-d", "-T", start, timeLimit = timeLimit) }
+        startActivity(arguments.flatMap { (name, value) -> listOf("--es", name, "'$value'") })
+        return { timeLimit -> adb("logcat", "-d", "-T", checkNotNull(start), timeLimit = timeLimit) }
     }
 
     private fun deviceTime(): String {
@@ -198,18 +199,21 @@ internal class LaunchCommand(private val host: Host) : CoreCliktCommand(name = "
     private fun awaitLines(report: LaunchReport, readLog: (Duration) -> String): List<String> {
         val deadline = host.now() + Duration.ofSeconds(timeout.toLong())
         var lines = emptyList<String>()
-        while (host.now() < deadline) {
-            val timeLeft = Duration.between(host.now(), deadline)
+        while (true) {
+            val timeLimit = Duration.between(host.now(), deadline)
+            if (timeLimit <= Duration.ZERO) break
             val log = try {
-                readLog(minOf(timeLeft, COMMAND_TIME_LIMIT))
+                readLog(minOf(timeLimit, COMMAND_TIME_LIMIT))
             } catch (exception: CommandTimeout) {
-                if (timeLeft > COMMAND_TIME_LIMIT) throw exception
+                if (timeLimit > COMMAND_TIME_LIMIT) throw exception
                 break
             }
-            if (host.now() > deadline) break
+            val timeLeft = Duration.between(host.now(), deadline)
+            if (timeLeft.isNegative) break
             lines = launchLines(log)
             if (report.missing(lines).isEmpty()) break
-            host.pause(minOf(Duration.between(host.now(), deadline), LOG_POLL_INTERVAL))
+            val halfOfTimeLeft = timeLeft.dividedBy(2).coerceIn(SHORTEST_LOG_PAUSE, LONGEST_LOG_PAUSE)
+            host.pause(minOf(halfOfTimeLeft, timeLeft))
         }
         return lines
     }

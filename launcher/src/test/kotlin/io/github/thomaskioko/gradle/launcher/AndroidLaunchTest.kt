@@ -60,8 +60,8 @@ internal class AndroidLaunchTest {
         assertEquals(
             listOf(
                 shell("pm", "list", "packages", DEBUG_APP_ID),
-                shell("am", "force-stop", DEBUG_APP_ID),
                 shell("date", "+%s.%N"),
+                shell("am", "force-stop", DEBUG_APP_ID),
                 shell(
                     "am", "start", "-W", "-n", ACTIVITY,
                     "--es", "TVMANIAC_FLAG_OVERRIDES", """'{"first_flag":true,"second_flag":false}'""",
@@ -95,7 +95,7 @@ internal class AndroidLaunchTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = ["unauthenticated", "authenticatedTrakt", "unairedSeason"])
+    @ValueSource(strings = ["unauthenticated", "unairedSeason"])
     fun `should send the scenario given a name that the app has`(name: String) {
         launch.host.setLogs("Launch arguments: scenario $name")
 
@@ -130,18 +130,21 @@ internal class AndroidLaunchTest {
 
     @ParameterizedTest
     @ValueSource(strings = ["1798804800.N\n", "1798804800\n", ""])
-    fun `should fail before the start given a device time without milliseconds`(time: String) {
+    fun `should fail before any change given a device time without milliseconds`(time: String) {
         launch.host.setDeviceTimes(time)
 
-        val error = failure()
+        val error = failure("--clear", "--flag", "first_flag=true")
 
         assertEquals("Could not read the time of $EMULATOR from date +%s.%N, which gave '${time.trim()}'.", error)
-        assertTrue(launch.host.commands.none { "start" in it })
+        assertEquals(
+            listOf(shell("pm", "list", "packages", DEBUG_APP_ID), shell("date", "+%s.%N")),
+            launch.host.commands,
+        )
     }
 
     @Test
     fun `should fail given an activity that does not start although am exits with 0`() {
-        launch.host.setResult(
+        launch.host.setResultForCommandsWith(
             "start",
             CommandResult(
                 exitCode = 0,
@@ -164,6 +167,23 @@ internal class AndroidLaunchTest {
         val clear = commands.indexOf(shell("pm", "clear", DEBUG_APP_ID))
         assertTrue(clear > commands.indexOf(shell("am", "force-stop", DEBUG_APP_ID)))
         assertTrue(clear < commands.indexOfFirst { "start" in it })
+    }
+
+    @Test
+    fun `should clear and start without the device time given no argument that gets a log line`() {
+        launch.host.setDeviceTimes("1798804800\n")
+
+        start("--clear")
+
+        assertEquals(
+            listOf(
+                shell("pm", "list", "packages", DEBUG_APP_ID),
+                shell("am", "force-stop", DEBUG_APP_ID),
+                shell("pm", "clear", DEBUG_APP_ID),
+                shell("am", "start", "-W", "-n", ACTIVITY),
+            ),
+            launch.host.commands,
+        )
     }
 
     @Test
@@ -217,7 +237,7 @@ internal class AndroidLaunchTest {
 
     @Test
     fun `should fail with the command and its error output given a command that fails`() {
-        launch.host.setResult("force-stop", CommandResult(exitCode = 1, error = "adb: device offline\n"))
+        launch.host.setResultForCommandsWith("force-stop", CommandResult(exitCode = 1, error = "adb: device offline\n"))
 
         val error = failure()
 

@@ -62,6 +62,27 @@ internal class LaunchReportTest {
     }
 
     @Test
+    fun `should use a line that is logged late in the last second given a short timeout`() {
+        launch.host.setLogs("", "", APPLIED_FIRST)
+
+        start("--flag", "first_flag=true", "--timeout", "1")
+
+        assertEquals(listOf(POLL, Duration.ofMillis(250)), launch.host.pauses)
+    }
+
+    @Test
+    fun `should end with the timeout message given a deadline that passes while the log is checked`() {
+        launch.host.setLogs(APPLIED_FIRST)
+        launch.host.setTimePerClockRead(Duration.ofMillis(300))
+
+        val error = failure("--flag", "first_flag=true", "--scenario", "search", "--timeout", "1")
+
+        assertEquals("Timed out after 1 seconds. No log line for scenario search.", error)
+        assertTrue(launch.host.pauses.none { it.isNegative })
+        assertTrue("Launch arguments: applied flag overrides first_flag\n" in launch.output)
+    }
+
+    @Test
     fun `should not use a line that arrives after the timeout given a slow log read`() {
         launch.host.setLogs(APPLIED_FIRST)
         launch.host.setLogReadDuration(Duration.ofSeconds(10))
@@ -75,12 +96,12 @@ internal class LaunchReportTest {
 
     @Test
     fun `should give each log read and pause only the time that is left given a short timeout`() {
-        launch.host.setLogReadDuration(Duration.ofMillis(400))
+        launch.host.setLogReadDuration(Duration.ofMillis(320))
 
         failure("--flag", "first_flag=true", "--timeout", "1")
 
-        assertEquals(listOf(Duration.ofMillis(1000), Duration.ofMillis(100)), logReadLimits())
-        assertEquals(listOf(POLL), launch.host.pauses)
+        assertEquals(listOf(Duration.ofMillis(1000), Duration.ofMillis(340)), logReadLimits())
+        assertEquals(listOf(Duration.ofMillis(340), Duration.ofMillis(20)), launch.host.pauses)
     }
 
     @Test
@@ -133,6 +154,10 @@ internal class LaunchReportTest {
         val error = failure("--scenario", "authenticatedTrakt")
 
         assertEquals("The app ignored scenario authenticatedTrakt.", error)
+        assertEquals(
+            listOf("--es", "TVMANIAC_STUB_SCENARIO", "'authenticatedTrakt'"),
+            launch.host.commands.single { "start" in it }.takeLast(3),
+        )
         assertEquals(emptyList<Duration>(), launch.host.pauses)
     }
 

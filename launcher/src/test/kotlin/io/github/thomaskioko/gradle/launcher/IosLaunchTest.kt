@@ -25,6 +25,7 @@ import org.junit.jupiter.api.io.TempDir
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.ValueSource
 import java.nio.file.Path
+import java.time.Duration
 import kotlin.io.path.createDirectories
 
 private const val SIMULATOR = "6F1C2B3A-1D2E-4F50-9A8B-7C6D5E4F3A2B"
@@ -139,6 +140,16 @@ internal class IosLaunchTest {
         )
     }
 
+    @Test
+    fun `should give the log read only the time that is left given a short timeout`() {
+        launch.host.setLogs("Launch arguments: applied flag overrides first_flag")
+
+        start("--flag", "first_flag=true", "--timeout", "1")
+
+        val limits = launch.host.commands.zip(launch.host.timeLimits).filter { "show" in it.first }.map { it.second }
+        assertEquals(listOf(Duration.ofSeconds(1)), limits)
+    }
+
     @ParameterizedTest
     @ValueSource(strings = ["", "$APP_ID: unknown\n", "com.example.other: 12\n"])
     fun `should fail given a launch that prints no process id`(output: String) {
@@ -185,7 +196,7 @@ internal class IosLaunchTest {
 
     @Test
     fun `should fail before the start given an app that is not installed`() {
-        launch.host.setResult("get_app_container", CommandResult(exitCode = 2, error = "No such file or directory\n"))
+        launch.host.setResultForCommandsWith("get_app_container", CommandResult(exitCode = 2, error = "No such file or directory\n"))
 
         val error = assertThrows(CliktError::class.java) { start() }
 
