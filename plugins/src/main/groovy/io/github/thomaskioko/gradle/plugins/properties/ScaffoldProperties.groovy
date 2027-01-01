@@ -35,6 +35,7 @@ final class ScaffoldProperties {
     final Provider<Boolean> explicitApi
     final Provider<String> appVersionSuffix
     final Provider<String> packageName
+    final Provider<String> designTokensSwiftDir
     final Provider<String> releaseType
     final Provider<Boolean> releaseBeta
     final Provider<Boolean> releaseDryRun
@@ -59,6 +60,7 @@ final class ScaffoldProperties {
         explicitApi = GradlePropertiesExtensions.booleanProperty(project, PropertyKeys.KOTLIN_EXPLICIT_API, true)
         appVersionSuffix = GradlePropertiesExtensions.stringProperty(project, PropertyKeys.APP_VERSION_SUFFIX).orElse('-beta')
         packageName = GradlePropertiesExtensions.stringProperty(project, PropertyKeys.PACKAGE_NAME)
+        designTokensSwiftDir = GradlePropertiesExtensions.stringProperty(project, PropertyKeys.DESIGN_TOKENS_SWIFT_DIR)
         releaseType = GradlePropertiesExtensions.stringProperty(project, PropertyKeys.RELEASE_TYPE).orElse('minor')
         releaseBeta = GradlePropertiesExtensions.stringProperty(project, PropertyKeys.RELEASE_BETA)
             .map(new IsPropertySet())

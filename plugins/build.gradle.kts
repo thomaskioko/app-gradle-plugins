@@ -280,6 +280,11 @@ gradlePlugin {
         implementationClass = "io.github.thomaskioko.gradle.plugins.ResourceGeneratorPlugin"
     }
 
+    plugins.create("designTokensPlugin") {
+        id = "io.github.thomaskioko.gradle.plugins.design.tokens"
+        implementationClass = "io.github.thomaskioko.gradle.plugins.DesignTokensPlugin"
+    }
+
     plugins.create("buildConfigGeneratorPlugin") {
         id = "io.github.thomaskioko.gradle.plugins.buildconfig"
         implementationClass = "io.github.thomaskioko.gradle.plugins.BuildConfigGeneratorPlugin"

@@ -76,6 +76,7 @@ app-testing = { id = "io.github.thomaskioko.gradle.plugins.testing", version.ref
 app-baseline-profile = { id = "io.github.thomaskioko.gradle.plugins.baseline.profile", version.ref = "app-gradle-plugins" }
 app-buildconfig = { id = "io.github.thomaskioko.gradle.plugins.buildconfig", version.ref = "app-gradle-plugins" }
 app-resource-generator = { id = "io.github.thomaskioko.gradle.plugins.resource.generator", version.ref = "app-gradle-plugins" }
+app-design-tokens = { id = "io.github.thomaskioko.gradle.plugins.design.tokens", version.ref = "app-gradle-plugins" }
 app-spotless = { id = "io.github.thomaskioko.gradle.plugins.spotless", version.ref = "app-gradle-plugins" }
 app-metrics = { id = "io.github.thomaskioko.gradle.plugins.metrics", version.ref = "app-gradle-plugins" }
 
@@ -119,6 +120,7 @@ plugins {
     alias(libs.plugins.app.api) apply false
     alias(libs.plugins.app.implementation) apply false
     alias(libs.plugins.app.testing) apply false
+    alias(libs.plugins.app.design.tokens) apply false
 }
 ```
 
