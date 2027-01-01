@@ -14,6 +14,7 @@ androidx-lint = "1.0.0"
 dokka = "2.3.1"
 firebase-crashlytics-gradle = "3.0.8"
 gradle-doctor = "0.12.1"
+gson = "2.11.0"
 kctfork = "0.16.0"
 kotlin = "2.5.0"
 kotlinPoet = "2.5.0"
@@ -27,6 +28,7 @@ spotless = "8.12.0"
 baselineprofile-gradlePlugin = { group = "androidx.benchmark", name = "benchmark-baseline-profile-gradle-plugin", version.ref = "baselineprofile" }
 clikt-core = { module = "com.github.ajalt.clikt:clikt-core", version.ref = "clikt" }
 spotless-gradle-plugin = { module = "com.diffplug.spotless:spotless-plugin-gradle", version.ref = "spotless" }
+gson = { module = "com.google.code.gson:gson", version.ref = "gson" }
 kotlinpoet = { module = "com.squareup:kotlinpoet", version.ref = "kotlinPoet" }
 
 # Build logic dependencies

@@ -15,6 +15,7 @@
  */
 package io.github.thomaskioko.gradle.tasks
 
+import java.nio.file.Files
 import javax.inject.Inject
 import org.gradle.api.DefaultTask
 import org.gradle.api.file.ConfigurableFileCollection
@@ -159,7 +160,7 @@ abstract class GenerateDesignTokensTask extends DefaultTask {
             add(files, rootDirectory.get().dir(swiftPath.get()), DesignTokensSwiftWriter.files(tokens))
         }
 
-        generatedFiles.files.findAll { File file -> !files.containsKey(file) }.each { File file -> file.delete() }
+        generatedFiles.files.findAll { File file -> !files.containsKey(file) }.each { File file -> Files.delete(file.toPath()) }
         files.each { File file, String text ->
             file.parentFile.mkdirs()
             file.setText(text, 'UTF-8')

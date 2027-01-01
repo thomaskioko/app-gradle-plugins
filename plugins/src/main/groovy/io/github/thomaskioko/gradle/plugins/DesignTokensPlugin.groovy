@@ -55,7 +55,7 @@ final class DesignTokensPlugin implements Plugin<Project> {
         TaskProvider<GenerateDesignTokensTask> generate = target.tasks.register('generateDesignTokens', GenerateDesignTokensTask, (GenerateDesignTokensTask task) -> {
             task.tokensFile.set(target.layout.projectDirectory.file('tokens.json'))
             task.packageName.set(Extensions.pathBasedAndroidNamespace(target))
-            task.swiftPath.set(properties.designTokensSwiftDir)
+            task.swiftPath.set(properties.designTokensSwiftDir.filter((String path) -> !path.isEmpty()))
             task.rootDirectory.set(target.isolated.rootProject.projectDirectory)
             task.kotlinDirectory.set(target.layout.projectDirectory.dir('src/main/kotlin'))
             task.resourceDirectory.set(target.layout.projectDirectory.dir('src/main/res'))
