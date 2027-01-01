@@ -645,7 +645,7 @@ class DesignTokensReaderTest {
     }
 
     @Test
-    fun `should name the token given an exponent that Gson cannot hold as a decimal`() {
+    fun `should name the token given a dimension of 1e10000`() {
         assertFailure(
             """{"spacing": {"${'$'}type": "dimension", "medium": {"${'$'}value": 1e10000}}}""",
             "spacing.medium has the value 1e10000, which is not a number that a Float can hold",
@@ -653,7 +653,7 @@ class DesignTokensReaderTest {
     }
 
     @Test
-    fun `should name the token given an exponent above the Int range`() {
+    fun `should name the token given a dimension of 1e2147483648`() {
         assertFailure(
             """{"spacing": {"${'$'}type": "dimension", "medium": {"${'$'}value": 1e2147483648}}}""",
             "spacing.medium has the value 1e2147483648, which is not a number that a Float can hold",
@@ -661,7 +661,7 @@ class DesignTokensReaderTest {
     }
 
     @Test
-    fun `should name the token given a negative exponent below the Float range`() {
+    fun `should name the token given a dimension of 1e-10000`() {
         assertFailure(
             """{"spacing": {"${'$'}type": "dimension", "medium": {"${'$'}value": 1e-10000}}}""",
             "spacing.medium has the value 1e-10000, which is not a number that a Float can hold",
@@ -669,7 +669,7 @@ class DesignTokensReaderTest {
     }
 
     @Test
-    fun `should name the token given an exponent with too many digits`() {
+    fun `should name the token given a dimension of 1e99999999999`() {
         assertFailure(
             """{"spacing": {"${'$'}type": "dimension", "medium": {"${'$'}value": 1e99999999999}}}""",
             "spacing.medium has the value 1e99999999999, which is not a number that the plugin can read",
@@ -677,12 +677,12 @@ class DesignTokensReaderTest {
     }
 
     @Test
-    fun `should read zero given a zero with an extreme exponent`() {
+    fun `should read a plain zero given a zero with an extreme exponent`() {
         val tokens = DesignTokensReader.read(
-            """{"size": {"${'$'}type": "number", "none": {"${'$'}value": 0e10000}}}""",
+            """{"size": {"${'$'}type": "number", "large": {"${'$'}value": 0e10000}, "small": {"${'$'}value": 0e-2147483647}}}""",
         )
 
-        assertEquals("0", (tokens.groups.getValue("SizeTokens")["none"] as BigDecimal).toPlainString())
+        assertEquals(mapOf("large" to BigDecimal.ZERO, "small" to BigDecimal.ZERO), tokens.groups.getValue("SizeTokens"))
     }
 
     @Test

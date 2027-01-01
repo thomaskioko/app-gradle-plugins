@@ -365,6 +365,9 @@ final class DesignTokensReader {
         } catch (NumberFormatException ignored) {
             throw wrongValue(key, value, 'a number that the plugin can read')
         }
+        if (number?.signum() == 0) {
+            number = BigDecimal.ZERO
+        }
         if (number == null || (min != null && number < min) || (max != null && number > max)) {
             throw wrongValue(key, value, expected)
         }
