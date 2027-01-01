@@ -640,15 +640,56 @@ class DesignTokensReaderTest {
     fun `should name the token given a dimension too large for a Float`() {
         assertFailure(
             """{"spacing": {"${'$'}type": "dimension", "medium": {"${'$'}value": 1e39}}}""",
-            "spacing.medium has the value 1E+39, which is not a number that a Float can hold",
+            "spacing.medium has the value 1e39, which is not a number that a Float can hold",
         )
+    }
+
+    @Test
+    fun `should name the token given an exponent that Gson cannot hold as a decimal`() {
+        assertFailure(
+            """{"spacing": {"${'$'}type": "dimension", "medium": {"${'$'}value": 1e10000}}}""",
+            "spacing.medium has the value 1e10000, which is not a number that a Float can hold",
+        )
+    }
+
+    @Test
+    fun `should name the token given an exponent above the Int range`() {
+        assertFailure(
+            """{"spacing": {"${'$'}type": "dimension", "medium": {"${'$'}value": 1e2147483648}}}""",
+            "spacing.medium has the value 1e2147483648, which is not a number that a Float can hold",
+        )
+    }
+
+    @Test
+    fun `should name the token given a negative exponent below the Float range`() {
+        assertFailure(
+            """{"spacing": {"${'$'}type": "dimension", "medium": {"${'$'}value": 1e-10000}}}""",
+            "spacing.medium has the value 1e-10000, which is not a number that a Float can hold",
+        )
+    }
+
+    @Test
+    fun `should name the token given an exponent with too many digits`() {
+        assertFailure(
+            """{"spacing": {"${'$'}type": "dimension", "medium": {"${'$'}value": 1e99999999999}}}""",
+            "spacing.medium has the value 1e99999999999, which is not a number that the plugin can read",
+        )
+    }
+
+    @Test
+    fun `should read zero given a zero with an extreme exponent`() {
+        val tokens = DesignTokensReader.read(
+            """{"size": {"${'$'}type": "number", "none": {"${'$'}value": 0e10000}}}""",
+        )
+
+        assertEquals("0", (tokens.groups.getValue("SizeTokens")["none"] as BigDecimal).toPlainString())
     }
 
     @Test
     fun `should name the token given a number that is zero as a Float`() {
         assertFailure(
             """{"opacity": {"${'$'}type": "number", "faint": {"${'$'}value": 1e-50}}}""",
-            "opacity.faint has the value 1E-50, which is not a number that a Float can hold",
+            "opacity.faint has the value 1e-50, which is not a number that a Float can hold",
         )
     }
 
@@ -656,7 +697,7 @@ class DesignTokensReaderTest {
     fun `should name the part given a shadow offset too large for a Float`() {
         assertFailure(
             """{"shadow": {"${'$'}type": "shadow", "card": {"${'$'}value": {"color": "#000000", "radius": 1, "x": -1e39, "y": 0}}}}""",
-            "shadow.card.x has the value -1E+39, which is not a number that a Float can hold",
+            "shadow.card.x has the value -1e39, which is not a number that a Float can hold",
         )
     }
 
@@ -664,7 +705,7 @@ class DesignTokensReaderTest {
     fun `should name the part given a letter spacing that is zero as a Float`() {
         assertFailure(
             """{"typography": {"${'$'}type": "typography", "body": {"${'$'}value": {"fontSize": 14, "lineHeight": 20, "letterSpacing": 1e-50, "fontWeight": 400}}}}""",
-            "typography.body.letterSpacing has the value 1E-50, which is not a number that a Float can hold",
+            "typography.body.letterSpacing has the value 1e-50, which is not a number that a Float can hold",
         )
     }
 
@@ -672,7 +713,7 @@ class DesignTokensReaderTest {
     fun `should name the part given a stop opacity that is zero as a Float`() {
         assertFailure(
             """{"gradient": {"${'$'}type": "gradient", "scrim": {"${'$'}value": [{"position": 0, "opacity": 1e-50}, {"position": 1, "opacity": 1}]}}}""",
-            "gradient.scrim[0].opacity has the value 1E-50, which is not a number that a Float can hold",
+            "gradient.scrim[0].opacity has the value 1e-50, which is not a number that a Float can hold",
         )
     }
 
