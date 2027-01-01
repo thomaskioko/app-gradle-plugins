@@ -41,9 +41,10 @@ import org.gradle.work.DisableCachingByDefault
  * Gradle task that writes the Kotlin, Swift and Android resource files from a token file. The design
  * tokens plugin registers it as {@code generateDesignTokens}.
  *
- * <p>The task writes into the source tree, so the files can be committed. Each file it writes starts
- * with a line that names the task. It deletes a file with that line when the token file no longer
- * gives it, and it deletes no other file.</p>
+ * <p>The task writes into the source tree, so the files can be committed. Each file it writes names
+ * the task in a comment at the top: on the first line, or on the second line of an XML file. It
+ * deletes a file with that comment when the token file no longer gives it, and it deletes no other
+ * file.</p>
  */
 @DisableCachingByDefault(because = 'Writes into the source tree of the repository')
 abstract class GenerateDesignTokensTask extends DefaultTask {

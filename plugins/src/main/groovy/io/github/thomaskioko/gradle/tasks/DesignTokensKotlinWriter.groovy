@@ -91,7 +91,12 @@ final class DesignTokensKotlinWriter {
             .indent('    ')
             .addKotlinDefaultImports(true, false)
         types.each { TypeSpec type -> file.addType(type) }
-        return file.build().toString().replace(' = \n', ' =\n').replaceAll(':\n +', ': ')
+        return joinWraps(file.build().toString())
+    }
+
+    private static String joinWraps(String text) {
+        String joined = text.replaceAll("(?<=[\\p{L}\\p{N}_`:=])\n ++(?!${THEME_CLASS}\\()".toString(), ' ')
+        return joined.replace(' = \n', ' =\n')
     }
 
     private static String hex(long color) {

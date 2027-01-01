@@ -70,6 +70,7 @@ The names `$type`, `$value` and `{group.name}` references come from the
 form than the format gives them.
 
 - An object with a `$value` is a token, and any other object is a group.
+- A name cannot contain a dot, because a reference separates names with dots.
 - `$type` is on the token or on a group above it. A reference with no `$type` of its own takes the
   type of the token it points to.
 - The one type is `color`, written as `#RRGGBB` or `#RRGGBBAA`.
@@ -136,8 +137,8 @@ enum ColorTokens {
 The Swift names end in `.generated.swift`, because Swift refuses two files with one name in a
 target. A target can then keep its own `ColorTokens.swift`.
 
-A color is one number with alpha first, `0xAARRGGBB`, in Kotlin, Swift and XML. The JSON file has
-alpha last.
+A color has alpha first in the generated files: one number, `0xAARRGGBB`, in Kotlin and Swift, and
+`#AARRGGBB` in XML. The JSON file has alpha last.
 
 The names of nested groups join into one name: `status.success` gives `statusSuccess`. Other
 characters than letters and digits split words too, so `on-primary` gives `onPrimary`. A Kotlin
@@ -145,22 +146,26 @@ constant has the same name in capitals, `STATUS_SUCCESS`. A resource keeps the n
 
 Commit the generated files. Swift packages and Bazel compile them without a Gradle run. An iOS build
 does not run the task, so run it after you change `tokens.json`. To catch a file that someone forgot
-to commit, run the task in CI and check that git sees no change:
+to commit, run the task in CI and fail the step when git sees a change:
 
 ```bash
 ./gradlew :design-tokens:generateDesignTokens
-git status --porcelain -- design-tokens/src ios/Packages/DesignSystem/Sources/DesignSystem/Generated
+changes=$(git status --porcelain -- design-tokens/src ios/Packages/DesignSystem/Sources/DesignSystem/Generated)
+echo "$changes"
+test -z "$changes"
 ```
 
-The second command prints nothing when every file is current.
+The last command fails when a generated file is changed, new or deleted, and the line before it names
+the file.
 
 The Android build, the Spotless tasks and the dependency analysis of the module run the task first,
 so they read the current values. A run with no change is up to date, and a run after a hand edit
 writes the file again.
 
-Each generated file starts with a line that names the task. When a group leaves `tokens.json`, the
-task deletes the files that have this line and are no longer generated. It does not delete a file
-without the line, so your own files in these folders stay. It does replace a file of yours that has
+Each generated file names the task in a comment. The comment is the first line of a Kotlin or Swift
+file, and the second line of an XML file, after the XML declaration. When a group leaves
+`tokens.json`, the task deletes the files that have this comment and are no longer generated. It does
+not delete a file without the comment, so your own files in these folders stay. It does replace a file of yours that has
 the name of a generated file. If you change or remove the Swift folder setting, delete the old
 Swift files yourself.
 
@@ -168,9 +173,12 @@ Swift files yourself.
 
 The task fails and names the token or the group when:
 
-- a theme lacks a color that another theme has
+- a theme lacks a color that another theme has, or no theme has a color
 - a reference points to no token, or references form a circle
 - a token has no type, an unknown type, or a value that is not a color
 - two names give the same Kotlin or Swift name, or a name starts with a digit
+- a name contains a dot
+- two groups give file names that differ only in case, such as `brand-name` and `brandname`
 - a token is not inside a group, or a theme color is not inside a theme
-- a resource lacks its `light` or `dark` value, or has a name that Android cannot use
+- a resource lacks its `light` or `dark` value, or has a name that Android cannot use, such as a
+  Java keyword

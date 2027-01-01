@@ -214,6 +214,62 @@ class DesignTokensReaderTest {
         )
     }
 
+    @Test
+    fun `should name the token given a name with a dot`() {
+        assertFailure(
+            """{"color": {"${'$'}type": "color", "status.success": {"${'$'}value": "#000000"}, "status": {"success": {"${'$'}value": "#000000"}}}}""",
+            "color.status.success has a name with a dot, status.success",
+        )
+    }
+
+    @Test
+    fun `should name both groups given file names that differ only in case`() {
+        assertFailure(
+            """{"brand-name": {"${'$'}type": "color", "first": {"${'$'}value": "#000000"}}, "brandname": {"${'$'}type": "color", "second": {"${'$'}value": "#000000"}}}""",
+            "brand-name and brandname give file names that differ only in case",
+        )
+    }
+
+    @Test
+    fun `should name the missing token given a theme with no color`() {
+        assertFailure(
+            """{"theme": {"light": {"${'$'}type": "color", "primary": {"${'$'}value": "#000000"}}, "dark": {"${'$'}type": "color"}}}""",
+            "theme.dark.primary is missing, and theme.light.primary exists",
+        )
+    }
+
+    @Test
+    fun `should name the theme given only themes with no color`() {
+        assertFailure(
+            """{"theme": {"dark": {"${'$'}type": "color"}}}""",
+            "theme.dark has no color",
+        )
+    }
+
+    @Test
+    fun `should name the resource given a resource with no value`() {
+        assertFailure(
+            """{"resource": {"splash": {"${'$'}type": "color"}}}""",
+            "resource.splash has no light value",
+        )
+    }
+
+    @Test
+    fun `should name the resource given no light value`() {
+        assertFailure(
+            """{"resource": {"splash": {"${'$'}type": "color", "dark": {"${'$'}value": "#000000"}}}}""",
+            "resource.splash has no light value",
+        )
+    }
+
+    @Test
+    fun `should name the token given a resource name that is a Java keyword`() {
+        assertFailure(
+            """{"resource": {"class": {"${'$'}type": "color", "light": {"${'$'}value": "#000000"}, "dark": {"${'$'}value": "#000000"}}}}""",
+            "resource.class gives no Android resource name",
+        )
+    }
+
     private fun assertFailure(json: String, message: String) {
         val failure = assertThrows(GradleException::class.java) { DesignTokensReader.read(json) }
 

@@ -18,6 +18,7 @@ package io.github.thomaskioko.gradle.tasks
 import groovy.json.JsonSlurper
 import groovy.transform.PackageScope
 import java.util.regex.Pattern
+import javax.lang.model.SourceVersion
 import org.gradle.api.GradleException
 
 /**
@@ -59,10 +60,12 @@ final class DesignTokensReader {
      */
     static DesignTokens read(String json) {
         Map<String, Token> tokens = [:]
-        collect((Map<String, Object>) new JsonSlurper().parseText(json), [], null, tokens)
+        Map<String, Object> root = (Map<String, Object>) new JsonSlurper().parseText(json)
+        collect(root, [], null, tokens)
 
         DesignTokens result = new DesignTokens()
         Map<String, Map<String, String>> names = [:]
+        Map<String, String> fileNames = [:]
         tokens.each { String key, Token token ->
             long color = resolve(key, tokens, [])
             List<String> path = token.path
@@ -80,7 +83,7 @@ final class DesignTokensReader {
                 if (path.size() != 3 || !(path[2] == 'light' || path[2] == 'dark')) {
                     throw new GradleException("${key} is not the light or dark value of a resource".toString())
                 }
-                if (!RESOURCE_NAME.matcher(path[1]).matches()) {
+                if (!RESOURCE_NAME.matcher(path[1]).matches() || SourceVersion.isKeyword(path[1])) {
                     throw new GradleException("resource.${path[1]} gives no Android resource name".toString())
                 }
                 (path[2] == 'light' ? result.light : result.dark).put(path[1], color)
@@ -90,14 +93,23 @@ final class DesignTokensReader {
                 }
                 String group = name([path[0]], path[0]).capitalize() + 'Tokens'
                 claim(names, '', group, path[0])
+                String sameFile = fileNames.putIfAbsent(group.toLowerCase(Locale.ROOT), path[0])
+                if (sameFile != null && sameFile != path[0]) {
+                    throw new GradleException("${sameFile} and ${path[0]} give file names that differ only in case".toString())
+                }
                 String colorName = name(path.drop(1), key)
                 claim(names, path[0], colorName, key)
                 claim(names, path[0], constantName(colorName), key)
                 result.groups.computeIfAbsent(group, { String ignored -> new LinkedHashMap<String, Long>() }).put(colorName, color)
             }
         }
+        declared(root, 'theme').each { String theme ->
+            String themeToken = "theme.${theme}".toString()
+            claim(names, 'theme', name([theme], themeToken), themeToken)
+            names.computeIfAbsent(themeToken, { String ignored -> new LinkedHashMap<String, String>() })
+        }
         checkSameColorsInEachTheme(names)
-        checkBothValuesOfEachResource(result)
+        checkBothValuesOfEachResource(declared(root, 'resource'), result)
         return result
     }
 
@@ -114,12 +126,20 @@ final class DesignTokensReader {
         }
         node.each { String name, Object child ->
             if (!name.startsWith('$')) {
+                if (name.contains('.')) {
+                    throw new GradleException("${(path + name).join('.')} has a name with a dot, ${name}".toString())
+                }
                 if (!(child instanceof Map)) {
                     throw new GradleException("${(path + name).join('.')} is not a token or a group".toString())
                 }
                 collect((Map<String, Object>) child, path + name, ownType, tokens)
             }
         }
+    }
+
+    private static List<String> declared(Map<String, Object> root, String group) {
+        Map<String, Object> children = (Map<String, Object>) root.getOrDefault(group, [:])
+        return children.keySet().findAll { String name -> !name.startsWith('$') }.toList()
     }
 
     private static long resolve(String key, Map<String, Token> tokens, List<String> chain) {
@@ -171,6 +191,9 @@ final class DesignTokensReader {
 
     private static void checkSameColorsInEachTheme(Map<String, Map<String, String>> names) {
         Collection<String> themes = names.getOrDefault('theme', [:]).values()
+        if (!themes.isEmpty() && themes.every { String theme -> names.get(theme).isEmpty() }) {
+            throw new GradleException("${themes.first()} has no color".toString())
+        }
         themes.each { String theme ->
             themes.each { String other ->
                 names.get(other).each { String colorName, String token ->
@@ -183,8 +206,8 @@ final class DesignTokensReader {
         }
     }
 
-    private static void checkBothValuesOfEachResource(DesignTokens tokens) {
-        (tokens.light.keySet() + tokens.dark.keySet()).each { String resource ->
+    private static void checkBothValuesOfEachResource(List<String> resources, DesignTokens tokens) {
+        resources.each { String resource ->
             if (!tokens.light.containsKey(resource)) {
                 throw new GradleException("resource.${resource} has no light value".toString())
             }
