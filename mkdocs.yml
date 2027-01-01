@@ -86,6 +86,7 @@ nav:
       - Lint: plugins/lint.md
       - Baseline profile: plugins/baseline-profile.md
       - Resource generator: plugins/resource-generator.md
+      - Design tokens: plugins/design-tokens.md
       - Build config: plugins/buildconfig.md
       - Metrics: plugins/metrics.md
       - API reference: api/plugins-groovy/index.html

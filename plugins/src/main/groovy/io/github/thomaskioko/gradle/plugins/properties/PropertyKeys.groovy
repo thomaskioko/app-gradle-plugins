@@ -31,6 +31,8 @@ final class PropertyKeys {
 
     public static final String PACKAGE_NAME = 'package.name'
 
+    public static final String DESIGN_TOKENS_SWIFT_DIR = 'scaffold.designTokens.swiftDir'
+
     public static final String JAVA_TOOLCHAINS_STRICT = 'java.toolchains.strict'
 
     public static final String KOTLIN_EXPLICIT_API = 'kotlin.explicitApi'
