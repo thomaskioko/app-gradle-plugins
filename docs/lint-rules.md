@@ -7,7 +7,6 @@ when `app.enableLintRules=true`. There are eleven rules, and they cover:
 - Metro Dependency injection cleanup
 - Declarations that the iOS framework exports to Swift
 - Codegen annotation discipline (presenter)
-- Test naming
 - Color values in app code
 
 ## Rules
@@ -227,21 +226,32 @@ Classes with `@ContributesBinding`, `@ContributesIntoSet`, or `@ContributesIntoM
 
 Some composables render a presenter without being navigation destinations. Examples are a host that places child component composables directly, or an embedded reusable component. These are plain composables and carry no UI annotation. We deliberately have no rule that requires one. A ktlint rule cannot resolve the presenter's type, so it cannot tell an embedded child UI from a routed screen. Codegen only wires annotated presenters (`@NavDestination`, `@AppRoot`, `@ChildPresenter`) and the `@ScreenUi`/`@SheetUi`/`@TabUi`/`@AppRootUi` composables.
 
-### `tvmaniac:test-name-format`
+### `tvmaniac:no-manual-nav-binding`
 
-This rule enforces the BDD style test names `should X given Y` (or `should X when Y`). It accepts both backticked and camelCase names. You need camelCase in `src/androidTest/`, because DEX format 037 does not allow spaces in identifiers.
+This rule blocks a handwritten `@Provides @IntoSet` function with the declared return type `NavRoot`, `NavRootBinding`, `NavDestination` or `NavRouteBinding`. The codegen already writes the ones that a presenter with `@NavDestination` needs. A second provider conflicts with the generated one, or drifts away from it. The rule does not see the type of a function that declares none.
 
 ```kotlin
-// Allowed:
-@Test fun `should emit initial state given no data`() {}
-@Test fun shouldRenderHomeScreenGivenAuthenticatedUser() {}
-
 // Forbidden:
-@Test fun `initial active root should be Discover`() {}             // missing 'should' prefix
-@Test fun `should display correct watch progress percentage`() {}    // missing 'given' or 'when'
+@ContributesTo(ActivityScope::class)
+interface ProgressRootBinding {
+    companion object {
+        @Provides
+        @IntoSet
+        fun provideProgressRoot(): NavRoot = ProgressRoot
+    }
+}
+
+// Allowed (the codegen writes the binding):
+@Inject
+@NavDestination(
+    route = ProgressRoot::class,
+    parentScope = ActivityScope::class,
+    kind = DestinationKind.TAB_ROOT,
+)
+class ProgressPresenter(...)
 ```
 
-The rule checks `@Test`, `@ParameterizedTest`, and `@RepeatedTest`. It ignores lifecycle annotations (`@BeforeTest`, `@AfterEach`, etc.), since those mark setup and teardown hooks, not tests.
+The rule cannot autocorrect. Delete the provider, and the `@ContributesTo` interface around it when it becomes empty. Add `@NavDestination` to the presenter if it has none.
 
 ### `tvmaniac:no-color-literal`
 

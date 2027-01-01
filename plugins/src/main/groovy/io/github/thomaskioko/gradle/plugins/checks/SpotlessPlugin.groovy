@@ -36,7 +36,7 @@ import org.gradle.api.Task
  * ({@code *.kts}), and XML targets.</p>
  *
  * <p>With {@code app.enableLintRules=true} in {@code gradle.properties}, ktlint also runs the suite's
- * navigation, preview, and test naming rules from the
+ * navigation, preview, code generation, Swift export and color rules from the
  * {@code io.github.thomaskioko.gradle.plugins:lint-rules} artifact. The plugin reads its own version
  * from the jar manifest's {@code Implementation-Version} attribute and asks for the same version of the
  * rules, so bumping the plugin also bumps the rules. Further ktlint rule sets come from the

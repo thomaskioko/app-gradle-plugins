@@ -2,8 +2,8 @@
 
 Some conventions cannot be enforced by a type: that navigation is only constructed inside the
 modules that own it, that a presenter carries the code generation annotation instead of a binding
-written by hand, that a test is named after the behaviour it checks. These are the ktlint rules
-that catch those in review instead of leaving them to a reviewer.
+written by hand, that a color comes from the theme. These are the ktlint rules that catch those in
+review instead of leaving them to a reviewer.
 
 The rules are loaded through a ktlint rule set provider, so nothing here is called directly. Add
 the artifact to Spotless as a custom rule set, or set this in `gradle.properties` and let the
@@ -45,7 +45,3 @@ the preview and nowhere else.
 
 Rules that keep color values out of app code, so that each color comes from the theme or the token
 file.
-
-# Package io.github.thomaskioko.gradle.plugins.lint.tests
-
-Rules for test naming.
