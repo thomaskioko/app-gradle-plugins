@@ -57,6 +57,7 @@ private val IOS_DEVICE = Regex("[0-9a-f]{8}-[0-9a-f]{16}|[0-9a-f]{40}", RegexOpt
 
 private val SHORTEST_LOG_PAUSE = Duration.ofMillis(50)
 private val LONGEST_LOG_PAUSE = Duration.ofMillis(500)
+private val LAST_LOG_READ_LIMIT = Duration.ofSeconds(5)
 private val LOG_START = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ssZ").withZone(ZoneOffset.UTC)
 
 internal class LaunchCommand(private val host: Host) : CoreCliktCommand(name = "launcher") {
@@ -202,17 +203,17 @@ internal class LaunchCommand(private val host: Host) : CoreCliktCommand(name = "
         var lines = emptyList<String>()
         while (true) {
             val timeLimit = Duration.between(host.now(), deadline)
-            if (timeLimit <= Duration.ZERO) break
+            val isLastRead = timeLimit <= Duration.ZERO
             val log = try {
-                readLog(minOf(timeLimit, COMMAND_TIME_LIMIT))
+                readLog(if (isLastRead) LAST_LOG_READ_LIMIT else minOf(timeLimit, COMMAND_TIME_LIMIT))
             } catch (exception: CommandTimeout) {
                 if (timeLimit > COMMAND_TIME_LIMIT) throw exception
                 break
             }
             val timeLeft = Duration.between(host.now(), deadline)
-            if (timeLeft.isNegative) break
+            if (timeLeft.isNegative && !isLastRead) break
             lines = launchLines(log)
-            if (report.missing(lines).isEmpty()) break
+            if (isLastRead || report.missing(lines).isEmpty()) break
             val halfOfTimeLeft = timeLeft.dividedBy(2).coerceIn(SHORTEST_LOG_PAUSE, LONGEST_LOG_PAUSE)
             host.pause(minOf(halfOfTimeLeft, timeLeft))
         }

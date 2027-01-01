@@ -32,6 +32,8 @@ internal class FakeHost : Host {
     private var directory: Path = Path.of(".")
     private var logs: List<String> = listOf("")
     private var logsByStart: Map<String, String> = emptyMap()
+    private var lateLog: Pair<Duration, String>? = null
+    private var firstLogRead: Instant? = null
     private var logReadDuration: Duration = Duration.ZERO
     private var isLogReadTimingOut: Boolean = false
     private var deviceTimes: List<String> = listOf("1798804800.000000000\n")
@@ -62,6 +64,10 @@ internal class FakeHost : Host {
 
     fun setLogsByStart(vararg values: Pair<String, String>) {
         logsByStart = values.toMap()
+    }
+
+    fun setLogAfterFirstRead(delay: Duration, value: String) {
+        lateLog = delay to value
     }
 
     fun setLogReadDuration(value: Duration) {
@@ -115,9 +121,11 @@ internal class FakeHost : Host {
     }
 
     private fun readLog(command: List<String>): String {
+        val firstRead = firstLogRead ?: time.also { firstLogRead = it }
+        val arrivedLog = lateLog?.takeIf { (delay, _) -> time >= firstRead + delay }?.second
         time += logReadDuration
         if (isLogReadTimingOut) throw CommandTimeout("Command did not finish: ${command.first()}")
-        return logsByStart[command.last()] ?: logs.next(logReadCount++)
+        return arrivedLog ?: logsByStart[command.last()] ?: logs.next(logReadCount++)
     }
 
     private fun List<String>.next(index: Int): String = this[minOf(index, lastIndex)]
