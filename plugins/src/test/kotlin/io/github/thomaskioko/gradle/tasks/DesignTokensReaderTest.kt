@@ -19,6 +19,7 @@ import org.gradle.api.GradleException
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
 import org.junit.Test
+import java.math.BigDecimal
 
 class DesignTokensReaderTest {
 
@@ -560,6 +561,104 @@ class DesignTokensReaderTest {
 
         assertEquals(setOf("URLBadgeTokens"), tokens.groups.keys)
         assertEquals(listOf("urlBadge", "tv", "primary", "onTV"), tokens.groups.getValue("URLBadgeTokens").keys.toList())
+    }
+
+    @Test
+    fun `should name the token file given a second object after the first`() {
+        assertFailure(
+            """{} {"spacing": {}}""",
+            "tokens.json has text after its first object",
+        )
+    }
+
+    @Test
+    fun `should name the token file given a bracket after the object`() {
+        assertFailure(
+            """{"spacing": {"${'$'}type": "dimension", "gap": {"${'$'}value": 8}}}}""",
+            "tokens.json has text after its first object",
+        )
+    }
+
+    @Test
+    fun `should name the token file given a word after the object`() {
+        assertFailure(
+            """{} x""",
+            "tokens.json is not valid JSON",
+        )
+    }
+
+    @Test
+    fun `should name the token given a duration above the Long range`() {
+        assertFailure(
+            """{"motion": {"${'$'}type": "duration", "short": {"${'$'}value": 18446744073709551617}}}""",
+            "motion.short has the value 18446744073709551617, which is not a duration. Write whole milliseconds, 0 or more",
+        )
+    }
+
+    @Test
+    fun `should keep a whole number exact given a number above the Long range`() {
+        val tokens = DesignTokensReader.read(
+            """{"size": {"${'$'}type": "number", "big": {"${'$'}value": 9223372036854775808}}}""",
+        )
+
+        assertEquals(BigDecimal("9223372036854775808"), tokens.groups.getValue("SizeTokens")["big"])
+    }
+
+    @Test
+    fun `should name the token given a dimension too large for a Float`() {
+        assertFailure(
+            """{"spacing": {"${'$'}type": "dimension", "medium": {"${'$'}value": 1e39}}}""",
+            "spacing.medium has the value 1E+39, which is not a number that a Float can hold",
+        )
+    }
+
+    @Test
+    fun `should name the token given a number that is zero as a Float`() {
+        assertFailure(
+            """{"opacity": {"${'$'}type": "number", "faint": {"${'$'}value": 1e-50}}}""",
+            "opacity.faint has the value 1E-50, which is not a number that a Float can hold",
+        )
+    }
+
+    @Test
+    fun `should name the part given a shadow offset too large for a Float`() {
+        assertFailure(
+            """{"shadow": {"${'$'}type": "shadow", "card": {"${'$'}value": {"color": "#000000", "radius": 1, "x": -1e39, "y": 0}}}}""",
+            "shadow.card.x has the value -1E+39, which is not a number that a Float can hold",
+        )
+    }
+
+    @Test
+    fun `should name the part given a letter spacing that is zero as a Float`() {
+        assertFailure(
+            """{"typography": {"${'$'}type": "typography", "body": {"${'$'}value": {"fontSize": 14, "lineHeight": 20, "letterSpacing": 1e-50, "fontWeight": 400}}}}""",
+            "typography.body.letterSpacing has the value 1E-50, which is not a number that a Float can hold",
+        )
+    }
+
+    @Test
+    fun `should name the part given a stop opacity that is zero as a Float`() {
+        assertFailure(
+            """{"gradient": {"${'$'}type": "gradient", "scrim": {"${'$'}value": [{"position": 0, "opacity": 1e-50}, {"position": 1, "opacity": 1}]}}}""",
+            "gradient.scrim[0].opacity has the value 1E-50, which is not a number that a Float can hold",
+        )
+    }
+
+    @Test
+    fun `should keep both values given two shadow names that give one constant name`() {
+        val tokens = DesignTokensReader.read(
+            """
+            {
+              "shadow": {
+                "${'$'}type": "shadow",
+                "aBc": { "${'$'}value": { "color": "#000000", "radius": 1, "x": 0, "y": 0 } },
+                "aBC": { "${'$'}value": { "color": "#000000", "radius": 2, "x": 0, "y": 0 } }
+              }
+            }
+            """.trimIndent(),
+        )
+
+        assertEquals(listOf("aBc", "aBC"), tokens.groups.getValue("ShadowTokens").keys.toList())
     }
 
     private fun assertFailure(json: String, message: String) {

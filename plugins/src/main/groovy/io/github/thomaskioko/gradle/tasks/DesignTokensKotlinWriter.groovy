@@ -93,7 +93,7 @@ final class DesignTokensKotlinWriter {
     }
 
     private static PropertySpec property(String name, Object value, String packageName) {
-        if (value instanceof TokenObject || value instanceof List) {
+        if (!DesignTokens.isConstant(value)) {
             return PropertySpec.builder(name, type(value, packageName)).initializer(ownLines(value, packageName)).build()
         }
         return PropertySpec.builder(DesignTokensReader.constantName(name), type(value, packageName))
@@ -148,7 +148,7 @@ final class DesignTokensKotlinWriter {
     }
 
     private static String joinWraps(String text) {
-        String joined = text.replaceAll('(?<=[\\p{L}\\p{N}_`:=])\n ++(?!\\p{L}++\\()', ' ')
+        String joined = text.replaceAll('(?<=[\\p{L}\\p{N}_`:=>])\n ++(?!\\p{L}++\\()', ' ')
         return joined.replace(' = \n', ' =\n')
     }
 }

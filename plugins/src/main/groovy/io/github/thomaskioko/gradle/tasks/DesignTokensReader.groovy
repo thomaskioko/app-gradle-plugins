@@ -16,7 +16,11 @@
 package io.github.thomaskioko.gradle.tasks
 
 import groovy.json.JsonException
+import groovy.json.JsonLexer
 import groovy.json.JsonSlurper
+import groovy.json.JsonSlurperClassic
+import groovy.json.JsonToken
+import groovy.json.JsonTokenType
 import groovy.transform.PackageScope
 import java.util.regex.Matcher
 import java.util.regex.Pattern
@@ -61,6 +65,17 @@ final class DesignTokens {
         }
         return classes
     }
+
+    /**
+     * Tells a value that becomes a constant from one that becomes an instance of a class.
+     *
+     * @param value the value of a token.
+     * @return true for a color, a dimension, a number and a duration.
+     */
+    @PackageScope
+    static boolean isConstant(Object value) {
+        return !(value instanceof TokenObject || value instanceof List)
+    }
 }
 
 /**
@@ -87,7 +102,8 @@ final class TokenObject {
 }
 
 /**
- * Turns the text of a token file into {@link DesignTokens}. Each failure names the token.
+ * Turns the text of a token file into {@link DesignTokens}. A failure names the token or the group,
+ * or {@code tokens.json} when the file as a whole is wrong.
  */
 final class DesignTokensReader {
 
@@ -152,7 +168,9 @@ final class DesignTokensReader {
                 }
                 String valueName = name(path.drop(1), key)
                 claim(names, path[0], valueName, key)
-                claim(names, path[0], constantName(valueName), key)
+                if (DesignTokens.isConstant(value.value)) {
+                    claim(names, path[0], constantName(valueName), key)
+                }
                 result.groups.computeIfAbsent(group, { String ignored -> new LinkedHashMap<String, Object>() }).put(valueName, value.value)
             }
         }
@@ -175,16 +193,55 @@ final class DesignTokensReader {
     }
 
     private static Map<String, Object> parse(String json) {
-        Object root
+        Object exact
+        Object ordered
+        boolean textAfterRoot
         try {
-            root = new JsonSlurper().parseText(json)
+            exact = new JsonSlurperClassic().parseText(json)
+            ordered = new JsonSlurper().parseText(json)
+            textAfterRoot = hasTextAfterRoot(json)
         } catch (JsonException | IllegalArgumentException exception) {
             throw new GradleException('tokens.json is not valid JSON', exception)
         }
-        if (!(root instanceof Map)) {
+        if (!(ordered instanceof Map)) {
             throw new GradleException('tokens.json is not a JSON object')
         }
-        return (Map<String, Object>) root
+        if (textAfterRoot) {
+            throw new GradleException('tokens.json has text after its first object')
+        }
+        return (Map<String, Object>) inFileOrder(ordered, exact)
+    }
+
+    private static boolean hasTextAfterRoot(String json) {
+        JsonLexer lexer = new JsonLexer(new StringReader(json))
+        int depth = 0
+        for (JsonToken token = lexer.nextToken(); token != null; token = lexer.nextToken()) {
+            if (token.type == JsonTokenType.OPEN_CURLY || token.type == JsonTokenType.OPEN_BRACKET) {
+                depth++
+            } else if (token.type == JsonTokenType.CLOSE_CURLY || token.type == JsonTokenType.CLOSE_BRACKET) {
+                depth--
+            }
+            if (depth == 0) {
+                return lexer.nextToken() != null
+            }
+        }
+        return false
+    }
+
+    private static Object inFileOrder(Object ordered, Object exact) {
+        if (ordered instanceof Map) {
+            Map<String, Object> result = [:]
+            ((Map<String, Object>) ordered).each { String key, Object value ->
+                result.put(key, inFileOrder(value, ((Map<String, Object>) exact).get(key)))
+            }
+            return result
+        }
+        if (ordered instanceof List) {
+            return ((List<Object>) ordered).withIndex().collect { Object value, int index ->
+                inFileOrder(value, ((List<Object>) exact).get(index))
+            }
+        }
+        return exact
     }
 
     private static void collect(Map<String, Object> node, List<String> path, Object type, Map<String, Token> tokens, List<String> emptyGroups) {
@@ -329,6 +386,15 @@ final class DesignTokensReader {
     }
 
     private static BigDecimal number(String key, Object value, BigDecimal min = null, BigDecimal max = null, String expected = 'a number') {
+        BigDecimal number = decimal(key, value, min, max, expected)
+        float narrowed = number.floatValue()
+        if (Float.isInfinite(narrowed) || (narrowed == 0f && number.signum() != 0)) {
+            throw wrongValue(key, value, 'a number that a Float can hold')
+        }
+        return number
+    }
+
+    private static BigDecimal decimal(String key, Object value, BigDecimal min, BigDecimal max, String expected) {
         BigDecimal number = value instanceof Number ? new BigDecimal(value.toString()) : null
         if (number == null || (min != null && number < min) || (max != null && number > max)) {
             throw wrongValue(key, value, expected)
@@ -341,7 +407,7 @@ final class DesignTokensReader {
     }
 
     private static Integer wholeNumber(String key, Object value, int min, int max, String expected) {
-        BigDecimal number = number(key, value, BigDecimal.valueOf(min), BigDecimal.valueOf(max), expected)
+        BigDecimal number = decimal(key, value, BigDecimal.valueOf(min), BigDecimal.valueOf(max), expected)
         if (number.stripTrailingZeros().scale() > 0) {
             throw wrongValue(key, value, expected)
         }

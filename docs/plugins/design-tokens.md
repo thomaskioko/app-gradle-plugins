@@ -12,8 +12,8 @@ plugins {
 ```
 
 The plugin applies the [Android plugin](android.md), so the module is an Android library without
-Compose. The plugin line is the whole build file. The generated values are plain numbers, so the
-library that draws with them turns them into its own color types.
+Compose. The plugin line is the whole build file. The generated values are plain numbers and plain
+classes, so the library that draws with them turns them into its own color, size and text types.
 
 ## Settings
 
@@ -100,7 +100,8 @@ The first level of the file decides what the plugin writes:
 
 A `number` stays `Float` and `Double` for a whole value such as `4`, so the type of a constant does
 not change with its value. The generated files have the number of the token file, with no rounding
-and no exponent.
+and no exponent. A number that a Kotlin `Float` cannot hold is an error, such as `1e39`, or `1e-50`,
+which a `Float` turns into 0.
 
 Typography, shadow and gradient values take these parts:
 
@@ -297,5 +298,6 @@ The task fails and names the token or the group when:
 - a resource lacks its `light` or `dark` value, or has a name that Android cannot use, such as a
   Java keyword
 
-It also fails when `tokens.json` is not a JSON object, and when it cannot delete an old generated
-file. The error names the file.
+It also fails when `tokens.json` is not valid JSON, is not a JSON object or has text after its first
+object, and when it cannot delete an old generated file. The error names the file. When the token
+file is wrong, the generated files stay as they were.
