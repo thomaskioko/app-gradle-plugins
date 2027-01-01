@@ -362,6 +362,56 @@ class NoColorLiteralRuleTest {
         ).asFileWithPath(MAIN_PATH).hasNoLintViolations()
     }
 
+    @ParameterizedTest
+    @ValueSource(
+        strings = [
+            "/repo/module/src/main/shared/Colors.kt",
+            "/repo/module/src/main/Colors.kt",
+            "/repo/module/src/commonMain/Colors.kt",
+            "/home/src/repo/module/src/main/shared/Colors.kt",
+            "/work/src/acme/kotlin/tv-maniac/app/src/main/kotlin/Colors.kt",
+            "/work/src/acme/kotlin/src/main/kotlin/Colors.kt",
+            "/repo/src/src/main/kotlin/Colors.kt",
+            "C:\\repo\\module\\src\\main\\kotlin\\Colors.kt",
+        ],
+    )
+    fun `should report a color value given a path in a main source folder`(path: String) {
+        assertThat(
+            // language=kotlin
+            """
+            package test
+
+            import androidx.compose.ui.graphics.Color
+
+            val content = Color.White
+            """.trimIndent(),
+        ).asFileWithPath(path)
+            .hasLintViolationWithoutAutoCorrect(line = 5, col = 15, detail = NoColorLiteralRule.errorMessage("Color.White"))
+    }
+
+    @ParameterizedTest
+    @ValueSource(
+        strings = [
+            "/repo/module/src/test/shared/ColorsTest.kt",
+            "/home/src/repo/module/src/test/shared/ColorsTest.kt",
+            "/work/src/main/kotlin/tv-maniac/app/src/test/kotlin/ColorsTest.kt",
+            "/repo/module/src/Colors.kt",
+            "/repo/module/Colors.kt",
+        ],
+    )
+    fun `should report nothing given a path outside the main source folders`(path: String) {
+        assertThat(
+            // language=kotlin
+            """
+            package test
+
+            import androidx.compose.ui.graphics.Color
+
+            val content = Color.White
+            """.trimIndent(),
+        ).asFileWithPath(path).hasNoLintViolations()
+    }
+
     private companion object {
         const val MAIN_PATH = "/repo/android-designsystem/src/main/kotlin/test/Colors.kt"
     }

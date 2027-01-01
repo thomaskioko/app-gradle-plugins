@@ -260,7 +260,7 @@ val primary = Color(colors.primary)
 
 A name counts only when the file imports `androidx.compose.ui.graphics.Color`, with or without an alias, or `androidx.compose.ui.graphics.*`. The rule does not report `android.graphics.Color`.
 
-The rule checks only main source folders: the files under `src/<source set>/kotlin/` or `src/<source set>/java/`, where the source set is `main` or its name ends in `Main`, such as `commonMain`. It does not check test source folders, so a test can compare a color with a fixed value.
+The rule checks only main source folders: the files under `src/main/` and `src/<name>Main/`, such as `src/commonMain/`. It does not check test source folders, so a test can compare a color with a fixed value.
 
 The rule cannot autocorrect and has no setting. To switch it off in a project, add this to `.editorconfig`:
 

@@ -41,9 +41,8 @@ import org.jetbrains.kotlin.psi.KtQualifiedExpression
  * such as `Color(colors.primary)` stay allowed.
  *
  * A name counts only when the file imports `androidx.compose.ui.graphics.Color`, with or without an
- * alias, or `androidx.compose.ui.graphics.*`. The rule checks only the files under
- * `src/<source set>/kotlin/` or `src/<source set>/java/` of the `main` source set and of a source set
- * such as `commonMain`, and does not autocorrect.
+ * alias, or `androidx.compose.ui.graphics.*`. The rule checks only the files of main source folders,
+ * `src/main/` and `src/<name>Main/`, and does not autocorrect.
  *
  * ## Example
  *
@@ -89,7 +88,9 @@ public class NoColorLiteralRule :
     }
 
     private fun KtFile.composeColorNames(): Set<String> {
-        val sourceSet = SOURCE_ROOT.find(virtualFilePath.replace('\\', '/'))?.groupValues?.get(1) ?: return emptySet()
+        val path = virtualFilePath.replace('\\', '/')
+        val sourceSet = LAST_SOURCE_ROOT.find(path)?.groupValues?.get(1)
+            ?: path.substringAfterLast("/src/", "").substringBefore('/')
         if (sourceSet != "main" && !sourceSet.endsWith("Main")) return emptySet()
 
         val (starImports, namedImports) = importDirectives.partition { it.isAllUnder }
@@ -131,7 +132,7 @@ public class NoColorLiteralRule :
     internal companion object {
         private const val GRAPHICS_PACKAGE: String = "androidx.compose.ui.graphics"
 
-        private val SOURCE_ROOT: Regex = Regex("/src/([^/]+)/(?:kotlin|java)/")
+        private val LAST_SOURCE_ROOT: Regex = Regex("^.*/src/([^/]+)/(?:kotlin|java)/")
 
         private val NUMBER_CONVERSIONS: Set<String> = setOf(
             "toByte",
