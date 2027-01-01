@@ -60,7 +60,7 @@ line. The launcher waits until each flag and the scenario are in a line, and pri
 | `Launch arguments: ignored flag {key}` | The app has no such flag. |
 | `Launch arguments: ignored TVMANIAC_FLAG_OVERRIDES, not a JSON object` | The app could not read the flag overrides, so the launcher counts each flag as ignored. |
 | `Launch arguments: scenario {name}` | The app starts on this stub data. |
-| `Launch arguments: ignored scenario {name}` | The app does not support this scenario. |
+| `Launch arguments: ignored scenario {name}` | The app does not support this scenario, or could not save it. |
 
 ## Exit code
 

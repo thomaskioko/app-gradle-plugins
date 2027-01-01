@@ -62,6 +62,7 @@ internal class AndroidLaunchTest {
                 shell("pm", "list", "packages", DEBUG_APP_ID),
                 shell("date", "+%s.%N"),
                 shell("am", "force-stop", DEBUG_APP_ID),
+                shell("date", "+%s.%N"),
                 shell(
                     "am", "start", "-W", "-n", ACTIVITY,
                     "--es", "TVMANIAC_FLAG_OVERRIDES", """'{"first_flag":true,"second_flag":false}'""",
@@ -115,8 +116,36 @@ internal class AndroidLaunchTest {
     }
 
     @Test
+    fun `should time out given a line that only the previous process logged`() {
+        launch.host.setDeviceTimes("1798804800.100000000\n", "1798804800.900000000\n")
+        launch.host.setLogsByStart(
+            "1798804800.100" to "01-01 12:00:00.500  10  10 W LaunchArguments: Launch arguments: scenario search",
+            "1798804800.900" to "",
+        )
+
+        val error = failure("--scenario", "search", "--timeout", "1")
+
+        assertEquals("Timed out after 1 seconds. No log line for scenario search.", error)
+    }
+
+    @Test
+    fun `should read the start of the log after the clear given clear and a scenario`() {
+        launch.host.setLogs("Launch arguments: scenario search")
+
+        start("--scenario", "search", "--clear")
+
+        val commands = launch.host.commands
+        assertTrue(commands.lastIndexOf(shell("date", "+%s.%N")) > commands.indexOf(shell("pm", "clear", DEBUG_APP_ID)))
+    }
+
+    @Test
     fun `should read only from its own start given two launches within one second`() {
-        launch.host.setDeviceTimes("1798804800.100000000\n", "1798804800.600000000\n")
+        launch.host.setDeviceTimes(
+            "1798804800.000000000\n",
+            "1798804800.100000000\n",
+            "1798804800.500000000\n",
+            "1798804800.600000000\n",
+        )
         launch.host.setLogs("Launch arguments: applied flag overrides first_flag")
 
         start("--flag", "first_flag=true")
