@@ -46,6 +46,15 @@ internal class MainTest {
         val result = launcher("--help")
 
         assertEquals(0, result.exitCode)
-        assertTrue("--allow-physical" in result.output)
+        val options = listOf(
+            "--device",
+            "--flag",
+            "--scenario",
+            "--clear",
+            "--timeout",
+            "--allow-physical",
+            "--fixture-dir",
+        )
+        options.forEach { assertTrue("  $it" in result.output, it) }
     }
 }

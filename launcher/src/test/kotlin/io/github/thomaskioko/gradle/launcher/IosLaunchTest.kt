@@ -28,7 +28,7 @@ import java.nio.file.Path
 import kotlin.io.path.createDirectories
 
 private const val SIMULATOR = "6F1C2B3A-1D2E-4F50-9A8B-7C6D5E4F3A2B"
-private const val APP_ID = "com.thomaskioko.tvmaniac.debug"
+private const val APP_ID = DEBUG_APP_ID
 
 private const val LOG_SHOW_LINE_ABOUT_ITSELF =
     "Df log[1:2] args: 'log' 'show' '--predicate' 'eventMessage CONTAINS \"Launch arguments:\"'"
@@ -44,7 +44,7 @@ internal class IosLaunchTest {
     fun setUp() {
         repository.resolve(".git").createDirectories()
         fixtures.createDirectories()
-        launch.host.workingDirectory = repository.resolve("scripts").createDirectories()
+        launch.host.setWorkingDirectory(repository.resolve("scripts").createDirectories())
     }
 
     private fun start(vararg arguments: String, device: String = SIMULATOR) {
@@ -52,11 +52,18 @@ internal class IosLaunchTest {
     }
 
     private fun launchEnvironment(): Map<String, String> =
-        launch.host.environments[launch.host.commands.indexOfFirst { "simctl launch" in it }]
+        launch.host.environments[launch.host.commands.indexOfFirst { "launch" in it }]
+
+    private fun simctl(vararg arguments: String): List<String> = listOf("xcrun", "simctl", *arguments)
+
+    private fun logShow(processId: Int): List<String> = simctl(
+        "spawn", SIMULATOR, "log", "show", "--start", "2027-01-01 12:00:00+0000", "--info", "--debug",
+        "--predicate", "processIdentifier == $processId AND eventMessage CONTAINS \"Launch arguments:\"",
+    )
 
     @Test
     fun `should restart the app with the arguments as child variables given flags and a scenario`() {
-        launch.host.logs = listOf(
+        launch.host.setLogs(
             """
             $LOG_SHOW_LINE_ABOUT_ITSELF
             W TvManiac[5:6] (LaunchArguments) Launch arguments: applied flag overrides first_flag
@@ -68,10 +75,9 @@ internal class IosLaunchTest {
 
         assertEquals(
             listOf(
-                "xcrun simctl get_app_container $SIMULATOR $APP_ID",
-                "xcrun simctl launch --terminate-running-process $SIMULATOR $APP_ID",
-                "xcrun simctl spawn $SIMULATOR log show --start 2027-01-01 12:00:00+0000 --info --debug " +
-                    "--predicate eventMessage CONTAINS \"Launch arguments:\"",
+                simctl("get_app_container", SIMULATOR, APP_ID),
+                simctl("launch", "--terminate-running-process", SIMULATOR, APP_ID),
+                logShow(processId = 4242),
             ),
             launch.host.commands,
         )
@@ -90,7 +96,7 @@ internal class IosLaunchTest {
     @Test
     fun `should pass the given fixture folder given the fixture dir option`() {
         val other = repository.resolve("other").createDirectories()
-        launch.host.logs = listOf("Launch arguments: scenario search")
+        launch.host.setLogs("Launch arguments: scenario search")
 
         start("--scenario", "search", "--fixture-dir", other.toString())
 
@@ -106,12 +112,47 @@ internal class IosLaunchTest {
         }
 
         assertEquals("Fixture folder $missing does not exist. Run from tv-maniac or pass --fixture-dir.", error.message)
-        assertEquals(emptyList<String>(), launch.host.commands)
+        assertEquals(emptyList<List<String>>(), launch.host.commands)
+    }
+
+    @Test
+    fun `should pass an absolute and normalized folder given a relative fixture dir`() {
+        val other = repository.resolve("other").createDirectories()
+        launch.host.setLogs("Launch arguments: scenario search")
+
+        start("--scenario", "search", "--fixture-dir", "../other/./")
+
+        assertEquals(other.toString(), launchEnvironment()["SIMCTL_CHILD_TVMANIAC_FIXTURE_DIR"])
+    }
+
+    @Test
+    fun `should read only the log of its own process given two launches within one second`() {
+        launch.host.setLaunchOutputs("$APP_ID: 100\n", "$APP_ID: 200\n")
+        launch.host.setLogs("Launch arguments: applied flag overrides first_flag")
+
+        start("--flag", "first_flag=true")
+        start("--flag", "first_flag=true")
+
+        assertEquals(
+            listOf(logShow(processId = 100), logShow(processId = 200)),
+            launch.host.commands.filter { "show" in it },
+        )
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = ["", "$APP_ID: unknown\n", "com.example.other: 12\n"])
+    fun `should fail given a launch that prints no process id`(output: String) {
+        launch.host.setLaunchOutputs(output)
+
+        val error = assertThrows(CliktError::class.java) { start("--flag", "first_flag=true") }
+
+        assertEquals("Could not read the process id from simctl launch, which printed '${output.trim()}'.", error.message)
+        assertTrue(launch.host.commands.none { "show" in it })
     }
 
     @Test
     fun `should ask for the fixture dir given a folder outside a git repository`(@TempDir outside: Path) {
-        launch.host.workingDirectory = outside
+        launch.host.setWorkingDirectory(outside)
 
         val error = assertThrows(CliktError::class.java) { start("--scenario", "search") }
 
@@ -123,14 +164,14 @@ internal class IosLaunchTest {
         start("--scenario", "none")
 
         assertEquals(emptyMap<String, String>(), launchEnvironment())
-        assertTrue(launch.host.commands.none { "log show" in it })
+        assertTrue(launch.host.commands.none { "show" in it })
     }
 
     @Test
     fun `should start the booted simulator given the device booted`() {
         start(device = "booted")
 
-        assertEquals("xcrun simctl launch --terminate-running-process booted $APP_ID", launch.host.commands.last())
+        assertEquals(simctl("launch", "--terminate-running-process", "booted", APP_ID), launch.host.commands.last())
     }
 
     @ParameterizedTest
@@ -139,14 +180,12 @@ internal class IosLaunchTest {
         val error = assertThrows(CliktError::class.java) { start("--allow-physical", device = udid) }
 
         assertEquals("$udid is a physical iOS device. The launcher starts iOS apps on simulators only.", error.message)
-        assertEquals(emptyList<String>(), launch.host.commands)
+        assertEquals(emptyList<List<String>>(), launch.host.commands)
     }
 
     @Test
     fun `should fail before the start given an app that is not installed`() {
-        launch.host.failures = mapOf(
-            "get_app_container" to CommandResult(exitCode = 2, error = "No such file or directory\n"),
-        )
+        launch.host.setResult("get_app_container", CommandResult(exitCode = 2, error = "No such file or directory\n"))
 
         val error = assertThrows(CliktError::class.java) { start() }
 

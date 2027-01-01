@@ -33,7 +33,7 @@ stub scenario reads its data from disk, so run the command from a Tv Maniac chec
 |---|---|
 | `--device` | Required. An `adb` serial such as `emulator-5554`, a simulator UDID or `booted`. A UDID or `booted` starts the iOS app, any other value the Android app. |
 | `--flag key=value` | Feature flag override. The value is `true` or `false`. Repeat the option for more flags. |
-| `--scenario` | Stub data to start on: `unauthenticated`, `search`, `authenticatedTrakt` or `none`. |
+| `--scenario` | Stub data to start on: `unauthenticated`, `search`, `unairedSeason`, `authenticatedTrakt` or `none`. |
 | `--clear` | Empties the app data before the start. |
 | `--timeout` | Seconds to wait for the log lines. The default is 60. |
 | `--allow-physical` | Allows a physical Android device. iOS apps start on simulators only. |
@@ -58,6 +58,7 @@ line. The launcher waits until each flag and the scenario are in a line, and pri
 |---|---|
 | `Launch arguments: applied flag overrides {keys}` | The app stored these flags. |
 | `Launch arguments: ignored flag {key}` | The app has no such flag. |
+| `Launch arguments: ignored TVMANIAC_FLAG_OVERRIDES, not a JSON object` | The app could not read the flag overrides, so the launcher counts each flag as ignored. |
 | `Launch arguments: scenario {name}` | The app starts on this stub data. |
 | `Launch arguments: ignored scenario {name}` | The app does not support this scenario. |
 

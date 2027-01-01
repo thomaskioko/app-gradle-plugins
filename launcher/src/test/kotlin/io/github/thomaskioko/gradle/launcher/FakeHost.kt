@@ -21,48 +21,107 @@ import java.nio.file.Path
 import java.time.Duration
 import java.time.Instant
 
-internal class FakeHost(override var workingDirectory: Path = Path.of(".")) : Host {
-    val commands: MutableList<String> = mutableListOf()
-    val environments: MutableList<Map<String, String>> = mutableListOf()
-    val pauses: MutableList<Duration> = mutableListOf()
+internal const val DEBUG_APP_ID = "com.thomaskioko.tvmaniac.debug"
 
-    var logs: List<String> = listOf("")
-    var failures: Map<String, CommandResult> = emptyMap()
-    var installedPackages: String = "package:com.thomaskioko.tvmaniac\n"
+internal class FakeHost : Host {
+    private val recordedCommands = mutableListOf<List<String>>()
+    private val recordedEnvironments = mutableListOf<Map<String, String>>()
+    private val recordedTimeLimits = mutableListOf<Duration>()
+    private val recordedPauses = mutableListOf<Duration>()
 
+    private var directory: Path = Path.of(".")
+    private var logs: List<String> = listOf("")
+    private var logReadDuration: Duration = Duration.ZERO
+    private var isLogReadTimingOut: Boolean = false
+    private var deviceTimes: List<String> = listOf("1798804800.000000000\n")
+    private var launchOutputs: List<String> = listOf("$DEBUG_APP_ID: 4242\n")
+    private var installedPackages: String = "package:$DEBUG_APP_ID\n"
+    private var results: Map<String, CommandResult> = emptyMap()
     private var time: Instant = Instant.parse("2027-01-01T12:00:00Z")
-    private var logReads: Int = 0
 
-    override fun run(command: List<String>, environment: Map<String, String>): CommandResult {
-        val line = command.joinToString(" ")
-        commands += line
-        environments += environment
-        failures.entries.firstOrNull { it.key in line }?.let { return it.value }
-        return CommandResult(
-            exitCode = 0,
-            output = when {
-                "pm list packages" in line -> installedPackages
-                "date +%s" in line -> "1798804800\n"
-                "logcat" in line || "log show" in line -> logs[minOf(logReads++, logs.lastIndex)]
-                else -> ""
-            },
-        )
+    private var logReadCount: Int = 0
+    private var deviceTimeReadCount: Int = 0
+    private var launchCount: Int = 0
+
+    val commands: List<List<String>> get() = recordedCommands
+    val environments: List<Map<String, String>> get() = recordedEnvironments
+    val timeLimits: List<Duration> get() = recordedTimeLimits
+    val pauses: List<Duration> get() = recordedPauses
+
+    override val workingDirectory: Path get() = directory
+
+    fun setWorkingDirectory(value: Path) {
+        directory = value
+    }
+
+    fun setLogs(vararg values: String) {
+        logs = values.toList()
+    }
+
+    fun setLogReadDuration(value: Duration) {
+        logReadDuration = value
+    }
+
+    fun setLogReadTimingOut() {
+        isLogReadTimingOut = true
+    }
+
+    fun setDeviceTimes(vararg values: String) {
+        deviceTimes = values.toList()
+    }
+
+    fun setLaunchOutputs(vararg values: String) {
+        launchOutputs = values.toList()
+    }
+
+    fun setInstalledPackages(value: String) {
+        installedPackages = value
+    }
+
+    /** Sets the result of each command that has [argument] as one of its arguments. */
+    fun setResult(argument: String, result: CommandResult) {
+        results = results + (argument to result)
+    }
+
+    override fun run(command: List<String>, environment: Map<String, String>, timeLimit: Duration): CommandResult {
+        recordedCommands += command
+        recordedEnvironments += environment
+        recordedTimeLimits += timeLimit
+        command.firstNotNullOfOrNull { results[it] }?.let { return it }
+        val output = when {
+            "packages" in command -> installedPackages
+            "date" in command -> deviceTimes.next(deviceTimeReadCount++)
+            "launch" in command -> launchOutputs.next(launchCount++)
+            "logcat" in command || "show" in command -> readLog(command)
+            else -> ""
+        }
+        return CommandResult(exitCode = 0, output = output)
     }
 
     override fun now(): Instant = time
 
     override fun pause(duration: Duration) {
-        pauses += duration
+        recordedPauses += duration
         time += duration
     }
+
+    private fun readLog(command: List<String>): String {
+        time += logReadDuration
+        if (isLogReadTimingOut) throw CommandTimeout("Command did not finish: ${command.first()}")
+        return logs.next(logReadCount++)
+    }
+
+    private fun List<String>.next(index: Int): String = this[minOf(index, lastIndex)]
 }
 
 internal class Launch(val host: FakeHost = FakeHost()) {
-    val output: StringBuilder = StringBuilder()
+    private val printed = StringBuilder()
+
+    val output: String get() = printed.toString()
 
     fun run(vararg arguments: String) {
         LaunchCommand(host)
-            .context { echoMessage = { _, message, _, _ -> output.appendLine(message) } }
+            .context { echoMessage = { _, message, _, _ -> printed.appendLine(message) } }
             .parse(arguments.toList())
     }
 }

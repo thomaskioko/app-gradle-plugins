@@ -23,30 +23,51 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.ValueSource
+import java.time.Duration
+
+private const val EMULATOR = "emulator-5554"
+private const val RELEASE_APP_ID = "com.thomaskioko.tvmaniac"
+private const val ACTIVITY = "$DEBUG_APP_ID/com.thomaskioko.tvmaniac.app.MainActivity"
+
+private fun shell(vararg arguments: String): List<String> = listOf("adb", "-s", EMULATOR, "shell", *arguments)
+
+private fun logcatSince(time: String): List<String> = listOf("adb", "-s", EMULATOR, "logcat", "-d", "-T", time)
 
 internal class AndroidLaunchTest {
     private val launch = Launch()
 
+    private fun start(vararg arguments: String) {
+        launch.run("--device", EMULATOR, *arguments)
+    }
+
+    private fun failure(vararg arguments: String): String =
+        assertThrows(CliktError::class.java) { start(*arguments) }.message.orEmpty()
+
+    private fun amStart(): List<String> = launch.host.commands.single { "start" in it }
+
     @Test
     fun `should cold start the activity with quoted extras given flags and a scenario`() {
-        launch.host.logs = listOf(
+        launch.host.setDeviceTimes("1798804800.123456789\n")
+        launch.host.setLogs(
             """
             01-01 12:00:00.100  10  10 W LaunchArguments: Launch arguments: applied flag overrides first_flag, second_flag
             01-01 12:00:01.200  20  20 W LaunchArguments: Launch arguments: scenario search
             """.trimIndent(),
         )
 
-        launch.run("--device", "emulator-5554", "--flag", "first_flag=true", "--flag", "second_flag=false", "--scenario", "search")
+        start("--flag", "first_flag=true", "--flag", "second_flag=false", "--scenario", "search")
 
         assertEquals(
             listOf(
-                "adb -s emulator-5554 shell pm list packages com.thomaskioko.tvmaniac",
-                "adb -s emulator-5554 shell am force-stop com.thomaskioko.tvmaniac",
-                "adb -s emulator-5554 shell date +%s",
-                "adb -s emulator-5554 shell am start -W -n com.thomaskioko.tvmaniac/.app.MainActivity " +
-                    """--es TVMANIAC_FLAG_OVERRIDES '{"first_flag":true,"second_flag":false}' """ +
-                    "--es TVMANIAC_STUB_SCENARIO 'search'",
-                "adb -s emulator-5554 logcat -d -T 1798804800.000",
+                shell("pm", "list", "packages", DEBUG_APP_ID),
+                shell("am", "force-stop", DEBUG_APP_ID),
+                shell("date", "+%s.%N"),
+                shell(
+                    "am", "start", "-W", "-n", ACTIVITY,
+                    "--es", "TVMANIAC_FLAG_OVERRIDES", """'{"first_flag":true,"second_flag":false}'""",
+                    "--es", "TVMANIAC_STUB_SCENARIO", "'search'",
+                ),
+                logcatSince("1798804800.123"),
             ),
             launch.host.commands,
         )
@@ -56,31 +77,123 @@ internal class AndroidLaunchTest {
 
     @Test
     fun `should start without waiting given no argument that gets a log line`() {
-        launch.run("--device", "emulator-5554")
+        start()
+
+        assertEquals(shell("am", "start", "-W", "-n", ACTIVITY), launch.host.commands.last())
+        assertTrue(launch.host.commands.none { "logcat" in it })
+    }
+
+    @Test
+    fun `should send none and wait for its line given the scenario none`() {
+        launch.host.setLogs("", "Launch arguments: scenario none")
+
+        start("--scenario", "none")
+
+        assertEquals(listOf("--es", "TVMANIAC_STUB_SCENARIO", "'none'"), amStart().takeLast(3))
+        assertEquals(listOf(Duration.ofMillis(500)), launch.host.pauses)
+        assertTrue("Launch arguments: scenario none\n" in launch.output)
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = ["unauthenticated", "authenticatedTrakt", "unairedSeason"])
+    fun `should send the scenario given a name that the app has`(name: String) {
+        launch.host.setLogs("Launch arguments: scenario $name")
+
+        start("--scenario", name)
+
+        assertEquals(listOf("--es", "TVMANIAC_STUB_SCENARIO", "'$name'"), amStart().takeLast(3))
+    }
+
+    @Test
+    fun `should send the last value and wait for one line given the same flag two times`() {
+        launch.host.setLogs("Launch arguments: applied flag overrides first_flag")
+
+        start("--flag", "first_flag=true", "--flag", "first_flag=false")
+
+        assertEquals("""'{"first_flag":false}'""", amStart().last())
+        assertEquals(emptyList<Duration>(), launch.host.pauses)
+    }
+
+    @Test
+    fun `should read only from its own start given two launches within one second`() {
+        launch.host.setDeviceTimes("1798804800.100000000\n", "1798804800.600000000\n")
+        launch.host.setLogs("Launch arguments: applied flag overrides first_flag")
+
+        start("--flag", "first_flag=true")
+        start("--flag", "first_flag=true")
 
         assertEquals(
-            "adb -s emulator-5554 shell am start -W -n com.thomaskioko.tvmaniac/.app.MainActivity",
-            launch.host.commands.last(),
+            listOf(logcatSince("1798804800.100"), logcatSince("1798804800.600")),
+            launch.host.commands.filter { "logcat" in it },
         )
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = ["1798804800.N\n", "1798804800\n", ""])
+    fun `should fail before the start given a device time without milliseconds`(time: String) {
+        launch.host.setDeviceTimes(time)
+
+        val error = failure()
+
+        assertEquals("Could not read the time of $EMULATOR from date +%s.%N, which gave '${time.trim()}'.", error)
+        assertTrue(launch.host.commands.none { "start" in it })
+    }
+
+    @Test
+    fun `should fail given an activity that does not start although am exits with 0`() {
+        launch.host.setResult(
+            "start",
+            CommandResult(
+                exitCode = 0,
+                output = "Starting: Intent\nError type 3\n",
+                error = "Error: Activity class does not exist.\n",
+            ),
+        )
+
+        val error = failure("--flag", "first_flag=true")
+
+        assertEquals("am start failed on $EMULATOR:\nError type 3\nError: Activity class does not exist.", error)
         assertTrue(launch.host.commands.none { "logcat" in it })
     }
 
     @Test
     fun `should clear the app data before the start given clear`() {
-        launch.run("--device", "emulator-5554", "--clear")
+        start("--clear")
 
         val commands = launch.host.commands
-        val clear = commands.indexOf("adb -s emulator-5554 shell pm clear com.thomaskioko.tvmaniac")
-        assertTrue(clear > commands.indexOf("adb -s emulator-5554 shell am force-stop com.thomaskioko.tvmaniac"))
-        assertTrue(clear < commands.indexOfFirst { "am start" in it })
+        val clear = commands.indexOf(shell("pm", "clear", DEBUG_APP_ID))
+        assertTrue(clear > commands.indexOf(shell("am", "force-stop", DEBUG_APP_ID)))
+        assertTrue(clear < commands.indexOfFirst { "start" in it })
+    }
+
+    @Test
+    fun `should check and change only the debug app given that the release app is installed too`() {
+        launch.host.setInstalledPackages("package:$RELEASE_APP_ID\npackage:$DEBUG_APP_ID\n")
+
+        start("--clear")
+
+        assertTrue(launch.host.commands.none { RELEASE_APP_ID in it })
+        assertTrue(shell("pm", "clear", DEBUG_APP_ID) in launch.host.commands)
+        assertEquals(ACTIVITY, amStart().last())
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = ["package:com.thomaskioko.tvmaniac\n", "package:com.thomaskioko.tvmaniac.debug.test\n", ""])
+    fun `should fail before any change given that the debug app is not installed`(packages: String) {
+        launch.host.setInstalledPackages(packages)
+
+        val error = failure("--clear")
+
+        assertEquals("$DEBUG_APP_ID is not installed on $EMULATOR. Install the debug app first.", error)
+        assertEquals(listOf(shell("pm", "list", "packages", DEBUG_APP_ID)), launch.host.commands)
     }
 
     @ParameterizedTest
     @ValueSource(strings = ["first_flag", "first_flag=yes", "first_flag=TRUE", "=true", "first flag=true", "a'b=true"])
     fun `should reject the flag given a value that is not key equals true or false`(flag: String) {
-        assertThrows(UsageError::class.java) { launch.run("--device", "emulator-5554", "--flag", flag) }
+        assertThrows(UsageError::class.java) { start("--flag", flag) }
 
-        assertEquals(emptyList<String>(), launch.host.commands)
+        assertEquals(emptyList<List<String>>(), launch.host.commands)
     }
 
     @ParameterizedTest
@@ -89,36 +202,28 @@ internal class AndroidLaunchTest {
         val error = assertThrows(CliktError::class.java) { launch.run("--device", serial, "--clear") }
 
         assertTrue("--allow-physical" in error.message.orEmpty())
-        assertEquals(emptyList<String>(), launch.host.commands)
+        assertEquals(emptyList<List<String>>(), launch.host.commands)
     }
 
     @Test
     fun `should start on a physical device given allow physical`() {
         launch.run("--device", "R5CT20ABCDE", "--allow-physical")
 
-        assertTrue(launch.host.commands.any { it.startsWith("adb -s R5CT20ABCDE shell am start") })
-    }
-
-    @Test
-    fun `should fail before any change given an app that is not installed`() {
-        launch.host.installedPackages = "package:com.thomaskioko.tvmaniac.test\n"
-
-        val error = assertThrows(CliktError::class.java) { launch.run("--device", "emulator-5554", "--clear") }
-
-        assertEquals("com.thomaskioko.tvmaniac is not installed on emulator-5554. Install the debug app first.", error.message)
-        assertEquals(1, launch.host.commands.size)
+        assertEquals(
+            listOf("adb", "-s", "R5CT20ABCDE", "shell", "am", "start", "-W", "-n", ACTIVITY),
+            launch.host.commands.last(),
+        )
     }
 
     @Test
     fun `should fail with the command and its error output given a command that fails`() {
-        launch.host.failures = mapOf("force-stop" to CommandResult(exitCode = 1, error = "adb: device offline\n"))
+        launch.host.setResult("force-stop", CommandResult(exitCode = 1, error = "adb: device offline\n"))
 
-        val error = assertThrows(CliktError::class.java) { launch.run("--device", "emulator-5554") }
+        val error = failure()
 
         assertEquals(
-            "Command failed with exit code 1: adb -s emulator-5554 shell am force-stop com.thomaskioko.tvmaniac\n" +
-                "adb: device offline",
-            error.message,
+            "Command failed with exit code 1: adb -s $EMULATOR shell am force-stop $DEBUG_APP_ID\nadb: device offline",
+            error,
         )
     }
 }

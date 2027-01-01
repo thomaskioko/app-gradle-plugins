@@ -34,8 +34,8 @@ import java.time.format.DateTimeFormatter
 import kotlin.io.path.exists
 import kotlin.io.path.isDirectory
 
-private const val ANDROID_APP_ID = "com.thomaskioko.tvmaniac"
-private const val IOS_APP_ID = "com.thomaskioko.tvmaniac.debug"
+private const val APP_ID = "com.thomaskioko.tvmaniac.debug"
+private const val ANDROID_ACTIVITY = "$APP_ID/com.thomaskioko.tvmaniac.app.MainActivity"
 
 private const val FLAG_OVERRIDES = "TVMANIAC_FLAG_OVERRIDES"
 private const val STUB_SCENARIO = "TVMANIAC_STUB_SCENARIO"
@@ -46,6 +46,10 @@ private const val SIMCTL_CHILD = "SIMCTL_CHILD_"
 private const val DEFAULT_FIXTURE_DIR = "core/integration/stubs/src/commonMain/resources"
 private const val LOG_PREDICATE = "eventMessage CONTAINS \"Launch arguments:\""
 
+internal val SIMCTL_CHILD_VARIABLES =
+    listOf(FLAG_OVERRIDES, STUB_SCENARIO, FIXTURE_DIR, CLEAR_STATE).map { SIMCTL_CHILD + it }
+
+private val DEVICE_TIME = Regex("(\\d+\\.\\d{3})\\d*")
 private val FLAG_ARGUMENT = Regex("([A-Za-z_][A-Za-z0-9_]*)=(true|false)")
 private val ANDROID_EMULATOR = Regex("emulator-\\d+")
 private val IOS_SIMULATOR = Regex("booted|[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}", RegexOption.IGNORE_CASE)
@@ -69,7 +73,7 @@ internal class LaunchCommand(private val host: Host) : CoreCliktCommand(name = "
         .multiple()
 
     private val scenario by option("--scenario", help = "Stub data to start on. 'none' removes it on Android.")
-        .choice("unauthenticated", "search", "authenticatedTrakt", "none")
+        .choice("unauthenticated", "search", "unairedSeason", "authenticatedTrakt", "none")
 
     private val clear by option("--clear", help = "Empty the app data before the start.").flag()
 
@@ -96,7 +100,7 @@ internal class LaunchCommand(private val host: Host) : CoreCliktCommand(name = "
         val isIos = IOS_SIMULATOR.matches(device)
         val scenario = scenario.takeUnless { isIos && it == "none" }
         val readLog = if (isIos) launchIos(scenario) else launchAndroid(scenario)
-        echo("Started ${if (isIos) IOS_APP_ID else ANDROID_APP_ID} on $device.")
+        echo("Started $APP_ID on $device.")
         awaitReport(LaunchReport(flags.map { it.first }.distinct(), scenario), readLog)
     }
 
@@ -107,29 +111,42 @@ internal class LaunchCommand(private val host: Host) : CoreCliktCommand(name = "
         scenario?.let { put(STUB_SCENARIO, it) }
     }
 
-    private fun launchAndroid(scenario: String?): () -> String {
+    private fun launchAndroid(scenario: String?): (Duration) -> String {
         if (!allowPhysical && !ANDROID_EMULATOR.matches(device)) {
             throw CliktError("$device is not an emulator. Pass --allow-physical to start the app on a physical device.")
         }
-        val packages = adb("shell", "pm", "list", "packages", ANDROID_APP_ID)
-        if (packages.lineSequence().none { it.trim() == "package:$ANDROID_APP_ID" }) {
-            throw CliktError("$ANDROID_APP_ID is not installed on $device. Install the debug app first.")
+        val packages = adb("shell", "pm", "list", "packages", APP_ID)
+        if (packages.lineSequence().none { it.trim() == "package:$APP_ID" }) {
+            throw CliktError("$APP_ID is not installed on $device. Install the debug app first.")
         }
-        adb("shell", "am", "force-stop", ANDROID_APP_ID)
-        if (clear) adb("shell", "pm", "clear", ANDROID_APP_ID)
-        val start = adb("shell", "date", "+%s").trim()
+        adb("shell", "am", "force-stop", APP_ID)
+        if (clear) adb("shell", "pm", "clear", APP_ID)
+        val start = deviceTime()
         val extras = launchArguments(scenario).flatMap { (name, value) -> listOf("--es", name, "'$value'") }
-        adb("shell", "am", "start", "-W", "-n", "$ANDROID_APP_ID/.app.MainActivity", *extras.toTypedArray())
-        return { adb("logcat", "-d", "-T", "$start.000") }
+        startActivity(extras)
+        return { timeLimit -> adb("logcat", "-d", "-T", start, timeLimit = timeLimit) }
     }
 
-    private fun launchIos(scenario: String?): () -> String {
+    private fun deviceTime(): String {
+        val time = adb("shell", "date", "+%s.%N").trim()
+        return DEVICE_TIME.matchEntire(time)?.groupValues?.get(1)
+            ?: throw CliktError("Could not read the time of $device from date +%s.%N, which gave '$time'.")
+    }
+
+    private fun startActivity(extras: List<String>) {
+        val command = listOf("adb", "-s", device, "shell", "am", "start", "-W", "-n", ANDROID_ACTIVITY) + extras
+        val result = checked(command)
+        val errors = (result.output.lines() + result.error.lines()).filter { it.startsWith("Error") }
+        if (errors.isNotEmpty()) throw CliktError("am start failed on $device:\n${errors.joinToString("\n")}")
+    }
+
+    private fun launchIos(scenario: String?): (Duration) -> String {
         val fixtures = scenario?.let { fixtureFolder() }
-        val container = listOf("xcrun", "simctl", "get_app_container", device, IOS_APP_ID)
+        val container = listOf("xcrun", "simctl", "get_app_container", device, APP_ID)
         val installed = host.run(container)
         if (installed.exitCode != 0) {
             throw CliktError(
-                "$IOS_APP_ID was not found on $device. Boot the simulator and install the debug app first.\n" +
+                "$APP_ID was not found on $device. Boot the simulator and install the debug app first.\n" +
                     failure(container, installed),
             )
         }
@@ -139,9 +156,17 @@ internal class LaunchCommand(private val host: Host) : CoreCliktCommand(name = "
             if (clear) put(SIMCTL_CHILD + CLEAR_STATE, "1")
         }
         val start = LOG_START.format(host.now())
-        output(listOf("xcrun", "simctl", "launch", "--terminate-running-process", device, IOS_APP_ID), environment)
+        val launch = listOf("xcrun", "simctl", "launch", "--terminate-running-process", device, APP_ID)
+        val processId = processId(output(launch, environment))
         val logShow = listOf("xcrun", "simctl", "spawn", device, "log", "show", "--start", start, "--info", "--debug")
-        return { output(logShow + listOf("--predicate", LOG_PREDICATE)) }
+        val predicate = "processIdentifier == $processId AND $LOG_PREDICATE"
+        return { timeLimit -> output(logShow + listOf("--predicate", predicate), timeLimit = timeLimit) }
+    }
+
+    private fun processId(launchOutput: String): Int {
+        val printed = launchOutput.trim()
+        return printed.substringAfter("$APP_ID: ", "").toIntOrNull()
+            ?: throw CliktError("Could not read the process id from simctl launch, which printed '$printed'.")
     }
 
     private fun fixtureFolder(): Path {
@@ -156,14 +181,9 @@ internal class LaunchCommand(private val host: Host) : CoreCliktCommand(name = "
         return folder.normalize()
     }
 
-    private fun awaitReport(report: LaunchReport, readLog: () -> String) {
+    private fun awaitReport(report: LaunchReport, readLog: (Duration) -> String) {
         if (report.isEmpty) return
-        val deadline = host.now() + Duration.ofSeconds(timeout.toLong())
-        var lines = launchLines(readLog())
-        while (report.missing(lines).isNotEmpty() && host.now() < deadline) {
-            host.pause(LOG_POLL_INTERVAL)
-            lines = launchLines(readLog())
-        }
+        val lines = awaitLines(report, readLog)
         lines.forEach { echo(it) }
 
         val failures = listOfNotNull(
@@ -175,12 +195,42 @@ internal class LaunchCommand(private val host: Host) : CoreCliktCommand(name = "
         if (failures.isNotEmpty()) throw CliktError(failures.joinToString("\n"))
     }
 
-    private fun adb(vararg arguments: String): String = output(listOf("adb", "-s", device) + arguments)
+    private fun awaitLines(report: LaunchReport, readLog: (Duration) -> String): List<String> {
+        val deadline = host.now() + Duration.ofSeconds(timeout.toLong())
+        var lines = emptyList<String>()
+        while (host.now() < deadline) {
+            val timeLeft = Duration.between(host.now(), deadline)
+            val log = try {
+                readLog(minOf(timeLeft, COMMAND_TIME_LIMIT))
+            } catch (exception: CommandTimeout) {
+                if (timeLeft > COMMAND_TIME_LIMIT) throw exception
+                break
+            }
+            if (host.now() > deadline) break
+            lines = launchLines(log)
+            if (report.missing(lines).isEmpty()) break
+            host.pause(minOf(Duration.between(host.now(), deadline), LOG_POLL_INTERVAL))
+        }
+        return lines
+    }
 
-    private fun output(command: List<String>, environment: Map<String, String> = emptyMap()): String {
-        val result = host.run(command, environment)
+    private fun adb(vararg arguments: String, timeLimit: Duration = COMMAND_TIME_LIMIT): String =
+        output(listOf("adb", "-s", device) + arguments, timeLimit = timeLimit)
+
+    private fun output(
+        command: List<String>,
+        environment: Map<String, String> = emptyMap(),
+        timeLimit: Duration = COMMAND_TIME_LIMIT,
+    ): String = checked(command, environment, timeLimit).output
+
+    private fun checked(
+        command: List<String>,
+        environment: Map<String, String> = emptyMap(),
+        timeLimit: Duration = COMMAND_TIME_LIMIT,
+    ): CommandResult {
+        val result = host.run(command, environment, timeLimit)
         if (result.exitCode != 0) throw CliktError(failure(command, result))
-        return result.output
+        return result
     }
 
     private fun failure(command: List<String>, result: CommandResult): String =

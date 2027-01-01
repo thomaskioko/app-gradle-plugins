@@ -42,11 +42,29 @@ internal class ProcessHostTest {
 
     @Test
     fun `should fail with the command and its error output given a command that runs too long`() {
-        val error = assertThrows(CliktError::class.java) {
-            ProcessHost(timeLimit = Duration.ZERO).run(listOf("sleep", "30"))
+        val error = assertThrows(CommandTimeout::class.java) {
+            host.run(listOf("sh", "-c", "echo partial >&2; exec sleep 30"), timeLimit = Duration.ofSeconds(2))
         }
 
-        assertEquals("Command did not finish in 0 seconds: sleep 30", error.message?.trim())
+        assertEquals("Command did not finish in 2 seconds: sh -c echo partial >&2; exec sleep 30\npartial", error.message)
+    }
+
+    @Test
+    fun `should pass on only its own launch variables given a parent shell that exports them`() {
+        val inherited = mapOf(
+            "SIMCTL_CHILD_TVMANIAC_FLAG_OVERRIDES" to "inherited",
+            "SIMCTL_CHILD_TVMANIAC_STUB_SCENARIO" to "inherited",
+            "SIMCTL_CHILD_TVMANIAC_FIXTURE_DIR" to "inherited",
+            "SIMCTL_CHILD_TVMANIAC_CLEAR_STATE" to "1",
+            "KEPT" to "yes",
+        )
+
+        val result = ProcessHost(inherited).run(listOf("env"), mapOf("SIMCTL_CHILD_TVMANIAC_STUB_SCENARIO" to "search"))
+
+        assertEquals(
+            listOf("KEPT=yes", "SIMCTL_CHILD_TVMANIAC_STUB_SCENARIO=search"),
+            result.output.lines().filter { it.isNotEmpty() }.sorted(),
+        )
     }
 
     @Test
