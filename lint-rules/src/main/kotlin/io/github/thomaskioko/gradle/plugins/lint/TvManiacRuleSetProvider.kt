@@ -29,7 +29,6 @@ import io.github.thomaskioko.gradle.plugins.lint.preview.NoStyleWrapperInPreview
 import io.github.thomaskioko.gradle.plugins.lint.swiftexport.ExportedClassInternalConstructorRule
 import io.github.thomaskioko.gradle.plugins.lint.swiftexport.InjectedClassInternalUnlessPresenterRule
 import io.github.thomaskioko.gradle.plugins.lint.swiftexport.KotlinOnlyDeclarationHiddenFromObjcRule
-import io.github.thomaskioko.gradle.plugins.lint.tests.TestNameFormatRule
 
 /**
  * Entry point for the Tv Maniac ktlint rule set. Implements [RuleSetProviderV3] so ktlint and
@@ -67,8 +66,6 @@ import io.github.thomaskioko.gradle.plugins.lint.tests.TestNameFormatRule
  *   `@Provides @IntoSet` providers for `NavRoot`, `NavRootBinding`, `NavDestination`, or
  *   `NavRouteBinding`. Codegen owns those multibindings whenever a presenter is annotated with
  *   `@NavDestination` or `@AppRoot`.
- * - [TestNameFormatRule] (`tvmaniac:test-name-format`) enforces the `should X given Y` test
- *   naming convention.
  * - [NoColorLiteralRule] (`tvmaniac:no-color-literal`) reports `Color(` of Compose with a number,
  *   and the named colors of Compose, in main source sets.
  *
