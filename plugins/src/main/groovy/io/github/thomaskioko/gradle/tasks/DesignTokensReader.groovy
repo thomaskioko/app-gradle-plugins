@@ -108,7 +108,7 @@ final class DesignTokensReader {
 
     private static final Gson GSON = new GsonBuilder()
         .setStrictness(Strictness.STRICT)
-        .setObjectToNumberStrategy(ToNumberPolicy.BIG_DECIMAL)
+        .setObjectToNumberStrategy(ToNumberPolicy.LAZILY_PARSED_NUMBER)
         .create()
     private static final List<String> TYPES = ['color', 'dimension', 'number', 'duration', 'typography', 'shadow', 'gradient']
     private static final Pattern COLOR = Pattern.compile('#(?:[0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})')
@@ -359,7 +359,15 @@ final class DesignTokensReader {
     }
 
     private static BigDecimal decimal(String key, Object value, BigDecimal min, BigDecimal max, String expected) {
-        BigDecimal number = value instanceof Number ? new BigDecimal(value.toString()) : null
+        BigDecimal number
+        try {
+            number = value instanceof Number ? new BigDecimal(value.toString()) : null
+        } catch (NumberFormatException ignored) {
+            throw wrongValue(key, value, 'a number that the plugin can read')
+        }
+        if (number?.signum() == 0) {
+            number = BigDecimal.ZERO
+        }
         if (number == null || (min != null && number < min) || (max != null && number > max)) {
             throw wrongValue(key, value, expected)
         }

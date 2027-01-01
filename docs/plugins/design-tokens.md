@@ -71,8 +71,8 @@ form than the format gives them.
 
 - An object with a `$value` is a token, and any other object is a group.
 - A name cannot contain a dot, because a reference separates names with dots.
-- `$type` is on the token or on a group above it. A reference with no `$type` of its own takes the
-  type of the token it points to.
+- `$type` is on the token or on a group above it. The nearest one counts.
+- A reference with no `$type` on it or on a group above it takes the type of the token it points to.
 - A reference names a token by its full path, such as `{theme.light.primary}`. It points to a token
   of the same type.
 - The plugin ignores other names that start with `$`, such as `$description`.
@@ -150,7 +150,8 @@ public object LayoutTokens {
 }
 ```
 
-Typography, shadow and gradient each become a plain class, with one value for each token.
+A typography or shadow token becomes one value of a plain class, and a gradient token becomes a list
+of `GradientStop`, which is a plain class too.
 `TypographyToken.kt` holds the class, and `TypographyTokens.kt` holds the values:
 
 ```kotlin
