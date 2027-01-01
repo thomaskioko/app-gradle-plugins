@@ -62,6 +62,7 @@ internal class AndroidLaunchTest {
                 shell("pm", "list", "packages", DEBUG_APP_ID),
                 shell("date", "+%s.%N"),
                 shell("am", "force-stop", DEBUG_APP_ID),
+                shell("date", "+%s.%N"),
                 shell(
                     "am", "start", "-W", "-n", ACTIVITY,
                     "--es", "TVMANIAC_FLAG_OVERRIDES", """'{"first_flag":true,"second_flag":false}'""",
@@ -115,8 +116,33 @@ internal class AndroidLaunchTest {
     }
 
     @Test
+    fun `should read the log from after the stop and the clear given a process that still logs`() {
+        launch.host.setDeviceTimes("1798804800.100000000\n", "1798804800.900000000\n")
+        launch.host.setLogs("01-01 12:00:01.000  20  20 W LaunchArguments: Launch arguments: scenario search")
+
+        start("--scenario", "search", "--clear")
+
+        val commands = launch.host.commands
+        assertEquals(
+            listOf(
+                shell("date", "+%s.%N"),
+                shell("am", "force-stop", DEBUG_APP_ID),
+                shell("pm", "clear", DEBUG_APP_ID),
+                shell("date", "+%s.%N"),
+            ),
+            commands.subList(1, 5),
+        )
+        assertEquals(logcatSince("1798804800.900"), commands.last())
+    }
+
+    @Test
     fun `should read only from its own start given two launches within one second`() {
-        launch.host.setDeviceTimes("1798804800.100000000\n", "1798804800.600000000\n")
+        launch.host.setDeviceTimes(
+            "1798804800.000000000\n",
+            "1798804800.100000000\n",
+            "1798804800.500000000\n",
+            "1798804800.600000000\n",
+        )
         launch.host.setLogs("Launch arguments: applied flag overrides first_flag")
 
         start("--flag", "first_flag=true")

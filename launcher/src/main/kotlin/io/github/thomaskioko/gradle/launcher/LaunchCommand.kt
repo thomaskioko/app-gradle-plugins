@@ -121,9 +121,10 @@ internal class LaunchCommand(private val host: Host) : CoreCliktCommand(name = "
             throw CliktError("$APP_ID is not installed on $device. Install the debug app first.")
         }
         val arguments = launchArguments(scenario)
-        val start = if (arguments.isEmpty()) null else deviceTime()
+        if (arguments.isNotEmpty()) deviceTime()
         adb("shell", "am", "force-stop", APP_ID)
         if (clear) adb("shell", "pm", "clear", APP_ID)
+        val start = if (arguments.isEmpty()) null else deviceTime()
         startActivity(arguments.flatMap { (name, value) -> listOf("--es", name, "'$value'") })
         return { timeLimit -> adb("logcat", "-d", "-T", checkNotNull(start), timeLimit = timeLimit) }
     }
