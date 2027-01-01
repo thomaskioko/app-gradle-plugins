@@ -26,6 +26,7 @@ import java.time.Duration
 private const val APPLIED_FIRST = "W LaunchArguments: Launch arguments: applied flag overrides first_flag"
 private val POLL = Duration.ofMillis(500)
 private val COMMAND_LIMIT = Duration.ofSeconds(60)
+private val LAST_READ_LIMIT = Duration.ofSeconds(5)
 
 internal class LaunchReportTest {
     private val launch = Launch()
@@ -71,6 +72,16 @@ internal class LaunchReportTest {
     }
 
     @Test
+    fun `should use a line that is logged 5 ms before the timeout given a pause that ends at the timeout`() {
+        launch.host.setLogAfterFirstRead(Duration.ofMillis(995), APPLIED_FIRST)
+
+        start("--flag", "first_flag=true", "--timeout", "1")
+
+        assertEquals(Duration.ofSeconds(1), launch.host.pauses.fold(Duration.ZERO, Duration::plus))
+        assertTrue("Launch arguments: applied flag overrides first_flag\n" in launch.output)
+    }
+
+    @Test
     fun `should end with the timeout message given a deadline that passes while the log is checked`() {
         launch.host.setLogs(APPLIED_FIRST)
         launch.host.setTimePerClockRead(Duration.ofMillis(300))
@@ -95,12 +106,12 @@ internal class LaunchReportTest {
     }
 
     @Test
-    fun `should give each log read and pause only the time that is left given a short timeout`() {
+    fun `should limit each log read and pause to the time left and the last read to 5 seconds given a short timeout`() {
         launch.host.setLogReadDuration(Duration.ofMillis(320))
 
         failure("--flag", "first_flag=true", "--timeout", "1")
 
-        assertEquals(listOf(Duration.ofMillis(1000), Duration.ofMillis(340)), logReadLimits())
+        assertEquals(listOf(Duration.ofMillis(1000), Duration.ofMillis(340), LAST_READ_LIMIT), logReadLimits())
         assertEquals(listOf(Duration.ofMillis(340), Duration.ofMillis(20)), launch.host.pauses)
     }
 
