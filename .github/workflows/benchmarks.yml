@@ -30,7 +30,7 @@ jobs:
       - uses: ./.github/actions/gradle-setup
       - uses: actions/setup-python@v7
         with:
-          python-version: '3.13'
+          python-version: '3.15'
       - uses: android-actions/setup-android@v4
       - name: Install the Android platform and build tools
         run: sdkmanager 'platforms;android-35' 'build-tools;36.0.0'
