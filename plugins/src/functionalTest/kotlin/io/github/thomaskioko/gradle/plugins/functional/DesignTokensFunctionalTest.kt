@@ -504,11 +504,11 @@ class DesignTokensFunctionalTest {
         val project = fixture()
         project.runner(GENERATE).build()
         val before = generated(project)
-        File(project.rootDir, TOKENS).writeText("{} { \"color\": {} }")
+        File(project.rootDir, TOKENS).writeText("{} \"unfinished")
 
         val build = project.runner(GENERATE).buildAndFail()
 
-        assertTrue(build.output, build.output.contains("tokens.json has text after its first object"))
+        assertTrue(build.output, build.output.contains("tokens.json is not valid JSON"))
         assertEquals(before, generated(project))
     }
 

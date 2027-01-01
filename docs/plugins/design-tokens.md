@@ -298,6 +298,6 @@ The task fails and names the token or the group when:
 - a resource lacks its `light` or `dark` value, or has a name that Android cannot use, such as a
   Java keyword
 
-It also fails when `tokens.json` is not valid JSON, is not a JSON object or has text after its first
-object, and when it cannot delete an old generated file. The error names the file. When the token
-file is wrong, the generated files stay as they were.
+It also fails when `tokens.json` is not valid JSON or is not a JSON object, and when it cannot delete
+an old generated file. The error names the file. When the token file is wrong, the generated files
+stay as they were.

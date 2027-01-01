@@ -15,12 +15,11 @@
  */
 package io.github.thomaskioko.gradle.tasks
 
-import groovy.json.JsonException
-import groovy.json.JsonLexer
-import groovy.json.JsonSlurper
-import groovy.json.JsonSlurperClassic
-import groovy.json.JsonToken
-import groovy.json.JsonTokenType
+import com.google.gson.Gson
+import com.google.gson.GsonBuilder
+import com.google.gson.JsonParseException
+import com.google.gson.Strictness
+import com.google.gson.ToNumberPolicy
 import groovy.transform.PackageScope
 import java.util.regex.Matcher
 import java.util.regex.Pattern
@@ -107,6 +106,10 @@ final class TokenObject {
  */
 final class DesignTokensReader {
 
+    private static final Gson GSON = new GsonBuilder()
+        .setStrictness(Strictness.STRICT)
+        .setObjectToNumberStrategy(ToNumberPolicy.BIG_DECIMAL)
+        .create()
     private static final List<String> TYPES = ['color', 'dimension', 'number', 'duration', 'typography', 'shadow', 'gradient']
     private static final Pattern COLOR = Pattern.compile('#(?:[0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})')
     private static final Pattern LEADING_CAPITALS = Pattern.compile('^(?:\\p{Lu}+(?!\\p{Ll})|\\p{Lu})')
@@ -193,55 +196,16 @@ final class DesignTokensReader {
     }
 
     private static Map<String, Object> parse(String json) {
-        Object exact
-        Object ordered
-        boolean textAfterRoot
+        Object root
         try {
-            exact = new JsonSlurperClassic().parseText(json)
-            ordered = new JsonSlurper().parseText(json)
-            textAfterRoot = hasTextAfterRoot(json)
-        } catch (JsonException | IllegalArgumentException exception) {
+            root = GSON.fromJson(json, Object)
+        } catch (JsonParseException exception) {
             throw new GradleException('tokens.json is not valid JSON', exception)
         }
-        if (!(ordered instanceof Map)) {
+        if (!(root instanceof Map)) {
             throw new GradleException('tokens.json is not a JSON object')
         }
-        if (textAfterRoot) {
-            throw new GradleException('tokens.json has text after its first object')
-        }
-        return (Map<String, Object>) inFileOrder(ordered, exact)
-    }
-
-    private static boolean hasTextAfterRoot(String json) {
-        JsonLexer lexer = new JsonLexer(new StringReader(json))
-        int depth = 0
-        for (JsonToken token = lexer.nextToken(); token != null; token = lexer.nextToken()) {
-            if (token.type == JsonTokenType.OPEN_CURLY || token.type == JsonTokenType.OPEN_BRACKET) {
-                depth++
-            } else if (token.type == JsonTokenType.CLOSE_CURLY || token.type == JsonTokenType.CLOSE_BRACKET) {
-                depth--
-            }
-            if (depth == 0) {
-                return lexer.nextToken() != null
-            }
-        }
-        return false
-    }
-
-    private static Object inFileOrder(Object ordered, Object exact) {
-        if (ordered instanceof Map) {
-            Map<String, Object> result = [:]
-            ((Map<String, Object>) ordered).each { String key, Object value ->
-                result.put(key, inFileOrder(value, ((Map<String, Object>) exact).get(key)))
-            }
-            return result
-        }
-        if (ordered instanceof List) {
-            return ((List<Object>) ordered).withIndex().collect { Object value, int index ->
-                inFileOrder(value, ((List<Object>) exact).get(index))
-            }
-        }
-        return exact
+        return (Map<String, Object>) root
     }
 
     private static void collect(Map<String, Object> node, List<String> path, Object type, Map<String, Token> tokens, List<String> emptyGroups) {

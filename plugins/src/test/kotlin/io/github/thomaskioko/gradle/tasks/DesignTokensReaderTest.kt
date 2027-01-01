@@ -499,7 +499,7 @@ class DesignTokensReaderTest {
     fun `should name the token file given an empty file`() {
         assertFailure(
             """""",
-            "tokens.json is not valid JSON",
+            "tokens.json is not a JSON object",
         )
     }
 
@@ -567,7 +567,7 @@ class DesignTokensReaderTest {
     fun `should name the token file given a second object after the first`() {
         assertFailure(
             """{} {"spacing": {}}""",
-            "tokens.json has text after its first object",
+            "tokens.json is not valid JSON",
         )
     }
 
@@ -575,7 +575,39 @@ class DesignTokensReaderTest {
     fun `should name the token file given a bracket after the object`() {
         assertFailure(
             """{"spacing": {"${'$'}type": "dimension", "gap": {"${'$'}value": 8}}}}""",
-            "tokens.json has text after its first object",
+            "tokens.json is not valid JSON",
+        )
+    }
+
+    @Test
+    fun `should name the token file given an open text after the object`() {
+        assertFailure(
+            """{} "unfinished""",
+            "tokens.json is not valid JSON",
+        )
+    }
+
+    @Test
+    fun `should name the token file given a comma after the last entry`() {
+        assertFailure(
+            """{"spacing": {"${'$'}type": "dimension", "gap": {"${'$'}value": 8}},}""",
+            "tokens.json is not valid JSON",
+        )
+    }
+
+    @Test
+    fun `should name the token file given a number that starts with zero`() {
+        assertFailure(
+            """{"spacing": {"${'$'}type": "dimension", "gap": {"${'$'}value": 01}}}""",
+            "tokens.json is not valid JSON",
+        )
+    }
+
+    @Test
+    fun `should name the token file given a comment`() {
+        assertFailure(
+            """{"spacing": {"${'$'}type": "dimension", /* gap */ "gap": {"${'$'}value": 8}}}""",
+            "tokens.json is not valid JSON",
         )
     }
 
