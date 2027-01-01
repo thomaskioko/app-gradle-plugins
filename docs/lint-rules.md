@@ -255,22 +255,25 @@ The rule cannot autocorrect. Delete the provider, and the `@ContributesTo` inter
 
 ### `tvmaniac:no-color-literal`
 
-This rule reports color values in app code, so that each color comes from the theme or the token file. It reports a `Color(...)` call of Compose with a number argument, such as a hex number, a decimal or `red = 0`. It also reports the named colors of Compose: `Black`, `DarkGray`, `Gray`, `LightGray`, `White`, `Red`, `Green`, `Blue`, `Yellow`, `Cyan` and `Magenta`.
+This rule reports color values in app code, so that each color comes from the theme or the token file. It reports a `Color(...)`, `Color.hsl(...)` or `Color.hsv(...)` call of Compose with a number argument, such as a hex number, a decimal, `red = 0` or a calculation like `73 / 255f`. One number is enough, so the rule also reports a call where only `alpha` is a number. It also reports the named colors of Compose: `Black`, `DarkGray`, `Gray`, `LightGray`, `White`, `Red`, `Green`, `Blue`, `Yellow`, `Cyan` and `Magenta`.
 
 ```kotlin
 // Forbidden:
 val background = Color(0xFF0049C7)
 val content = Color.White
+val selected = Color.Companion.White
+val accent = Color.hsl(210f, 1f, 0.4f)
+val scrim = Color(red, green, blue, alpha = 0.8f)
 
 // Allowed:
-val scrim = Color.Transparent
+val clear = Color.Transparent
 val fallback = Color.Unspecified
 val primary = Color(colors.primary)
 ```
 
-A name counts only when the file imports `androidx.compose.ui.graphics.Color`, with or without an alias, or `androidx.compose.ui.graphics.*`. The rule does not report `android.graphics.Color`.
+A name counts only when the file imports `androidx.compose.ui.graphics.Color`, with or without an alias, or `androidx.compose.ui.graphics.*`, or when the code spells the full name. An import of a named color, such as `androidx.compose.ui.graphics.Color.Companion.White`, is reported too. The rule does not report `android.graphics.Color`.
 
-The rule checks only main source folders: the files under `src/main/` and `src/<name>Main/`, such as `src/commonMain/`. It does not check test source folders, so a test can compare a color with a fixed value.
+The rule checks only main source folders: the files under `src/main/` and `src/<name>Main/`, such as `src/commonMain/`. It does not check test source folders, so a test can compare a color with a fixed value. It also skips a sample project in test resources, such as `src/test/resources/sample/src/main/kotlin/`. The rule reads only the path of a file, so a package or a parent folder that spells `src/main/kotlin` or `src/work/kotlin` can give a wrong result.
 
 The rule cannot autocorrect and has no setting. To switch it off in a project, add this to `.editorconfig`:
 

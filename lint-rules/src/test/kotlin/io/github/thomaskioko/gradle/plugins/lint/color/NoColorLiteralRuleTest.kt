@@ -187,7 +187,7 @@ class NoColorLiteralRuleTest {
     }
 
     @Test
-    fun `should report nothing given a file without the Compose color import`() {
+    fun `should report nothing given a short color name without the Compose import`() {
         assertThat(
             // language=kotlin
             """
@@ -358,6 +358,7 @@ class NoColorLiteralRuleTest {
             val flagged = Color(false.let { colors.primary })
             val indexed = Color(1.let { palette[it] })
             val mapped = Color(0xFF.toThemeColor())
+            val picked = Color(1 paletteEntry 2)
             """.trimIndent(),
         ).asFileWithPath(MAIN_PATH).hasNoLintViolations()
     }
@@ -400,6 +401,179 @@ class NoColorLiteralRuleTest {
         ],
     )
     fun `should report nothing given a path outside the main source folders`(path: String) {
+        assertThat(
+            // language=kotlin
+            """
+            package test
+
+            import androidx.compose.ui.graphics.Color
+
+            val content = Color.White
+            """.trimIndent(),
+        ).asFileWithPath(path).hasNoLintViolations()
+    }
+
+    @Test
+    fun `should report a color value given a calculation on numbers`() {
+        assertThat(
+            // language=kotlin
+            """
+            package test
+
+            import androidx.compose.ui.graphics.Color
+
+            val shares = Color(73 / 255f, 71 / 255f, 199 / 255f)
+            val shifted = Color((0xFF shl 24) or 0x0049C7)
+            """.trimIndent(),
+        ).asFileWithPath(MAIN_PATH)
+            .hasLintViolationsWithoutAutoCorrect(
+                LintViolation(5, 14, NoColorLiteralRule.errorMessage("Color(...)"), false),
+                LintViolation(6, 15, NoColorLiteralRule.errorMessage("Color(...)"), false),
+            )
+    }
+
+    @Test
+    fun `should report nothing given a calculation on a name`() {
+        assertThat(
+            // language=kotlin
+            """
+            package test
+
+            import androidx.compose.ui.graphics.Color
+
+            val share = Color(red / 255f, green / 255f, blue / 255f)
+            val mixed = Color.hsl(hue, saturation, lightness)
+            """.trimIndent(),
+        ).asFileWithPath(MAIN_PATH).hasNoLintViolations()
+    }
+
+    @Test
+    fun `should report a color value given a number in hsl or hsv`() {
+        assertThat(
+            // language=kotlin
+            """
+            package test
+
+            import androidx.compose.ui.graphics.Color
+
+            val light = Color.hsl(210f, 1f, 0.4f)
+            val dark = Color.hsv(210f, 1f, 0.4f)
+            val companion = Color.Companion.hsl(210f, 1f, 0.4f)
+            """.trimIndent(),
+        ).asFileWithPath(MAIN_PATH)
+            .hasLintViolationsWithoutAutoCorrect(
+                LintViolation(5, 13, NoColorLiteralRule.errorMessage("Color.hsl(...)"), false),
+                LintViolation(6, 12, NoColorLiteralRule.errorMessage("Color.hsv(...)"), false),
+                LintViolation(7, 17, NoColorLiteralRule.errorMessage("Color.Companion.hsl(...)"), false),
+            )
+    }
+
+    @Test
+    fun `should report a named color given the companion of the Compose color`() {
+        assertThat(
+            // language=kotlin
+            """
+            package test
+
+            import androidx.compose.ui.graphics.Color
+
+            val content = Color.Companion.White
+            val wrapped = Color
+                .Companion
+                .Red
+            """.trimIndent(),
+        ).asFileWithPath(MAIN_PATH)
+            .hasLintViolationsWithoutAutoCorrect(
+                LintViolation(5, 15, NoColorLiteralRule.errorMessage("Color.Companion.White"), false),
+                LintViolation(6, 15, NoColorLiteralRule.errorMessage("Color.Companion.Red"), false),
+            )
+    }
+
+    @Test
+    fun `should report a color value given the full name of the Compose color`() {
+        assertThat(
+            // language=kotlin
+            """
+            package test
+
+            val background = androidx.compose.ui.graphics.Color(0xFF0049C7)
+            val content = androidx.compose.ui.graphics.Color.White
+            val scrim = androidx.compose.ui.graphics.Color.Transparent
+            val themed = androidx.compose.ui.graphics.Color(colors.primary)
+            val wrapped = androidx.compose.ui
+                .graphics
+                .Color(0xFF0049C7)
+            """.trimIndent(),
+        ).asFileWithPath(MAIN_PATH)
+            .hasLintViolationsWithoutAutoCorrect(
+                LintViolation(3, 18, NoColorLiteralRule.errorMessage("androidx.compose.ui.graphics.Color(...)"), false),
+                LintViolation(4, 15, NoColorLiteralRule.errorMessage("androidx.compose.ui.graphics.Color.White"), false),
+                LintViolation(7, 15, NoColorLiteralRule.errorMessage("androidx.compose.ui.graphics.Color(...)"), false),
+            )
+    }
+
+    @Test
+    fun `should report a named color given an import of its name`() {
+        assertThat(
+            // language=kotlin
+            """
+            package test
+
+            import androidx.compose.ui.graphics.Color.Companion.White
+
+            val content = White
+            """.trimIndent(),
+        ).asFileWithPath(MAIN_PATH)
+            .hasLintViolationsWithoutAutoCorrect(
+                LintViolation(3, 8, NoColorLiteralRule.errorMessage("androidx.compose.ui.graphics.Color.Companion.White"), false),
+            )
+    }
+
+    @Test
+    fun `should report only the named color given a copy with a fixed alpha`() {
+        assertThat(
+            // language=kotlin
+            """
+            package test
+
+            import androidx.compose.ui.graphics.Color
+
+            val scrim = Color.White.copy(alpha = 0.8f)
+            """.trimIndent(),
+        ).asFileWithPath(MAIN_PATH)
+            .hasLintViolationsWithoutAutoCorrect(
+                LintViolation(5, 13, NoColorLiteralRule.errorMessage("Color.White"), false),
+            )
+    }
+
+    @Test
+    fun `should report a color value given a number only in alpha`() {
+        assertThat(
+            // language=kotlin
+            """
+            package test
+
+            import androidx.compose.ui.graphics.Color
+
+            val scrim = Color(red, green, blue, alpha = 0.8f)
+            """.trimIndent(),
+        ).asFileWithPath(MAIN_PATH)
+            .hasLintViolationsWithoutAutoCorrect(
+                LintViolation(5, 13, NoColorLiteralRule.errorMessage("Color(...)"), false),
+            )
+    }
+
+    @ParameterizedTest
+    @ValueSource(
+        strings = [
+            "/repo/module/src/test/resources/sample/src/main/kotlin/Colors.kt",
+            "/repo/module/src/commonTest/resources/sample/src/commonMain/kotlin/Colors.kt",
+            "/repo/module/src/androidTestDebug/resources/sample/src/main/kotlin/Colors.kt",
+            "/repo/module/src/testFixtures/resources/sample/src/main/kotlin/Colors.kt",
+            "/repo/module/src/functionalTest/resources/fixtures/app/src/main/java/Colors.kt",
+        ],
+    )
+    fun `should report nothing given a sample project in test resources`(path: String) {
         assertThat(
             // language=kotlin
             """

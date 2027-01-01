@@ -24,6 +24,7 @@ import com.pinterest.ktlint.rule.engine.core.api.RuleAutocorrectApproveHandler
 import com.pinterest.ktlint.rule.engine.core.api.RuleId
 import io.github.thomaskioko.gradle.plugins.lint.RULE_ABOUT
 import org.jetbrains.kotlin.com.intellij.lang.ASTNode
+import org.jetbrains.kotlin.psi.KtBinaryExpression
 import org.jetbrains.kotlin.psi.KtCallExpression
 import org.jetbrains.kotlin.psi.KtConstantExpression
 import org.jetbrains.kotlin.psi.KtDotQualifiedExpression
@@ -36,13 +37,15 @@ import org.jetbrains.kotlin.psi.KtQualifiedExpression
 /**
  * Reports color values in main source sets, so that each color comes from the theme or the token file.
  *
- * The rule reports a `Color(...)` call of Compose that has a number argument, and the named colors of
- * Compose from `Color.Black` to `Color.Magenta`. `Color.Transparent`, `Color.Unspecified` and a call
- * such as `Color(colors.primary)` stay allowed.
+ * The rule reports a `Color(...)`, `Color.hsl(...)` or `Color.hsv(...)` call of Compose that has a
+ * number argument, or a calculation on numbers such as `73 / 255f`. It also reports the named colors
+ * of Compose from `Color.Black` to `Color.Magenta`. `Color.Transparent`, `Color.Unspecified` and a
+ * call such as `Color(colors.primary)` stay allowed.
  *
  * A name counts only when the file imports `androidx.compose.ui.graphics.Color`, with or without an
- * alias, or `androidx.compose.ui.graphics.*`. The rule checks only the files of main source folders,
- * `src/main/` and `src/<name>Main/`, and does not autocorrect.
+ * alias, or `androidx.compose.ui.graphics.*`, or when the code spells the full name. The rule checks
+ * only the files of main source folders, `src/main/` and `src/<name>Main/`, and does not autocorrect.
+ * It skips the sample projects in the resources of a test source folder.
  *
  * ## Example
  *
@@ -80,7 +83,7 @@ public class NoColorLiteralRule :
 
         val value = when (val element = node.psi) {
             is KtCallExpression -> element.colorFromNumber()
-            is KtDotQualifiedExpression -> element.namedColor()
+            is KtDotQualifiedExpression -> element.namedColor() ?: element.colorFromNumber()
             else -> null
         } ?: return
 
@@ -92,36 +95,54 @@ public class NoColorLiteralRule :
         val sourceSet = LAST_SOURCE_ROOT.find(path)?.groupValues?.get(1)
             ?: path.substringAfterLast("/src/", "").substringBefore('/')
         if (sourceSet != "main" && !sourceSet.endsWith("Main")) return emptySet()
+        if (TEST_RESOURCES.containsMatchIn(path)) return emptySet()
 
+        return (importedColorNames() + "$GRAPHICS_PACKAGE.Color").flatMapTo(mutableSetOf()) { listOf(it, "$it.Companion") }
+    }
+
+    private fun KtFile.importedColorNames(): List<String> {
         val (starImports, namedImports) = importDirectives.partition { it.isAllUnder }
         val explicit = namedImports
             .filter { it.importedFqName?.asString() == "$GRAPHICS_PACKAGE.Color" }
             .map { it.aliasName ?: "Color" }
-        if (explicit.isNotEmpty()) return explicit.toSet()
+        if (explicit.isNotEmpty()) return explicit
 
         val isStarImported = starImports.any { it.importedFqName?.asString() == GRAPHICS_PACKAGE }
         val isNameTaken = namedImports.any { (it.aliasName ?: it.importedFqName?.shortName()?.asString()) == "Color" }
-        return if (isStarImported && !isNameTaken) setOf("Color") else emptySet()
+        return if (isStarImported && !isNameTaken) listOf("Color") else emptyList()
     }
 
     private fun KtCallExpression.colorFromNumber(): String? {
         val name = calleeExpression?.text ?: return null
         val isOtherReceiver = (parent as? KtQualifiedExpression)?.selectorExpression == this
         if (name !in colorNames || isOtherReceiver) return null
-        if (valueArguments.none { it.getArgumentExpression().isNumber() }) return null
-        return "$name(...)"
+        return if (hasNumberArgument()) "$name(...)" else null
     }
 
-    private fun KtDotQualifiedExpression.namedColor(): String? {
-        if (receiverExpression.text !in colorNames || selectorExpression?.text !in NAMED_COLORS) return null
-        return text
+    private fun KtDotQualifiedExpression.colorFromNumber(): String? {
+        val call = selectorExpression as? KtCallExpression ?: return null
+        val receiver = receiverExpression.nameOnOneLine()
+        val function = call.calleeExpression?.text
+        val name = "$receiver.$function"
+        val isColor = name in colorNames || (receiver in colorNames && function in COLOR_FUNCTIONS)
+        return if (isColor && call.hasNumberArgument()) "$name(...)" else null
     }
+
+    private fun KtCallExpression.hasNumberArgument(): Boolean = valueArguments.any { it.getArgumentExpression().isNumber() }
+
+    private fun KtDotQualifiedExpression.namedColor(): String? {
+        if (receiverExpression.nameOnOneLine() !in colorNames || selectorExpression?.text !in NAMED_COLORS) return null
+        return nameOnOneLine()
+    }
+
+    private fun KtExpression.nameOnOneLine(): String = text.filterNot(Char::isWhitespace)
 
     private fun KtExpression?.isNumber(): Boolean =
         when (this) {
             is KtConstantExpression -> node.elementType == INTEGER_CONSTANT || node.elementType == FLOAT_CONSTANT
             is KtParenthesizedExpression -> expression.isNumber()
             is KtPrefixExpression -> baseExpression.isNumber()
+            is KtBinaryExpression -> operationReference.text in NUMBER_OPERATORS && left.isNumber() && right.isNumber()
             is KtDotQualifiedExpression -> receiverExpression.isNumber() && isNumberConversion()
             else -> false
         }
@@ -133,6 +154,12 @@ public class NoColorLiteralRule :
         private const val GRAPHICS_PACKAGE: String = "androidx.compose.ui.graphics"
 
         private val LAST_SOURCE_ROOT: Regex = Regex("^.*/src/([^/]+)/(?:kotlin|java)/")
+
+        private val TEST_RESOURCES: Regex = Regex("/src/[^/]*[tT]est[^/]*/resources/")
+
+        private val COLOR_FUNCTIONS: Set<String> = setOf("hsl", "hsv")
+
+        private val NUMBER_OPERATORS: Set<String> = setOf("+", "-", "*", "/", "%", "shl", "shr", "ushr", "and", "or", "xor")
 
         private val NUMBER_CONVERSIONS: Set<String> = setOf(
             "toByte",
