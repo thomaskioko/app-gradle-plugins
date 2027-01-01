@@ -1,0 +1,274 @@
+/*
+ * Copyright 2027 Thomas Kioko
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     https://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package io.github.thomaskioko.gradle.plugins.lint.color
+
+import com.pinterest.ktlint.test.KtLintAssertThat.Companion.assertThatRule
+import com.pinterest.ktlint.test.LintViolation
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.ValueSource
+
+class NoColorLiteralRuleTest {
+    private val assertThat = assertThatRule { NoColorLiteralRule() }
+
+    @Test
+    fun `should report a hex number given a main source folder`() {
+        assertThat(
+            // language=kotlin
+            """
+            package test
+
+            import androidx.compose.ui.graphics.Color
+
+            val background = Color(0xFF_00_49_C7)
+            """.trimIndent(),
+        ).asFileWithPath(MAIN_PATH)
+            .hasLintViolationWithoutAutoCorrect(line = 5, col = 18, detail = NoColorLiteralRule.errorMessage("Color(...)"))
+    }
+
+    @Test
+    fun `should report each form of number given a Compose color call`() {
+        assertThat(
+            // language=kotlin
+            """
+            package test
+
+            import androidx.compose.ui.graphics.Color
+
+            val named = Color(red = 0, green = 73, blue = 199)
+            val decimal = Color(0.5f, 0.5f, 0.5f)
+            val converted = Color(0xFF0049C7.toInt())
+            val negative = Color(-1)
+            val mixed = Color(red = red, green = green, blue = blue, alpha = 0.5f)
+            """.trimIndent(),
+        ).asFileWithPath(MAIN_PATH)
+            .hasLintViolationsWithoutAutoCorrect(
+                LintViolation(5, 13, NoColorLiteralRule.errorMessage("Color(...)"), false),
+                LintViolation(6, 15, NoColorLiteralRule.errorMessage("Color(...)"), false),
+                LintViolation(7, 17, NoColorLiteralRule.errorMessage("Color(...)"), false),
+                LintViolation(8, 16, NoColorLiteralRule.errorMessage("Color(...)"), false),
+                LintViolation(9, 13, NoColorLiteralRule.errorMessage("Color(...)"), false),
+            )
+    }
+
+    @Test
+    fun `should report each named color given the Compose color`() {
+        assertThat(
+            // language=kotlin
+            """
+            package test
+
+            import androidx.compose.ui.graphics.Color
+
+            val color0 = Color.Black
+            val color1 = Color.DarkGray
+            val color2 = Color.Gray
+            val color3 = Color.LightGray
+            val color4 = Color.White
+            val color5 = Color.Red
+            val color6 = Color.Green
+            val color7 = Color.Blue
+            val color8 = Color.Yellow
+            val color9 = Color.Cyan
+            val color10 = Color.Magenta
+            """.trimIndent(),
+        ).asFileWithPath(MAIN_PATH)
+            .hasLintViolationsWithoutAutoCorrect(
+                LintViolation(5, 14, NoColorLiteralRule.errorMessage("Color.Black"), false),
+                LintViolation(6, 14, NoColorLiteralRule.errorMessage("Color.DarkGray"), false),
+                LintViolation(7, 14, NoColorLiteralRule.errorMessage("Color.Gray"), false),
+                LintViolation(8, 14, NoColorLiteralRule.errorMessage("Color.LightGray"), false),
+                LintViolation(9, 14, NoColorLiteralRule.errorMessage("Color.White"), false),
+                LintViolation(10, 14, NoColorLiteralRule.errorMessage("Color.Red"), false),
+                LintViolation(11, 14, NoColorLiteralRule.errorMessage("Color.Green"), false),
+                LintViolation(12, 14, NoColorLiteralRule.errorMessage("Color.Blue"), false),
+                LintViolation(13, 14, NoColorLiteralRule.errorMessage("Color.Yellow"), false),
+                LintViolation(14, 14, NoColorLiteralRule.errorMessage("Color.Cyan"), false),
+                LintViolation(15, 15, NoColorLiteralRule.errorMessage("Color.Magenta"), false),
+            )
+    }
+
+    @Test
+    fun `should report nothing given transparent or unspecified or a color from a name`() {
+        assertThat(
+            // language=kotlin
+            """
+            package test
+
+            import androidx.compose.ui.graphics.Color
+
+            val transparent = Color.Transparent
+            val unspecified = Color.Unspecified
+            val themed = Color(colors.primary)
+            val picked = Color(value)
+            val copied = primary.copy(alpha = 0.5f)
+            """.trimIndent(),
+        ).asFileWithPath(MAIN_PATH).hasNoLintViolations()
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = ["test", "androidTest", "commonTest", "androidHostTest", "testFixtures", "debug"])
+    fun `should report nothing given a source folder that is not main`(sourceSet: String) {
+        assertThat(
+            // language=kotlin
+            """
+            package test
+
+            import androidx.compose.ui.graphics.Color
+
+            val background = Color(0xFF0049C7)
+            val content = Color.White
+            """.trimIndent(),
+        ).asFileWithPath("/repo/android-designsystem/src/$sourceSet/kotlin/test/Colors.kt").hasNoLintViolations()
+    }
+
+    @Test
+    fun `should report nothing given a snippet without a path`() {
+        assertThat(
+            // language=kotlin
+            """
+            package test
+
+            import androidx.compose.ui.graphics.Color
+
+            val background = Color(0xFF0049C7)
+            val content = Color.White
+            """.trimIndent(),
+        ).hasNoLintViolations()
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = ["commonMain", "androidMain", "iosMain"])
+    fun `should report a color value given a main source folder of a target`(sourceSet: String) {
+        assertThat(
+            // language=kotlin
+            """
+            package test
+
+            import androidx.compose.ui.graphics.Color
+
+            val background = Color(0xFF0049C7)
+            val content = Color.White
+            """.trimIndent(),
+        ).asFileWithPath("/repo/core/base/src/$sourceSet/kotlin/test/Colors.kt")
+            .hasLintViolationsWithoutAutoCorrect(
+                LintViolation(5, 18, NoColorLiteralRule.errorMessage("Color(...)"), false),
+                LintViolation(6, 15, NoColorLiteralRule.errorMessage("Color.White"), false),
+            )
+    }
+
+    @Test
+    fun `should report nothing given the Android color`() {
+        assertThat(
+            // language=kotlin
+            """
+            package test
+
+            import android.graphics.Color
+
+            val background = Color(0xFF0049C7)
+            val content = Color.WHITE
+            val dim = Color.Black
+            """.trimIndent(),
+        ).asFileWithPath(MAIN_PATH).hasNoLintViolations()
+    }
+
+    @Test
+    fun `should report nothing given a file without the Compose color import`() {
+        assertThat(
+            // language=kotlin
+            """
+            package test
+
+            val background = Color(0xFF0049C7)
+            val content = Color.White
+            """.trimIndent(),
+        ).asFileWithPath(MAIN_PATH).hasNoLintViolations()
+    }
+
+    @Test
+    fun `should report nothing given an explicit import of another color beside the Compose star import`() {
+        assertThat(
+            // language=kotlin
+            """
+            package test
+
+            import android.graphics.Color
+            import androidx.compose.ui.graphics.*
+
+            val background = Color(0xFF0049C7)
+            val content = Color.White
+            """.trimIndent(),
+        ).asFileWithPath(MAIN_PATH).hasNoLintViolations()
+    }
+
+    @Test
+    fun `should report a color value given a star import of Compose graphics`() {
+        assertThat(
+            // language=kotlin
+            """
+            package test
+
+            import androidx.compose.ui.graphics.*
+
+            val background = Color(0xFF0049C7)
+            val content = Color.White
+            """.trimIndent(),
+        ).asFileWithPath(MAIN_PATH)
+            .hasLintViolationsWithoutAutoCorrect(
+                LintViolation(5, 18, NoColorLiteralRule.errorMessage("Color(...)"), false),
+                LintViolation(6, 15, NoColorLiteralRule.errorMessage("Color.White"), false),
+            )
+    }
+
+    @Test
+    fun `should report a color value given an import alias`() {
+        assertThat(
+            // language=kotlin
+            """
+            package test
+
+            import androidx.compose.ui.graphics.Color as ComposeColor
+
+            val background = ComposeColor(0xFF0049C7)
+            val content = ComposeColor.White
+            val other = Color(0xFF0049C7)
+            """.trimIndent(),
+        ).asFileWithPath(MAIN_PATH)
+            .hasLintViolationsWithoutAutoCorrect(
+                LintViolation(5, 18, NoColorLiteralRule.errorMessage("ComposeColor(...)"), false),
+                LintViolation(6, 15, NoColorLiteralRule.errorMessage("ComposeColor.White"), false),
+            )
+    }
+
+    @Test
+    fun `should report nothing given a color call on another receiver`() {
+        assertThat(
+            // language=kotlin
+            """
+            package test
+
+            import androidx.compose.ui.graphics.Color
+
+            val parsed = palette.Color(1)
+            """.trimIndent(),
+        ).asFileWithPath(MAIN_PATH).hasNoLintViolations()
+    }
+
+    private companion object {
+        const val MAIN_PATH = "/repo/android-designsystem/src/main/kotlin/test/Colors.kt"
+    }
+}

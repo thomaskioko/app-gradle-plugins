@@ -20,6 +20,7 @@ import com.pinterest.ktlint.rule.engine.core.api.RuleProvider
 import com.pinterest.ktlint.rule.engine.core.api.RuleSetId
 import io.github.thomaskioko.gradle.plugins.lint.codegen.NoManualNavBindingRule
 import io.github.thomaskioko.gradle.plugins.lint.codegen.PresenterCodegenAnnotationRule
+import io.github.thomaskioko.gradle.plugins.lint.color.NoColorLiteralRule
 import io.github.thomaskioko.gradle.plugins.lint.metro.MetroRedundantInjectRule
 import io.github.thomaskioko.gradle.plugins.lint.navigation.NoCustomNavigatorInterfaceRule
 import io.github.thomaskioko.gradle.plugins.lint.navigation.NoMutatingRouterImportRule
@@ -68,6 +69,8 @@ import io.github.thomaskioko.gradle.plugins.lint.tests.TestNameFormatRule
  *   `@NavDestination` or `@AppRoot`.
  * - [TestNameFormatRule] (`tvmaniac:test-name-format`) enforces the `should X given Y` test
  *   naming convention.
+ * - [NoColorLiteralRule] (`tvmaniac:no-color-literal`) reports `Color(` of Compose with a number,
+ *   and the named colors of Compose, in main source sets.
  *
  * Consumers do not reference this class directly. ktlint loads it through the service file at
  * `META-INF/services/com.pinterest.ktlint.cli.ruleset.core.api.RuleSetProviderV3`.
@@ -88,6 +91,7 @@ public class TvManiacRuleSetProvider : RuleSetProviderV3(RuleSetId(RULE_SET_ID))
         RuleProvider { KotlinOnlyDeclarationHiddenFromObjcRule() },
         RuleProvider { PresenterCodegenAnnotationRule() },
         RuleProvider { NoManualNavBindingRule() },
+        RuleProvider { NoColorLiteralRule() },
     )
 
     private companion object {

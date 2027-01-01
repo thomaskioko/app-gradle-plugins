@@ -33,21 +33,7 @@ class LintRulesFunctionalTest {
 
     @Test
     fun `enabling lint rules makes spotless report violations of the suite's rules`() {
-        val project = Fixtures.extract("jvm-library", tempFolder.newFolder("project"))
-        File(project.rootDir, "gradle.properties").writeText("app.enableLintRules=true\n")
-        File(project.rootDir, "settings.gradle.kts").appendText(
-            """
-
-            dependencyResolutionManagement {
-                repositories {
-                    exclusiveContent {
-                        forRepository { flatDir { dirs("$lintRulesDir") } }
-                        filter { includeModule("io.github.thomaskioko.gradle.plugins", "lint-rules") }
-                    }
-                }
-            }
-            """.trimIndent(),
-        )
+        val project = lintProject()
         File(project.rootDir, "src/main/kotlin/sample/Sample.kt").apply { parentFile.mkdirs() }.writeText(
             """
             package sample
@@ -64,5 +50,53 @@ class LintRulesFunctionalTest {
         val result = project.runner("spotlessKotlinCheck").buildAndFail()
 
         assertTrue(result.output.contains("tvmaniac:no-mutating-router-import"))
+    }
+
+    @Test
+    fun `should report no color value given editorconfig disables the color rule`() {
+        val project = lintProject()
+        File(project.rootDir, "src/main/kotlin/sample/Sample.kt").apply { parentFile.mkdirs() }.writeText(
+            """
+            package sample
+
+            import androidx.compose.ui.graphics.Color
+
+            val background = Color(0xFF0049C7)
+
+            """.trimIndent(),
+        )
+
+        val enabled = project.runner("spotlessKotlinCheck").buildAndFail()
+
+        assertTrue(enabled.output.contains("tvmaniac:no-color-literal"))
+
+        File(project.rootDir, ".editorconfig").writeText(
+            """
+            root = true
+
+            [*.{kt,kts}]
+            ktlint_tvmaniac_no-color-literal = disabled
+
+            """.trimIndent(),
+        )
+
+        project.runner("spotlessKotlinCheck").build()
+    }
+
+    private fun lintProject() = Fixtures.extract("jvm-library", tempFolder.newFolder("project")).also { project ->
+        File(project.rootDir, "gradle.properties").writeText("app.enableLintRules=true\n")
+        File(project.rootDir, "settings.gradle.kts").appendText(
+            """
+
+            dependencyResolutionManagement {
+                repositories {
+                    exclusiveContent {
+                        forRepository { flatDir { dirs("$lintRulesDir") } }
+                        filter { includeModule("io.github.thomaskioko.gradle.plugins", "lint-rules") }
+                    }
+                }
+            }
+            """.trimIndent(),
+        )
     }
 }
