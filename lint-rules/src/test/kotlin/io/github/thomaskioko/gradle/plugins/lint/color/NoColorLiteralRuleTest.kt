@@ -264,6 +264,100 @@ class NoColorLiteralRuleTest {
             import androidx.compose.ui.graphics.Color
 
             val parsed = palette.Color(1)
+            val optional = palette?.Color(1)
+            """.trimIndent(),
+        ).asFileWithPath(MAIN_PATH).hasNoLintViolations()
+    }
+
+    @Test
+    fun `should report nothing given a test file in a package with a src folder`() {
+        assertThat(
+            // language=kotlin
+            """
+            package test
+
+            import androidx.compose.ui.graphics.Color
+
+            val content = Color.White
+            """.trimIndent(),
+        ).asFileWithPath("/repo/module/src/test/kotlin/com/example/src/main/Fixture.kt").hasNoLintViolations()
+    }
+
+    @Test
+    fun `should report a color value given a main file in a package with a src folder`() {
+        assertThat(
+            // language=kotlin
+            """
+            package test
+
+            import androidx.compose.ui.graphics.Color
+
+            val content = Color.White
+            """.trimIndent(),
+        ).asFileWithPath("/repo/module/src/main/kotlin/com/example/src/util/Palette.kt")
+            .hasLintViolationWithoutAutoCorrect(line = 5, col = 15, detail = NoColorLiteralRule.errorMessage("Color.White"))
+    }
+
+    @Test
+    fun `should report a color value given a checkout folder named src`() {
+        assertThat(
+            // language=kotlin
+            """
+            package test
+
+            import androidx.compose.ui.graphics.Color
+
+            val content = Color.White
+            """.trimIndent(),
+        ).asFileWithPath("/home/src/repo/module/src/main/java/test/Colors.kt")
+            .hasLintViolationWithoutAutoCorrect(line = 5, col = 15, detail = NoColorLiteralRule.errorMessage("Color.White"))
+    }
+
+    @Test
+    fun `should report nothing given a test file in a checkout folder named src`() {
+        assertThat(
+            // language=kotlin
+            """
+            package test
+
+            import androidx.compose.ui.graphics.Color
+
+            val content = Color.White
+            """.trimIndent(),
+        ).asFileWithPath("/home/src/repo/module/src/test/kotlin/test/ColorsTest.kt").hasNoLintViolations()
+    }
+
+    @Test
+    fun `should report a color value given a number in parentheses`() {
+        assertThat(
+            // language=kotlin
+            """
+            package test
+
+            import androidx.compose.ui.graphics.Color
+
+            val background = Color((0xFF0049C7))
+            val converted = Color((-1).toLong())
+            """.trimIndent(),
+        ).asFileWithPath(MAIN_PATH)
+            .hasLintViolationsWithoutAutoCorrect(
+                LintViolation(5, 18, NoColorLiteralRule.errorMessage("Color(...)"), false),
+                LintViolation(6, 17, NoColorLiteralRule.errorMessage("Color(...)"), false),
+            )
+    }
+
+    @Test
+    fun `should report nothing given a color picked through a call on a constant`() {
+        assertThat(
+            // language=kotlin
+            """
+            package test
+
+            import androidx.compose.ui.graphics.Color
+
+            val flagged = Color(false.let { colors.primary })
+            val indexed = Color(1.let { palette[it] })
+            val mapped = Color(0xFF.toThemeColor())
             """.trimIndent(),
         ).asFileWithPath(MAIN_PATH).hasNoLintViolations()
     }
