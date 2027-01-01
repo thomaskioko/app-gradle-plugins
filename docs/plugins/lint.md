@@ -21,7 +21,7 @@ the plugin version in your catalog moves the rules with it.
 
 The rules cover conventions the type system can't enforce. Navigation is only constructed inside
 the modules that own it. Bindings come from the code generation annotations, not from code
-written by hand. A test is named after the behaviour it checks. Rules with exemptions read them
+written by hand. A color comes from the theme or the token file. Rules with exemptions read them
 from `.editorconfig`. So a module that legitimately breaks a rule says so in the file it applies
 to.
 

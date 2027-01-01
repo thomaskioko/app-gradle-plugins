@@ -228,7 +228,7 @@ Some composables render a presenter without being navigation destinations. Examp
 
 ### `tvmaniac:no-manual-nav-binding`
 
-This rule blocks a handwritten `@Provides @IntoSet` function that returns `NavRoot`, `NavRootBinding`, `NavDestination` or `NavRouteBinding`. The codegen already adds each of these to the navigation graph for a presenter with `@NavDestination` or `@AppRoot`. A second provider conflicts with the generated one, or drifts away from it.
+This rule blocks a handwritten `@Provides @IntoSet` function with the declared return type `NavRoot`, `NavRootBinding`, `NavDestination` or `NavRouteBinding`. The codegen already writes the ones that a presenter with `@NavDestination` needs. A second provider conflicts with the generated one, or drifts away from it. The rule does not see the type of a function that declares none.
 
 ```kotlin
 // Forbidden:
@@ -244,14 +244,14 @@ interface ProgressRootBinding {
 // Allowed (the codegen writes the binding):
 @Inject
 @NavDestination(
-    route = ProgressRoute::class,
+    route = ProgressRoot::class,
     parentScope = ActivityScope::class,
     kind = DestinationKind.TAB_ROOT,
 )
 class ProgressPresenter(...)
 ```
 
-The rule cannot autocorrect. Delete the provider, and the `@ContributesTo` interface around it when it becomes empty. Add the codegen annotation to the presenter if it has none.
+The rule cannot autocorrect. Delete the provider, and the `@ContributesTo` interface around it when it becomes empty. Add `@NavDestination` to the presenter if it has none.
 
 ### `tvmaniac:no-color-literal`
 
