@@ -44,13 +44,14 @@ spotless {
 
 tasks.register("publishLocal") {
     group = "publishing"
-    description = "Publish plugins + codegen artifacts to mavenLocal."
+    description = "Publish plugins, codegen, lint-rules and launcher artifacts to mavenLocal."
     dependsOn(gradle.includedBuild("plugins").task(":publishToMavenLocal"))
     dependsOn(gradle.includedBuild("codegen").task(":annotations:publishToMavenLocal"))
     dependsOn(gradle.includedBuild("codegen").task(":processor:publishToMavenLocal"))
     dependsOn(gradle.includedBuild("codegen").task(":featureflag-annotations:publishToMavenLocal"))
     dependsOn(gradle.includedBuild("codegen").task(":featureflag-processor:publishToMavenLocal"))
     dependsOn(gradle.includedBuild("lint-rules").task(":publishToMavenLocal"))
+    dependsOn(gradle.includedBuild("launcher").task(":publishToMavenLocal"))
 }
 
 tasks.register("dokkaAll") {
@@ -63,26 +64,29 @@ tasks.register("dokkaAll") {
 
 tasks.register("buildHealthAll") {
     group = "verification"
-    description = "Run buildHealth across plugins + lint-rules + codegen composite builds."
+    description = "Run buildHealth across plugins + lint-rules + launcher + codegen composite builds."
     dependsOn(gradle.includedBuild("plugins").task(":buildHealth"))
     dependsOn(gradle.includedBuild("lint-rules").task(":buildHealth"))
+    dependsOn(gradle.includedBuild("launcher").task(":buildHealth"))
     dependsOn(gradle.includedBuild("codegen").task(":buildHealth"))
 }
 
 tasks.register("spotlessApplyAll") {
     group = "formatting"
-    description = "Run spotlessApply across root + plugins + lint-rules + codegen composite builds."
+    description = "Run spotlessApply across root + plugins + lint-rules + launcher + codegen composite builds."
     dependsOn("spotlessApply")
     dependsOn(gradle.includedBuild("plugins").task(":spotlessApply"))
     dependsOn(gradle.includedBuild("lint-rules").task(":spotlessApply"))
+    dependsOn(gradle.includedBuild("launcher").task(":spotlessApply"))
     dependsOn(gradle.includedBuild("codegen").task(":spotlessApplyAll"))
 }
 
 tasks.register("spotlessCheckAll") {
     group = "verification"
-    description = "Run spotlessCheck across root + plugins + lint-rules + codegen composite builds."
+    description = "Run spotlessCheck across root + plugins + lint-rules + launcher + codegen composite builds."
     dependsOn("spotlessCheck")
     dependsOn(gradle.includedBuild("plugins").task(":spotlessCheck"))
     dependsOn(gradle.includedBuild("lint-rules").task(":spotlessCheck"))
+    dependsOn(gradle.includedBuild("launcher").task(":spotlessCheck"))
     dependsOn(gradle.includedBuild("codegen").task(":spotlessCheckAll"))
 }

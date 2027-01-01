@@ -35,6 +35,11 @@ ktlint rules for the conventions the type system can't enforce. For example, nav
 only constructed inside the modules that own it, and a binding comes from the code generation
 annotation rather than being written by hand.
 
+### Launcher
+
+A [command line tool](launcher.md) that cold starts the Tv Maniac debug app on an emulator or a
+simulator with feature flag overrides, stub data or empty app data.
+
 ## Build health
 
 [Explore build and CI timings](build-health/index.md) for the standalone benchmark projects and GitHub Actions jobs on `main`.

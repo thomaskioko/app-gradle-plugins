@@ -7,6 +7,7 @@ ktlint = "1.8.0"
 
 agp = "9.5.3"
 baselineprofile = "1.5.0"
+clikt = "5.2.1"
 dependency-analysis = "3.21.0"
 dependency-guard = "0.5.0"
 androidx-lint = "1.0.0"
@@ -24,6 +25,7 @@ spotless = "8.12.0"
 
 [libraries]
 baselineprofile-gradlePlugin = { group = "androidx.benchmark", name = "benchmark-baseline-profile-gradle-plugin", version.ref = "baselineprofile" }
+clikt-core = { module = "com.github.ajalt.clikt:clikt-core", version.ref = "clikt" }
 spotless-gradle-plugin = { module = "com.diffplug.spotless:spotless-plugin-gradle", version.ref = "spotless" }
 kotlinpoet = { module = "com.squareup:kotlinpoet", version.ref = "kotlinPoet" }
 

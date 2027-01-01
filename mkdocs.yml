@@ -100,6 +100,7 @@ nav:
   - Lint rules:
       - Rules: lint-rules.md
       - API reference: api/lint-rules/index.html
+  - Launcher: launcher.md
   - Internals:
       - Overview: internals/index.md
       - Pipeline: internals/pipeline.md

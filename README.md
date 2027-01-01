@@ -23,9 +23,10 @@ scaffold {
 }
 ```
 
-The repository also contains a KSP code generator and a ktlint rule set. The code generator
-writes the navigation graph for an annotated presenter. The rules cover conventions the type
-system can't enforce.
+The repository also contains a KSP code generator, a ktlint rule set and a launcher. The code
+generator writes the navigation graph for an annotated presenter. The rules cover conventions the
+type system can't enforce. The launcher is a command line tool that starts the Tv Maniac debug app
+in a given state.
 
 ## Documentation
 
@@ -41,6 +42,8 @@ system can't enforce.
   a flag once. The codegen writes its qualifier and bindings for you.
 - [Lint rules](https://thomaskioko.github.io/app-gradle-plugins/lint-rules/) lists every rule, and
   how you exempt a module from one.
+- [Launcher](https://thomaskioko.github.io/app-gradle-plugins/launcher/) covers the command line
+  tool that starts the Tv Maniac debug app with flag overrides, stub data or empty app data.
 - [API reference](https://thomaskioko.github.io/app-gradle-plugins/api/plugins-groovy/) is generated from
   the source.
 
