@@ -69,8 +69,8 @@ import io.github.thomaskioko.gradle.plugins.lint.tests.TestNameFormatRule
  *   `@NavDestination` or `@AppRoot`.
  * - [TestNameFormatRule] (`tvmaniac:test-name-format`) enforces the `should X given Y` test
  *   naming convention.
- * - [NoColorLiteralRule] (`tvmaniac:no-color-literal`) reports `Color(` of Compose with a number,
- *   and the named colors of Compose, in main source sets.
+ * - [NoColorLiteralRule] (`tvmaniac:no-color-literal`) reports `Color(`, `Color.hsl(` and
+ *   `Color.hsv(` of Compose with a number, and the named colors of Compose, in main source sets.
  *
  * Consumers do not reference this class directly. ktlint loads it through the service file at
  * `META-INF/services/com.pinterest.ktlint.cli.ruleset.core.api.RuleSetProviderV3`.

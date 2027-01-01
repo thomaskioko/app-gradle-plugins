@@ -121,7 +121,7 @@ public class NoColorLiteralRule :
 
     private fun KtDotQualifiedExpression.colorFromNumber(): String? {
         val call = selectorExpression as? KtCallExpression ?: return null
-        val receiver = receiverExpression.text
+        val receiver = receiverExpression.nameOnOneLine()
         val function = call.calleeExpression?.text
         val name = "$receiver.$function"
         val isColor = name in colorNames || (receiver in colorNames && function in COLOR_FUNCTIONS)
@@ -131,16 +131,18 @@ public class NoColorLiteralRule :
     private fun KtCallExpression.hasNumberArgument(): Boolean = valueArguments.any { it.getArgumentExpression().isNumber() }
 
     private fun KtDotQualifiedExpression.namedColor(): String? {
-        if (receiverExpression.text !in colorNames || selectorExpression?.text !in NAMED_COLORS) return null
-        return text
+        if (receiverExpression.nameOnOneLine() !in colorNames || selectorExpression?.text !in NAMED_COLORS) return null
+        return nameOnOneLine()
     }
+
+    private fun KtExpression.nameOnOneLine(): String = text.filterNot(Char::isWhitespace)
 
     private fun KtExpression?.isNumber(): Boolean =
         when (this) {
             is KtConstantExpression -> node.elementType == INTEGER_CONSTANT || node.elementType == FLOAT_CONSTANT
             is KtParenthesizedExpression -> expression.isNumber()
             is KtPrefixExpression -> baseExpression.isNumber()
-            is KtBinaryExpression -> left.isNumber() && right.isNumber()
+            is KtBinaryExpression -> operationReference.text in NUMBER_OPERATORS && left.isNumber() && right.isNumber()
             is KtDotQualifiedExpression -> receiverExpression.isNumber() && isNumberConversion()
             else -> false
         }
@@ -153,9 +155,11 @@ public class NoColorLiteralRule :
 
         private val LAST_SOURCE_ROOT: Regex = Regex("^.*/src/([^/]+)/(?:kotlin|java)/")
 
-        private val TEST_RESOURCES: Regex = Regex("/src/(?:test|[^/]*Test)/resources/")
+        private val TEST_RESOURCES: Regex = Regex("/src/(?:test[^/]*|[^/]*Test)/resources/")
 
         private val COLOR_FUNCTIONS: Set<String> = setOf("hsl", "hsv")
+
+        private val NUMBER_OPERATORS: Set<String> = setOf("+", "-", "*", "/", "%", "shl", "shr", "ushr", "and", "or", "xor")
 
         private val NUMBER_CONVERSIONS: Set<String> = setOf(
             "toByte",

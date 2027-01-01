@@ -251,6 +251,7 @@ This rule reports color values in app code, so that each color comes from the th
 // Forbidden:
 val background = Color(0xFF0049C7)
 val content = Color.White
+val selected = Color.Companion.White
 val accent = Color.hsl(210f, 1f, 0.4f)
 val scrim = Color(red, green, blue, alpha = 0.8f)
 
@@ -262,7 +263,7 @@ val primary = Color(colors.primary)
 
 A name counts only when the file imports `androidx.compose.ui.graphics.Color`, with or without an alias, or `androidx.compose.ui.graphics.*`, or when the code spells the full name. An import of a named color, such as `androidx.compose.ui.graphics.Color.Companion.White`, is reported too. The rule does not report `android.graphics.Color`.
 
-The rule checks only main source folders: the files under `src/main/` and `src/<name>Main/`, such as `src/commonMain/`. It does not check test source folders, so a test can compare a color with a fixed value. It also skips a sample project in test resources, such as `src/test/resources/sample/src/main/kotlin/`. The rule reads only the path of a file, so a package or a parent folder that spells `src/main/kotlin` can give a wrong result.
+The rule checks only main source folders: the files under `src/main/` and `src/<name>Main/`, such as `src/commonMain/`. It does not check test source folders, so a test can compare a color with a fixed value. It also skips a sample project in test resources, such as `src/test/resources/sample/src/main/kotlin/`. The rule reads only the path of a file, so a package or a parent folder that spells `src/main/kotlin` or `src/work/kotlin` can give a wrong result.
 
 The rule cannot autocorrect and has no setting. To switch it off in a project, add this to `.editorconfig`:
 

@@ -187,7 +187,7 @@ class NoColorLiteralRuleTest {
     }
 
     @Test
-    fun `should report nothing given a file without the Compose color import`() {
+    fun `should report nothing given a short color name without the Compose import`() {
         assertThat(
             // language=kotlin
             """
@@ -442,6 +442,7 @@ class NoColorLiteralRuleTest {
 
             val share = Color(red / 255f, green / 255f, blue / 255f)
             val mixed = Color.hsl(hue, saturation, lightness)
+            val picked = Color(1 paletteEntry 2)
             """.trimIndent(),
         ).asFileWithPath(MAIN_PATH).hasNoLintViolations()
     }
@@ -477,10 +478,14 @@ class NoColorLiteralRuleTest {
             import androidx.compose.ui.graphics.Color
 
             val content = Color.Companion.White
+            val wrapped = Color
+                .Companion
+                .Red
             """.trimIndent(),
         ).asFileWithPath(MAIN_PATH)
             .hasLintViolationsWithoutAutoCorrect(
                 LintViolation(5, 15, NoColorLiteralRule.errorMessage("Color.Companion.White"), false),
+                LintViolation(6, 15, NoColorLiteralRule.errorMessage("Color.Companion.Red"), false),
             )
     }
 
@@ -511,7 +516,7 @@ class NoColorLiteralRuleTest {
             package test
 
             import androidx.compose.ui.graphics.Color.Companion.White
-            
+
             val content = White
             """.trimIndent(),
         ).asFileWithPath(MAIN_PATH)
@@ -559,6 +564,7 @@ class NoColorLiteralRuleTest {
         strings = [
             "/repo/module/src/test/resources/sample/src/main/kotlin/Colors.kt",
             "/repo/module/src/commonTest/resources/sample/src/commonMain/kotlin/Colors.kt",
+            "/repo/module/src/testFixtures/resources/sample/src/main/kotlin/Colors.kt",
             "/repo/module/src/functionalTest/resources/fixtures/app/src/main/java/Colors.kt",
         ],
     )
