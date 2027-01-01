@@ -2,8 +2,8 @@
 
 `io.github.thomaskioko.gradle.plugins.design.tokens`
 
-This plugin writes Kotlin, Swift and Android XML color values from one JSON file, so a color changes
-in one place. Apply it on a module of its own:
+This plugin writes Kotlin, Swift and Android XML values from one JSON file, so a value changes in
+one place. Apply it on a module of its own:
 
 ```kotlin
 plugins {
@@ -27,7 +27,7 @@ scaffold.designTokens.swiftDir=ios/Packages/DesignSystem/Sources/DesignSystem/Ge
 | Property | What it sets | When it is not set |
 |---|---|---|
 | `package.name` | The Kotlin package is this name and the module path, as the Android namespace is. The module `:design-tokens` gets `com.example.myapp.design.tokens` | The build fails |
-| `scaffold.designTokens.swiftDir` | The folder for the Swift files, from the root project folder | No Swift file is written |
+| `scaffold.designTokens.swiftDir` | The folder for the Swift files, from the root project folder | No Swift file is written. An empty value counts as not set |
 
 The build has one Swift folder, so apply the plugin to one module.
 
@@ -73,17 +73,122 @@ form than the format gives them.
 - A name cannot contain a dot, because a reference separates names with dots.
 - `$type` is on the token or on a group above it. A reference with no `$type` of its own takes the
   type of the token it points to.
-- The one type is `color`, written as `#RRGGBB` or `#RRGGBBAA`.
-- A reference names a token by its full path, such as `{theme.light.primary}`.
+- A reference names a token by its full path, such as `{theme.light.primary}`. It points to a token
+  of the same type.
 - The plugin ignores other names that start with `$`, such as `$description`.
+- JSON lets one object hold a key two times. The task takes the last one and gives no error.
 
 The first level of the file decides what the plugin writes:
 
 | Top group | Holds | Written as |
 |---|---|---|
-| `theme` | One group for each theme, all with the same color names | `ThemeColors`, with one `Themes` value for each theme |
-| `resource` | One group for each Android color resource, with a `light` and a `dark` token | The two XML files |
-| Any other group | Colors that are the same in every theme | One object named after the group, such as `ColorTokens` for `color` |
+| `theme` | One group for each theme, all with the same color names. Colors only | `ThemeColors`, with one `Themes` value for each theme |
+| `resource` | One group for each Android color resource, with a `light` and a `dark` token. Colors only | The two XML files |
+| Any other group | Values of any type that are the same in every theme | One object named after the group, such as `ColorTokens` for `color` |
+
+## Value types
+
+| `$type` | `$value` | Example | Kotlin | Swift |
+|---|---|---|---|---|
+| `color` | `#RRGGBB` or `#RRGGBBAA` | `"#00000080"` | `Long` | `UInt32` |
+| `dimension` | A size, as a number | `16` | `Float` | `Double` |
+| `number` | A number, such as an opacity or a column count | `0.38` | `Float` | `Double` |
+| `duration` | Whole milliseconds, 0 or more | `200` | `Int` | `Int` |
+| `typography` | `fontSize`, `lineHeight`, `letterSpacing` and `fontWeight` | Below | `TypographyToken` | `TypographyToken` |
+| `shadow` | `color`, `radius`, `x` and `y` | Below | `ShadowToken` | `ShadowToken` |
+| `gradient` | A list of two or more stops, each with `position` and `opacity` | Below | `List<GradientStop>` | `[GradientStop]` |
+
+A `number` stays `Float` and `Double` for a whole value such as `4`, so the type of a constant does
+not change with its value. The generated files have the number of the token file, with no rounding
+and no exponent.
+
+Typography, shadow and gradient values take these parts:
+
+- Each part is necessary, and a part with another name is an error.
+- `fontWeight` is a whole number from 1 to 1000.
+- The `radius` of a shadow is 0 or more.
+- The `color` of a shadow is a color, or a reference to one such as `{color.black}`. No other part
+  takes a reference.
+- The `position` and `opacity` of a gradient stop are from 0 to 1. The stops are in order of
+  `position`.
+
+```json
+{
+  "color": { "$type": "color", "black": { "$value": "#000000" } },
+  "layout": {
+    "compact": {
+      "bodyMargin": { "$type": "dimension", "$value": 16 },
+      "columns": { "$type": "number", "$value": 4 }
+    }
+  },
+  "motion": { "$type": "duration", "short": { "$value": 200 } },
+  "typography": {
+    "$type": "typography",
+    "displayLarge": {
+      "$value": { "fontSize": 57, "lineHeight": 64, "letterSpacing": -0.25, "fontWeight": 500 }
+    }
+  },
+  "shadow": {
+    "$type": "shadow",
+    "card": { "$value": { "color": "{color.black}", "radius": 8, "x": 0, "y": 4 } }
+  },
+  "gradient": {
+    "$type": "gradient",
+    "scrim": { "$value": [{ "position": 0, "opacity": 0 }, { "position": 1, "opacity": 0.8 }] }
+  }
+}
+```
+
+A color, dimension, number or duration becomes a constant. `LayoutTokens.kt` holds:
+
+```kotlin
+public object LayoutTokens {
+    public const val COMPACT_BODY_MARGIN: Float = 16f
+
+    public const val COMPACT_COLUMNS: Float = 4f
+}
+```
+
+Typography, shadow and gradient each become a plain class, with one value for each token.
+`TypographyToken.kt` holds the class, and `TypographyTokens.kt` holds the values:
+
+```kotlin
+public class TypographyToken(
+    public val fontSize: Float,
+    public val lineHeight: Float,
+    public val letterSpacing: Float,
+    public val fontWeight: Int,
+)
+```
+
+```kotlin
+public object TypographyTokens {
+    public val displayLarge: TypographyToken =
+        TypographyToken(
+            fontSize = 57f,
+            lineHeight = 64f,
+            letterSpacing = -0.25f,
+            fontWeight = 500,
+        )
+}
+```
+
+Swift gets a struct in place of each class. `GradientTokens.generated.swift` holds:
+
+```swift
+enum GradientTokens {
+    static let scrim: [GradientStop] = [
+        GradientStop(
+            position: 0,
+            opacity: 0
+        ),
+        GradientStop(
+            position: 1,
+            opacity: 0.8
+        ),
+    ]
+}
+```
 
 ## Generated files
 
@@ -95,11 +200,11 @@ Run the task, or any Android build of the module:
 
 | File | Folder |
 |---|---|
-| `Themes.kt` and one `.kt` file for each other group | `src/main/kotlin`, in the folders of the package |
+| `Themes.kt`, one `.kt` file for each other group, and one for each class | `src/main/kotlin`, in the folders of the package |
 | `design_tokens.xml` | `src/main/res/values` and `src/main/res/values-night` |
-| `Themes.generated.swift` and one `.generated.swift` file for each other group | The Swift folder |
+| `Themes.generated.swift`, one `.generated.swift` file for each other group, and one for each struct | The Swift folder |
 
-For the example above, `Themes.kt` holds:
+For the token file in [The token file](#the-token-file), `Themes.kt` holds:
 
 ```kotlin
 public data class ThemeColors(
@@ -141,8 +246,11 @@ A color has alpha first in the generated files: one number, `0xAARRGGBB`, in Kot
 `#AARRGGBB` in XML. The JSON file has alpha last.
 
 The names of nested groups join into one name: `status.success` gives `statusSuccess`. Other
-characters than letters and digits split words too, so `on-primary` gives `onPrimary`. A Kotlin
-constant has the same name in capitals, `STATUS_SUCCESS`. A resource keeps the name from the file.
+characters than letters and digits split words too, so `on-primary` gives `onPrimary`. Capitals at
+the start of a name become lower case, so `URLBadge` gives `urlBadge`. A Kotlin constant has the
+same name in capitals, `STATUS_SUCCESS`, and `layout.compact.bodyMargin` gives
+`COMPACT_BODY_MARGIN` in `LayoutTokens`. A typography, shadow or gradient value is not a constant,
+so it keeps the name `displayLarge`. A resource keeps the name from the file.
 
 Commit the generated files. Swift packages and Bazel compile them without a Gradle run. An iOS build
 does not run the task, so run it after you change `tokens.json`. To catch a file that someone forgot
@@ -165,20 +273,29 @@ writes the file again.
 Each generated file names the task in a comment. The comment is the first line of a Kotlin or Swift
 file, and the second line of an XML file, after the XML declaration. When a group leaves
 `tokens.json`, the task deletes the files that have this comment and are no longer generated. It does
-not delete a file without the comment, so your own files in these folders stay. It does replace a file of yours that has
-the name of a generated file. If you change or remove the Swift folder setting, delete the old
-Swift files yourself.
+not delete a file without the comment, so your own files in these folders stay. It does replace a
+file of yours that has the name of a generated file. If you change or remove the Swift folder
+setting, delete the old Swift files yourself.
 
 ## Errors
 
 The task fails and names the token or the group when:
 
 - a theme lacks a color that another theme has, or no theme has a color
-- a reference points to no token, or references form a circle
-- a token has no type, an unknown type, or a value that is not a color
+- a group has no token
+- an entry is not a token or a group
+- a reference points to no token, references form a circle, or a reference points to a token of
+  another type
+- a token has no type, an unknown type, or a value that does not fit its type
+- a typography, shadow or gradient stop value lacks a part or has an unknown part, or gradient stops
+  are not in order
+- a token in `theme` or `resource` is not a color
 - two names give the same Kotlin or Swift name, or a name starts with a digit
 - a name contains a dot
 - two groups give file names that differ only in case, such as `brand-name` and `brandname`
 - a token is not inside a group, or a theme color is not inside a theme
 - a resource lacks its `light` or `dark` value, or has a name that Android cannot use, such as a
   Java keyword
+
+It also fails when `tokens.json` is not a JSON object, and when it cannot delete an old generated
+file. The error names the file.

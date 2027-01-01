@@ -21,12 +21,14 @@ import com.squareup.kotlinpoet.FileSpec
 import com.squareup.kotlinpoet.FunSpec
 import com.squareup.kotlinpoet.KModifier
 import com.squareup.kotlinpoet.ParameterSpec
+import com.squareup.kotlinpoet.ParameterizedTypeName
 import com.squareup.kotlinpoet.PropertySpec
+import com.squareup.kotlinpoet.TypeName
 import com.squareup.kotlinpoet.TypeNames
 import com.squareup.kotlinpoet.TypeSpec
 
 /**
- * Writes the Kotlin values of the design tokens: one file for each group.
+ * Writes the Kotlin values of the design tokens: one file for each group, and one for each class.
  */
 final class DesignTokensKotlinWriter {
 
@@ -47,17 +49,15 @@ final class DesignTokensKotlinWriter {
         if (!tokens.themes.isEmpty()) {
             files.put('Themes.kt', themes(tokens.themes, packageName))
         }
-        tokens.groups.each { String group, Map<String, Long> colors ->
+        tokens.groups.each { String group, Map<String, Object> values ->
             TypeSpec.Builder object = TypeSpec.objectBuilder(group)
-            colors.each { String name, Long color ->
-                object.addProperty(
-                    PropertySpec.builder(DesignTokensReader.constantName(name), TypeNames.LONG)
-                        .addModifiers(KModifier.CONST)
-                        .initializer('%L', hex(color))
-                        .build(),
-                )
-            }
+            values.each { String name, Object value -> object.addProperty(property(name, value, packageName)) }
             files.put("${group}.kt".toString(), text(packageName, group, [object.build()]))
+        }
+        tokens.classes().each { String name, TokenObject value ->
+            Map<String, TypeName> properties = [:]
+            value.parts.each { String part, Object partValue -> properties.put(part, type(partValue, packageName)) }
+            files.put("${name}.kt".toString(), text(packageName, name, [classOf(name, properties).build()]))
         }
         return files
     }
@@ -65,24 +65,77 @@ final class DesignTokensKotlinWriter {
     private static String themes(Map<String, Map<String, Long>> themes, String packageName) {
         Set<String> names = themes.values().first().keySet()
         ClassName themeClass = new ClassName(packageName, THEME_CLASS)
-
-        FunSpec.Builder constructor = FunSpec.constructorBuilder()
-        TypeSpec.Builder data = TypeSpec.classBuilder(THEME_CLASS).addModifiers(KModifier.DATA)
-        names.each { String name ->
-            constructor.addParameter(ParameterSpec.builder(name, TypeNames.LONG).build())
-            data.addProperty(PropertySpec.builder(name, TypeNames.LONG).initializer('%N', name).build())
-        }
-        data.primaryConstructor(constructor.build())
+        Map<String, TypeName> properties = [:]
+        names.each { String name -> properties.put(name, TypeNames.LONG) }
 
         TypeSpec.Builder object = TypeSpec.objectBuilder('Themes')
         themes.each { String theme, Map<String, Long> colors ->
-            CodeBlock.Builder value = CodeBlock.builder().add('\n⇤%T(\n⇥', themeClass)
-            names.each { String name -> value.add('%N·=·%L,\n', name, hex(colors.get(name))) }
-            value.add('⇤)⇥')
-            object.addProperty(PropertySpec.builder(theme, themeClass).initializer(value.build()).build())
+            Map<String, Object> ordered = [:]
+            names.each { String name -> ordered.put(name, colors.get(name)) }
+            object.addProperty(
+                PropertySpec.builder(theme, themeClass)
+                    .initializer(ownLines(new TokenObject(THEME_CLASS, ordered), packageName))
+                    .build(),
+            )
         }
 
-        return text(packageName, 'Themes', [data.build(), object.build()])
+        return text(packageName, 'Themes', [classOf(THEME_CLASS, properties).addModifiers(KModifier.DATA).build(), object.build()])
+    }
+
+    private static TypeSpec.Builder classOf(String name, Map<String, TypeName> properties) {
+        FunSpec.Builder constructor = FunSpec.constructorBuilder()
+        TypeSpec.Builder type = TypeSpec.classBuilder(name)
+        properties.each { String property, TypeName propertyType ->
+            constructor.addParameter(ParameterSpec.builder(property, propertyType).build())
+            type.addProperty(PropertySpec.builder(property, propertyType).initializer('%N', property).build())
+        }
+        return type.primaryConstructor(constructor.build())
+    }
+
+    private static PropertySpec property(String name, Object value, String packageName) {
+        if (value instanceof TokenObject || value instanceof List) {
+            return PropertySpec.builder(name, type(value, packageName)).initializer(ownLines(value, packageName)).build()
+        }
+        return PropertySpec.builder(DesignTokensReader.constantName(name), type(value, packageName))
+            .addModifiers(KModifier.CONST)
+            .initializer('%L', literal(value))
+            .build()
+    }
+
+    private static CodeBlock ownLines(Object value, String packageName) {
+        return CodeBlock.builder().add('\n⇤').add(instance(value, packageName)).add('⇥').build()
+    }
+
+    private static CodeBlock instance(Object value, String packageName) {
+        CodeBlock.Builder block = CodeBlock.builder()
+        if (value instanceof List) {
+            block.add('listOf(\n⇥')
+            ((List<Object>) value).each { Object item -> block.add(instance(item, packageName)).add(',\n') }
+        } else {
+            block.add('%T(\n⇥', type(value, packageName))
+            ((TokenObject) value).parts.each { String part, Object partValue -> block.add('%N·=·%L,\n', part, literal(partValue)) }
+        }
+        return block.add('⇤)').build()
+    }
+
+    private static TypeName type(Object value, String packageName) {
+        if (value instanceof TokenObject) {
+            return new ClassName(packageName, ((TokenObject) value).className)
+        }
+        if (value instanceof List) {
+            return ParameterizedTypeName.get(TypeNames.LIST, type(((List<Object>) value).first(), packageName))
+        }
+        if (value instanceof Long) {
+            return TypeNames.LONG
+        }
+        return value instanceof Integer ? TypeNames.INT : TypeNames.FLOAT
+    }
+
+    private static String literal(Object value) {
+        if (value instanceof Long) {
+            return String.format('0x%08X', value)
+        }
+        return value instanceof BigDecimal ? "${((BigDecimal) value).toPlainString()}f".toString() : value.toString()
     }
 
     private static String text(String packageName, String fileName, List<TypeSpec> types) {
@@ -95,11 +148,7 @@ final class DesignTokensKotlinWriter {
     }
 
     private static String joinWraps(String text) {
-        String joined = text.replaceAll("(?<=[\\p{L}\\p{N}_`:=])\n ++(?!${THEME_CLASS}\\()".toString(), ' ')
+        String joined = text.replaceAll('(?<=[\\p{L}\\p{N}_`:=])\n ++(?!\\p{L}++\\()', ' ')
         return joined.replace(' = \n', ' =\n')
-    }
-
-    private static String hex(long color) {
-        return String.format('0x%08X', color)
     }
 }

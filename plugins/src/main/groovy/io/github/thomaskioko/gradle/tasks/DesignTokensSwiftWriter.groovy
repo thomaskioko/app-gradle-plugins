@@ -16,11 +16,13 @@
 package io.github.thomaskioko.gradle.tasks
 
 /**
- * Writes the Swift values of the design tokens: one file for each group. Each file ends in
- * {@code .generated.swift}, because Swift refuses two files with one name in a target, and a target
+ * Writes the Swift values of the design tokens: one file for each group, and one for each struct.
+ * Each file ends in {@code .generated.swift}, because Swift refuses two files with one name in a target, and a target
  * can hold a hand written file with the name of a type.
  */
 final class DesignTokensSwiftWriter {
+
+    private static final String THEME_STRUCT = 'ThemeColors'
 
     private DesignTokensSwiftWriter() {
     }
@@ -36,14 +38,13 @@ final class DesignTokensSwiftWriter {
         if (!tokens.themes.isEmpty()) {
             files.put(fileName('Themes'), themes(tokens.themes))
         }
-        tokens.groups.each { String group, Map<String, Long> colors ->
+        tokens.groups.each { String group, Map<String, Object> values ->
             List<String> lines = ["enum ${group} {".toString()]
-            colors.each { String name, Long color ->
-                lines.add("    static let ${escaped(name)}: UInt32 = ${hex(color)}".toString())
-            }
+            values.each { String name, Object value -> lines.add("    static let ${escaped(name)}${declaration(value)}".toString()) }
             lines.add('}')
             files.put(fileName(group), text(lines))
         }
+        tokens.classes().each { String name, TokenObject value -> files.put(fileName(name), text(struct(name, value.parts))) }
         return files
     }
 
@@ -53,16 +54,44 @@ final class DesignTokensSwiftWriter {
 
     private static String themes(Map<String, Map<String, Long>> themes) {
         Set<String> names = themes.values().first().keySet()
-        List<String> lines = ['struct ThemeColors {']
-        names.each { String name -> lines.add("    let ${escaped(name)}: UInt32".toString()) }
-        lines.addAll(['}', '', 'enum Themes {'])
-        themes.each { String theme, Map<String, Long> colors ->
-            lines.add("    static let ${escaped(theme)} = ThemeColors(".toString())
-            lines.add(names.collect { String name -> "        ${label(name)}: ${hex(colors.get(name))}".toString() }.join(',\n'))
-            lines.add('    )')
+        List<Map<String, Object>> ordered = themes.values().collect { Map<String, Long> colors ->
+            Map<String, Object> parts = [:]
+            names.each { String name -> parts.put(name, colors.get(name)) }
+            return (Map<String, Object>) parts
+        }
+        List<String> lines = struct(THEME_STRUCT, ordered.first())
+        lines.addAll(['', 'enum Themes {'])
+        themes.keySet().eachWithIndex { String theme, int index ->
+            lines.add("    static let ${escaped(theme)} = ${instance(new TokenObject(THEME_STRUCT, ordered.get(index)), '    ')}".toString())
         }
         lines.add('}')
         return text(lines)
+    }
+
+    private static List<String> struct(String name, Map<String, Object> parts) {
+        List<String> lines = ["struct ${name} {".toString()]
+        parts.each { String part, Object value -> lines.add("    let ${escaped(part)}: ${type(value)}".toString()) }
+        lines.add('}')
+        return lines
+    }
+
+    private static String declaration(Object value) {
+        if (value instanceof TokenObject) {
+            return " = ${instance((TokenObject) value, '    ')}".toString()
+        }
+        if (value instanceof List) {
+            List<TokenObject> items = (List<TokenObject>) value
+            String lines = items.collect { TokenObject item -> "        ${instance(item, '        ')},\n".toString() }.join('')
+            return ": [${items.first().className}] = [\n${lines}    ]".toString()
+        }
+        return ": ${type(value)} = ${literal(value)}".toString()
+    }
+
+    private static String instance(TokenObject value, String indent) {
+        String arguments = value.parts
+            .collect { String name, Object part -> "${indent}    ${label(name)}: ${literal(part)}".toString() }
+            .join(',\n')
+        return "${value.className}(\n${arguments}\n${indent})".toString()
     }
 
     private static String text(List<String> lines) {
@@ -77,7 +106,18 @@ final class DesignTokensSwiftWriter {
         return name in ['inout', 'let', 'var'] ? "`${name}`".toString() : name
     }
 
-    private static String hex(long color) {
-        return String.format('0x%04X_%04X', color >> 16, color & 0xFFFF)
+    private static String type(Object value) {
+        if (value instanceof Long) {
+            return 'UInt32'
+        }
+        return value instanceof Integer ? 'Int' : 'Double'
+    }
+
+    private static String literal(Object value) {
+        if (value instanceof Long) {
+            long color = (Long) value
+            return String.format('0x%04X_%04X', color >> 16, color & 0xFFFF)
+        }
+        return value instanceof BigDecimal ? ((BigDecimal) value).toPlainString() : value.toString()
     }
 }
