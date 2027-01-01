@@ -155,7 +155,7 @@ public class NoColorLiteralRule :
 
         private val LAST_SOURCE_ROOT: Regex = Regex("^.*/src/([^/]+)/(?:kotlin|java)/")
 
-        private val TEST_RESOURCES: Regex = Regex("/src/(?:test[^/]*|[^/]*Test)/resources/")
+        private val TEST_RESOURCES: Regex = Regex("/src/[^/]*[tT]est[^/]*/resources/")
 
         private val COLOR_FUNCTIONS: Set<String> = setOf("hsl", "hsv")
 

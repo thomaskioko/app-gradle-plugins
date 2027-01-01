@@ -358,6 +358,7 @@ class NoColorLiteralRuleTest {
             val flagged = Color(false.let { colors.primary })
             val indexed = Color(1.let { palette[it] })
             val mapped = Color(0xFF.toThemeColor())
+            val picked = Color(1 paletteEntry 2)
             """.trimIndent(),
         ).asFileWithPath(MAIN_PATH).hasNoLintViolations()
     }
@@ -442,7 +443,6 @@ class NoColorLiteralRuleTest {
 
             val share = Color(red / 255f, green / 255f, blue / 255f)
             val mixed = Color.hsl(hue, saturation, lightness)
-            val picked = Color(1 paletteEntry 2)
             """.trimIndent(),
         ).asFileWithPath(MAIN_PATH).hasNoLintViolations()
     }
@@ -500,11 +500,15 @@ class NoColorLiteralRuleTest {
             val content = androidx.compose.ui.graphics.Color.White
             val scrim = androidx.compose.ui.graphics.Color.Transparent
             val themed = androidx.compose.ui.graphics.Color(colors.primary)
+            val wrapped = androidx.compose.ui
+                .graphics
+                .Color(0xFF0049C7)
             """.trimIndent(),
         ).asFileWithPath(MAIN_PATH)
             .hasLintViolationsWithoutAutoCorrect(
                 LintViolation(3, 18, NoColorLiteralRule.errorMessage("androidx.compose.ui.graphics.Color(...)"), false),
                 LintViolation(4, 15, NoColorLiteralRule.errorMessage("androidx.compose.ui.graphics.Color.White"), false),
+                LintViolation(7, 15, NoColorLiteralRule.errorMessage("androidx.compose.ui.graphics.Color(...)"), false),
             )
     }
 
@@ -564,6 +568,7 @@ class NoColorLiteralRuleTest {
         strings = [
             "/repo/module/src/test/resources/sample/src/main/kotlin/Colors.kt",
             "/repo/module/src/commonTest/resources/sample/src/commonMain/kotlin/Colors.kt",
+            "/repo/module/src/androidTestDebug/resources/sample/src/main/kotlin/Colors.kt",
             "/repo/module/src/testFixtures/resources/sample/src/main/kotlin/Colors.kt",
             "/repo/module/src/functionalTest/resources/fixtures/app/src/main/java/Colors.kt",
         ],
