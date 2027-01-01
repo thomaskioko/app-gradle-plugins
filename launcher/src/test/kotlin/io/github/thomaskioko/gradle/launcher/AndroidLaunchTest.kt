@@ -116,23 +116,26 @@ internal class AndroidLaunchTest {
     }
 
     @Test
-    fun `should read the log from after the stop and the clear given a process that still logs`() {
+    fun `should time out given a line that only the previous process logged`() {
         launch.host.setDeviceTimes("1798804800.100000000\n", "1798804800.900000000\n")
-        launch.host.setLogs("01-01 12:00:01.000  20  20 W LaunchArguments: Launch arguments: scenario search")
+        launch.host.setLogsByStart(
+            "1798804800.100" to "01-01 12:00:00.500  10  10 W LaunchArguments: Launch arguments: scenario search",
+            "1798804800.900" to "",
+        )
+
+        val error = failure("--scenario", "search", "--timeout", "1")
+
+        assertEquals("Timed out after 1 seconds. No log line for scenario search.", error)
+    }
+
+    @Test
+    fun `should read the start of the log after the clear given clear and a scenario`() {
+        launch.host.setLogs("Launch arguments: scenario search")
 
         start("--scenario", "search", "--clear")
 
         val commands = launch.host.commands
-        assertEquals(
-            listOf(
-                shell("date", "+%s.%N"),
-                shell("am", "force-stop", DEBUG_APP_ID),
-                shell("pm", "clear", DEBUG_APP_ID),
-                shell("date", "+%s.%N"),
-            ),
-            commands.subList(1, 5),
-        )
-        assertEquals(logcatSince("1798804800.900"), commands.last())
+        assertTrue(commands.lastIndexOf(shell("date", "+%s.%N")) > commands.indexOf(shell("pm", "clear", DEBUG_APP_ID)))
     }
 
     @Test
