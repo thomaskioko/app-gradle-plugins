@@ -41,6 +41,11 @@ another annotation on the same declaration.
 Rules for Compose preview functions, which are easy to write in a way that renders correctly in
 the preview and nowhere else.
 
+# Package io.github.thomaskioko.gradle.plugins.lint.color
+
+Rules that keep color values out of app code, so that each color comes from the theme or the token
+file.
+
 # Package io.github.thomaskioko.gradle.plugins.lint.tests
 
 Rules for test naming.

@@ -1,13 +1,14 @@
 # Lint Rules
 
 This is a small ktlint rule set that enforces the conventions of this codebase. The Spotless convention plugin in `plugins/` loads it
-when `app.enableLintRules=true`. There are ten rules, and they cover:
+when `app.enableLintRules=true`. There are eleven rules, and they cover:
 - Navigation layering
 - Compose preview styling
 - Metro Dependency injection cleanup
 - Declarations that the iOS framework exports to Swift
 - Codegen annotation discipline (presenter)
 - Test naming
+- Color values in app code
 
 ## Rules
 
@@ -241,6 +242,32 @@ This rule enforces the BDD style test names `should X given Y` (or `should X whe
 ```
 
 The rule checks `@Test`, `@ParameterizedTest`, and `@RepeatedTest`. It ignores lifecycle annotations (`@BeforeTest`, `@AfterEach`, etc.), since those mark setup and teardown hooks, not tests.
+
+### `tvmaniac:no-color-literal`
+
+This rule reports color values in app code, so that each color comes from the theme or the token file. It reports a `Color(...)` call of Compose with a number argument, such as a hex number, a decimal or `red = 0`. It also reports the named colors of Compose: `Black`, `DarkGray`, `Gray`, `LightGray`, `White`, `Red`, `Green`, `Blue`, `Yellow`, `Cyan` and `Magenta`.
+
+```kotlin
+// Forbidden:
+val background = Color(0xFF0049C7)
+val content = Color.White
+
+// Allowed:
+val scrim = Color.Transparent
+val fallback = Color.Unspecified
+val primary = Color(colors.primary)
+```
+
+A name counts only when the file imports `androidx.compose.ui.graphics.Color`, with or without an alias, or `androidx.compose.ui.graphics.*`. The rule does not report `android.graphics.Color`.
+
+The rule checks only main source folders: the files under `src/main/` and `src/<name>Main/`, such as `src/commonMain/`. It does not check test source folders, so a test can compare a color with a fixed value.
+
+The rule cannot autocorrect and has no setting. To switch it off in a project, add this to `.editorconfig`:
+
+```
+[*.{kt,kts}]
+ktlint_tvmaniac_no-color-literal = disabled
+```
 
 ## Codegen exemptions
 
