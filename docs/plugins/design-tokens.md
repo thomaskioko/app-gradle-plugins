@@ -150,7 +150,7 @@ to commit, run the task in CI and fail the step when git sees a change:
 
 ```bash
 ./gradlew :design-tokens:generateDesignTokens
-changes=$(git status --porcelain -- design-tokens/src ios/Packages/DesignSystem/Sources/DesignSystem/Generated)
+changes=$(git status --porcelain --untracked-files=all -- design-tokens/src ios/Packages/DesignSystem/Sources/DesignSystem/Generated)
 echo "$changes"
 test -z "$changes"
 ```
