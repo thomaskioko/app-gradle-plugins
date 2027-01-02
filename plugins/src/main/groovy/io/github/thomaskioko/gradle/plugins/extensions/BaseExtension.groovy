@@ -29,6 +29,7 @@ import io.github.thomaskioko.gradle.plugins.setup.FrameworkExportsSetup
 import io.github.thomaskioko.gradle.plugins.setup.KotlinInjectSetup
 import io.github.thomaskioko.gradle.plugins.setup.MetroSetup
 import io.github.thomaskioko.gradle.plugins.setup.ModuleRulesSetup
+import io.github.thomaskioko.gradle.plugins.setup.PreviewLinkSetup
 import io.github.thomaskioko.gradle.plugins.setup.SerializationSetup
 import io.github.thomaskioko.gradle.plugins.setup.SetupDependencyGuard
 import io.github.thomaskioko.gradle.plugins.utils.Extensions
@@ -825,6 +826,7 @@ abstract class BaseExtension implements ExtensionAware {
 
         FrameworkExportsSetup.checkFrameworkExports(project)
         ModuleRulesSetup.markEntryPoint(project)
+        PreviewLinkSetup.linkFrameworkForPreviews(project)
     }
 
     /**
