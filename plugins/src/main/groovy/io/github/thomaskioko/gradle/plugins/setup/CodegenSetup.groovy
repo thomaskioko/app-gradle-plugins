@@ -70,21 +70,16 @@ final class CodegenSetup {
         project.plugins.apply('com.google.devtools.ksp')
         KotlinMultiplatformExtension kotlin = project.extensions.getByType(KotlinMultiplatformExtension)
         Provider<Directory> output = KspGradleSubplugin.getKspKotlinOutputDir(project, target + 'Main', target)
-        if (target == 'android') {
-            project.dependencies.add('kspAndroid', processor)
-            kotlin.sourceSets.getByName('commonMain').kotlin.srcDir(output)
-            return
-        }
-
         boolean simulator = target == 'iosSimulatorArm64'
-        String suffix = simulator ? 'IosSimulatorArm64' : 'Jvm'
+        String suffix = target.capitalize()
         Configuration destination = project.configurations.getByName('ksp' + suffix)
         boolean linux = project.gradle.startParameter.taskNames == [BasePlugin.LINUX_TEST]
-        List<Configuration> processors = [destination, project.configurations.getByName('ksp')]
-        if (linux || simulator) {
-            // Keep the metadata source directory and task dependencies for any other shared processor.
-            processors.add(project.configurations.getByName('kspCommonMainMetadata'))
-        }
+        // Keep the metadata source directory and task dependencies for any other shared processor.
+        List<Configuration> processors = [
+            destination,
+            project.configurations.getByName('ksp'),
+            project.configurations.getByName('kspCommonMainMetadata'),
+        ]
         if (processors.any((Configuration configuration) -> !configuration.allDependencies.isEmpty())) {
             // The presenter plugin already calls useCodegen(). A module can call it again.
             MinimalExternalModuleDependency existing = processor.get()
@@ -117,6 +112,7 @@ final class CodegenSetup {
         // Only commonMain can expose the generated graphs to shared code. Kotlin
         // rejects duplicate source ownership, so exclude the directory KSP adds.
         kotlin.sourceSets.getByName('commonMain').kotlin.srcDir(output.map((Directory dir) -> useTarget.get() ? [dir] : []))
+        if (target == 'android') return
         kotlin.sourceSets.named(target + 'Main', (KotlinSourceSet sourceSet) -> {
             Spec<FileTreeElement> generated = (FileTreeElement entry) -> useTarget.get() && entry.file.toPath().startsWith(output.get().asFile.toPath())
             sourceSet.generatedKotlin.exclude(generated)
