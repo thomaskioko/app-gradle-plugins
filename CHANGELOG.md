@@ -1,7 +1,7 @@
 Change Log
 ==========
 
-## 0.9.2 *(Unreleased)*
+## 0.9.2 *(2027-01-02)*
 
 ### Breaking changes
 
