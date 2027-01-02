@@ -65,7 +65,7 @@ import io.github.thomaskioko.gradle.plugins.lint.swiftexport.KotlinOnlyDeclarati
  * - [NoManualNavBindingRule] (`tvmaniac:no-manual-nav-binding`) forbids hand-written
  *   `@Provides @IntoSet` providers for `NavRoot`, `NavRootBinding`, `NavDestination`, or
  *   `NavRouteBinding`. Codegen owns those multibindings whenever a presenter is annotated with
- *   `@NavDestination` or `@AppRoot`.
+ *   `@NavDestination`.
  * - [NoColorLiteralRule] (`tvmaniac:no-color-literal`) reports `Color(` of Compose with a number,
  *   and the named colors of Compose, in main source sets.
  *
