@@ -32,8 +32,8 @@ import org.jetbrains.kotlin.psi.KtUserType
  * processor already emits.
  *
  * The codegen module generates a `<Feature>NavDestinationBinding` or `<Feature>TabDestinationBinding`
- * container for every presenter annotated with `@NavDestination` or `@AppRoot`. These containers
- * own the `@IntoSet` contributions for `Set<NavRoot>`, `Set<NavRootBinding<*>>`,
+ * container for every presenter annotated with `@NavDestination`. These containers own the
+ * `@IntoSet` contributions for `Set<NavRoot>`, `Set<NavRootBinding<*>>`,
  * `Set<NavDestination<*>>`, and `Set<NavRouteBinding<*>>`. Any hand-written `@Provides @IntoSet`
  * returning one of those four types duplicates the generated provider and creates Metro multibinding
  * conflicts or silent drift when the codegen surface changes.
@@ -41,7 +41,7 @@ import org.jetbrains.kotlin.psi.KtUserType
  * The rule fires on any function declaration that carries both `@Provides` and `@IntoSet` (in any
  * order) and whose declared return type's short name matches one of the four nav types. The fix is
  * to delete the manual provider (and usually the wrapper `@ContributesTo` interface that contains
- * it) and add `@NavDestination` or `@AppRoot` to the sibling presenter if it is missing.
+ * it) and add `@NavDestination` to the sibling presenter if it is missing.
  *
  * ## Example
  *
@@ -58,7 +58,7 @@ import org.jetbrains.kotlin.psi.KtUserType
  *
  * // Allowed: annotate the presenter and let the processor emit the binding.
  * @NavDestination(
- *     route = ProgressRoute::class,
+ *     route = ProgressRoot::class,
  *     parentScope = ActivityScope::class,
  *     kind = DestinationKind.TAB_ROOT,
  * )
@@ -120,7 +120,6 @@ public class NoManualNavBindingRule :
             "`$functionName` provides `$returnTypeShortName` into a multibinding that the codegen " +
                 "processor already populates. Delete this manual `@Provides @IntoSet` provider (and " +
                 "its wrapper `@ContributesTo` interface if it becomes empty). If the sibling presenter " +
-                "is missing `@NavDestination` or `@AppRoot`, add the codegen annotation instead of " +
-                "hand-writing the binding."
+                "is missing `@NavDestination`, add that annotation instead of hand-writing the binding."
     }
 }
