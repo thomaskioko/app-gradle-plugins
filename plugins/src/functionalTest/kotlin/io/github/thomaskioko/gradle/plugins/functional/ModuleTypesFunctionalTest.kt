@@ -751,6 +751,73 @@ class ModuleTypesFunctionalTest {
     }
 
     @Test
+    fun `should keep the sources of another shared processor given a short debug build`() {
+        val project = presenterApp(
+            """
+            dependencies { add("kspCommonMainMetadata", "com.example.fixture:other-processor:1.0") }
+            afterEvaluate {
+                val output = layout.buildDirectory.dir("generated/ksp/metadata/commonMain/kotlin").get().asFile
+                println("metadataSources:" + (output in kotlin.sourceSets.getByName("commonMain").kotlin.srcDirs))
+            }
+            """.trimIndent(),
+        )
+
+        val results = listOf(listOf("help"), listOf(":app:assembleDebug"), listOf("$PRESENTER:jvmTest")).map { tasks ->
+            val output = project.runner(*(tasks + "-Papp.debugOnly=true").toTypedArray()).build().output
+            tasks.toString() to output.lines().filter { it.startsWith("metadataSources:") }
+        }
+
+        assertEquals(results.map { it.first to listOf("metadataSources:true") }, results)
+    }
+
+    @Test
+    fun `should keep shared navigation bindings given a debug APK build and another processor`() {
+        val project = presenterApp(
+            """
+            val otherProcessor = providers.gradleProperty("otherProcessor").get()
+            dependencies { add(otherProcessor, "com.example.fixture:other-processor:1.0") }
+            """.trimIndent(),
+        )
+
+        listOf("kspAndroid", "kspCommonMainMetadata").forEach { configuration ->
+            val build = project.runner(":app:assembleDebug", "-Papp.debugOnly=true", "-PotherProcessor=$configuration").build()
+
+            val declared = declared(build)
+            assertTrue(build.output, declared.contains("kspCommonMainMetadata$CODEGEN_PROCESSOR"))
+            assertTrue(build.output, declared.contains("$configuration:com.example.fixture:other-processor"))
+            assertFalse(declared.contains("kspAndroid$CODEGEN_PROCESSOR"))
+            assertTrue(build.output, build.output.contains("androidSources:false"))
+        }
+    }
+
+    @Test
+    fun `should generate bindings before metadata needed by another presenter given a short debug build`() {
+        val project = presenterApp(
+            """
+            configurations.configureEach {
+                exclude(group = "com.example.codegen")
+                exclude(group = "com.example.fixture")
+            }
+            tasks.named("jvmTest") { dependsOn("compileCommonMainKotlinMetadata") }
+            """.trimIndent(),
+        )
+        File(project.rootDir, "app/build.gradle.kts").writeText(
+            """tasks.register("assembleDebug") { dependsOn("$PRESENTER:compileCommonMainKotlinMetadata") }""",
+        )
+
+        listOf(
+            ":app:assembleDebug" to "$PRESENTER:kspAndroidMain",
+            "$PRESENTER:jvmTest" to "$PRESENTER:kspKotlinJvm",
+        ).forEach { (task, processorTask) ->
+            val output = project.runner(task, "-Papp.debugOnly=true", "--dry-run").build().output
+
+            val generation = output.indexOf("$processorTask SKIPPED")
+            assertTrue(output, generation >= 0)
+            assertTrue(output, output.indexOf("$PRESENTER:compileCommonMainKotlinMetadata SKIPPED") > generation)
+        }
+    }
+
+    @Test
     fun `should keep shared navigation bindings given another JVM processor`() {
         val project = presenterApp("""dependencies { add("kspJvm", "com.example.fixture:other-processor:1.0") }""")
 
