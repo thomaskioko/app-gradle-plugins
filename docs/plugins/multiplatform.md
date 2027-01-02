@@ -58,6 +58,18 @@ The selector leaves the workaround in place for every other binary. Check the fi
 test executables in Xcode before opting in. A successful framework build alone cannot catch
 missing symbols at the Swift link. This setting is independent of the Gradle build cache.
 
+## SwiftUI previews
+
+Xcode builds the SwiftUI previews of a Swift package in a products folder of their own. When
+Xcode builds a simulator framework, `addIosTargetsWithXcFramework` also links the framework in
+that folder and copies its resource bundles there, so the previews of a package can use the
+Kotlin code. Device builds and release archives do not change.
+
+Xcode names its derived data folder after the project or workspace, such as `my-app-abcdef`, and
+the plugin uses the part before the last `-` as the scheme name. With a folder name that has no
+`-`, it reads the `SCHEME_NAME` variable. When it finds no scheme name, or the framework is
+outside `Build/Products`, it logs a warning and links nothing.
+
 ## Framework exports
 
 `addIosTargetsWithXcFramework` registers the `checkFrameworkExports` task, and `check` depends on

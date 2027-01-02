@@ -19,6 +19,7 @@ import org.gradle.testkit.runner.TaskOutcome
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -159,6 +160,27 @@ class FrameworkExportsFunctionalTest {
     }
 
     @Test
+    fun `should build the simulator framework before the task that links it for Xcode`() {
+        assumeTrue("The Kotlin Gradle plugin registers the link task only on macOS", System.getProperty("os.name").startsWith("Mac"))
+        val project = fixture()
+        val products = File(tempFolder.root, "app-abcdef/Build/Products/Debug-iphonesimulator")
+        val xcode = mapOf(
+            "CONFIGURATION" to "Debug",
+            "SDK_NAME" to "iphonesimulator",
+            "ARCHS" to "arm64",
+            "BUILT_PRODUCTS_DIR" to products.path,
+            "TARGET_BUILD_DIR" to products.path,
+            "FRAMEWORKS_FOLDER_PATH" to "App.app/Frameworks",
+        )
+
+        val output = project.runnerWithEnvironment(xcode, ":framework:$LINK_TASK", "--dry-run").build().output
+
+        val build = output.indexOf(":framework:assembleDebugAppleFrameworkForXcodeIosSimulatorArm64 SKIPPED")
+        assertTrue(output, build >= 0)
+        assertTrue(output, output.indexOf(":framework:$LINK_TASK SKIPPED") > build)
+    }
+
+    @Test
     fun `should keep the compiler cache default only for the selected simulator framework given an opt in`() {
         val project = fixture(
             frameworkArguments = """"Fixture", false, { it.target.name == "iosSimulatorArm64" && it.buildType.name == "DEBUG" }""",
@@ -239,6 +261,7 @@ class FrameworkExportsFunctionalTest {
     }
 
     private companion object {
+        const val LINK_TASK = "symbolicLinkToAssembleDebugAppleFrameworkForXcodeIosSimulatorArm64"
         val DEFAULT_EXPORTS = listOf(":feature:presenter", ":feature:nav", ":core:api", ":core:test-tags")
         val TWO_ALLOWED = mapOf(
             ":core:test-tags" to "Swift UI tests read the test tags",
