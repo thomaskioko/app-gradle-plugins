@@ -1,6 +1,41 @@
 Change Log
 ==========
 
+## 0.9.2 *(Unreleased)*
+
+### Breaking changes
+
+- The ktlint rule `tvmaniac:no-color-literal` reports fixed Compose colors, such as `Color(0xFF1F6FEB)` and `Color.White`, in the main source sets, when `app.enableLintRules=true`. `spotlessCheck` fails for each one [#323](https://github.com/thomaskioko/app-gradle-plugins/pull/323), [#329](https://github.com/thomaskioko/app-gradle-plugins/pull/329)
+  - Move each color to the theme or the token file, and read it from there. `Color.Transparent`, `Color.Unspecified` and a call with no number, such as `Color(colors.primary)`, pass
+  - To keep the colors, add `ktlint_tvmaniac_no-color-literal = disabled` under `[*.{kt,kts}]` in `.editorconfig`
+- The resource generator plugin fails when Moko Resources is applied to a module but registers no `generateMRcommonMain` task. Such a module built without its strings before [#294](https://github.com/thomaskioko/app-gradle-plugins/pull/294)
+  - Set up Moko Resources so that it registers the task, or remove the resource generator plugin from the module
+- The class `TestNameFormatRule` is removed from the `lint-rules` artifact. No version after 0.7.6 runs its rule `tvmaniac:test-name-format` [#330](https://github.com/thomaskioko/app-gradle-plugins/pull/330)
+  - Remove each use of the class from your own rule set
+
+### Added
+
+- [Design tokens plugin](https://thomaskioko.github.io/app-gradle-plugins/plugins/design-tokens/) `io.github.thomaskioko.gradle.plugins.design.tokens`, which writes Kotlin, Swift and Android resources from one `tokens.json` [#324](https://github.com/thomaskioko/app-gradle-plugins/pull/324), [#325](https://github.com/thomaskioko/app-gradle-plugins/pull/325), [#328](https://github.com/thomaskioko/app-gradle-plugins/pull/328)
+- [Launcher](https://thomaskioko.github.io/app-gradle-plugins/launcher/) artifact, a command that starts the Tv Maniac debug app with feature flags, saved test data or empty app data [#321](https://github.com/thomaskioko/app-gradle-plugins/pull/321), [#322](https://github.com/thomaskioko/app-gradle-plugins/pull/322), [#327](https://github.com/thomaskioko/app-gradle-plugins/pull/327)
+- `useNativeCache` in `addIosTargetsWithXcFramework`, which keeps the [Kotlin/Native compiler cache](https://thomaskioko.github.io/app-gradle-plugins/plugins/multiplatform/#kotlinnative-compiler-caches) for the frameworks it selects [#306](https://github.com/thomaskioko/app-gradle-plugins/pull/306)
+- `app.iosSimulatorCodegen`, which generates navigation bindings without the metadata compilations that they need, for a [debug simulator framework](https://thomaskioko.github.io/app-gradle-plugins/plugins/module-types/#debug-simulator-frameworks) [#309](https://github.com/thomaskioko/app-gradle-plugins/pull/309)
+- `app.linuxTestJvmCodegen`, which generates navigation bindings on the JVM for [`linuxTest`](https://thomaskioko.github.io/app-gradle-plugins/plugins/module-types/#linux-tests) [#308](https://github.com/thomaskioko/app-gradle-plugins/pull/308)
+- A minor version in the `android-compile` catalog entry, such as `37.1` [#310](https://github.com/thomaskioko/app-gradle-plugins/pull/310)
+
+### Changed
+
+- Shorter builds of `:app:assembleDebug`, and of `jvmTest` for one [presenter module](https://thomaskioko.github.io/app-gradle-plugins/plugins/module-types/#presenter), with `app.debugOnly=true` and `app.enableIos=false` [#305](https://github.com/thomaskioko/app-gradle-plugins/pull/305), [#307](https://github.com/thomaskioko/app-gradle-plugins/pull/307)
+- KSP 2.3.16 on the build classpath [#301](https://github.com/thomaskioko/app-gradle-plugins/pull/301)
+- Dependency updates
+
+### Fixed
+
+- KSP tasks that ran again in an unchanged build of shared code [#318](https://github.com/thomaskioko/app-gradle-plugins/pull/318)
+- String and plural keys with an accent or another unusual character in `generateMokoStrings` and `generateSwiftStringKeys` [#294](https://github.com/thomaskioko/app-gradle-plugins/pull/294)
+- `generateMokoStrings` names the keys that give the same Kotlin object name, instead of a later compile error [#296](https://github.com/thomaskioko/app-gradle-plugins/pull/296)
+- Jobs that a rerun did not run again, which the metrics plugin counted twice in `ci.json` [#297](https://github.com/thomaskioko/app-gradle-plugins/pull/297)
+- The advice in the message of `tvmaniac:no-manual-nav-binding`, which named `@AppRoot` [#331](https://github.com/thomaskioko/app-gradle-plugins/pull/331)
+
 ## 0.9.1 *(2026-12-18)*
 
 ### Breaking changes
