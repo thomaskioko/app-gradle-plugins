@@ -107,6 +107,8 @@ final class CodegenSetup {
 
         if (linux || simulator) {
             configureCommonInputs(project, kotlin, output, useTarget, 'kspKotlin' + suffix)
+        } else {
+            generateBeforeMetadata(project, useTarget, target == 'android' ? 'kspAndroidMain' : 'kspKotlinJvm')
         }
 
         // Only commonMain can expose the generated graphs to shared code. Kotlin
@@ -141,16 +143,25 @@ final class CodegenSetup {
                     restrictNavigationInputs(task.kspConfig.javaSourceRoots, shared, useTarget)
                 }
             })
-            // A downstream presenter can still need shared metadata. The Linux job also
-            // consumes the JVM bindings on Android.
-            List<String> consumers = processorTask == 'kspKotlinJvm'
-                ? ['kspAndroidMain', 'compileAndroidMain']
-                : ['kspCommonMainKotlinMetadata', 'compileCommonMainKotlinMetadata']
-            evaluated.tasks.configureEach((Task task) -> {
-                if (task.name in consumers) {
-                    task.dependsOn(useTarget.map((Boolean enabled) -> enabled ? [processorTask] : []))
-                }
-            })
+            if (processorTask == 'kspKotlinJvm') {
+                // The Linux job also consumes the JVM bindings on Android.
+                generateBefore(evaluated, useTarget, processorTask, ['kspAndroidMain', 'compileAndroidMain'])
+            } else {
+                generateBeforeMetadata(evaluated, useTarget, processorTask)
+            }
+        })
+    }
+
+    private static void generateBeforeMetadata(Project project, Provider<Boolean> useTarget, String processorTask) {
+        // A downstream presenter with another processor still needs the shared metadata of this one.
+        generateBefore(project, useTarget, processorTask, ['kspCommonMainKotlinMetadata', 'compileCommonMainKotlinMetadata'])
+    }
+
+    private static void generateBefore(Project project, Provider<Boolean> useTarget, String processorTask, List<String> consumers) {
+        project.tasks.configureEach((Task task) -> {
+            if (task.name in consumers) {
+                task.dependsOn(useTarget.map((Boolean enabled) -> enabled ? [processorTask] : []))
+            }
         })
     }
 

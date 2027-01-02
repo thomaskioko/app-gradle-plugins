@@ -791,6 +791,33 @@ class ModuleTypesFunctionalTest {
     }
 
     @Test
+    fun `should generate bindings before metadata needed by another presenter given a short debug build`() {
+        val project = presenterApp(
+            """
+            configurations.configureEach {
+                exclude(group = "com.example.codegen")
+                exclude(group = "com.example.fixture")
+            }
+            tasks.named("jvmTest") { dependsOn("compileCommonMainKotlinMetadata") }
+            """.trimIndent(),
+        )
+        File(project.rootDir, "app/build.gradle.kts").writeText(
+            """tasks.register("assembleDebug") { dependsOn("$PRESENTER:compileCommonMainKotlinMetadata") }""",
+        )
+
+        listOf(
+            ":app:assembleDebug" to "$PRESENTER:kspAndroidMain",
+            "$PRESENTER:jvmTest" to "$PRESENTER:kspKotlinJvm",
+        ).forEach { (task, processorTask) ->
+            val output = project.runner(task, "-Papp.debugOnly=true", "--dry-run").build().output
+
+            val generation = output.indexOf("$processorTask SKIPPED")
+            assertTrue(output, generation >= 0)
+            assertTrue(output, output.indexOf("$PRESENTER:compileCommonMainKotlinMetadata SKIPPED") > generation)
+        }
+    }
+
+    @Test
     fun `should keep shared navigation bindings given another JVM processor`() {
         val project = presenterApp("""dependencies { add("kspJvm", "com.example.fixture:other-processor:1.0") }""")
 
