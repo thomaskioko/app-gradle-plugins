@@ -71,6 +71,23 @@ class PreviewLinkSetupTest {
         assertFalse(tempFolder.root.walkTopDown().any { it.name == "Previews" })
     }
 
+    @Test
+    fun `should replace a folder and keep the target of a link given both at the preview paths`() {
+        val derivedData = File(tempFolder.root, "my-app-abcdef")
+        val framework = framework(derivedData, "Build/Products/Debug-iphonesimulator")
+        val previews = File(derivedData, "Build/Intermediates.noindex/Previews/iphonesimulator/my-app/Products/Debug-iphonesimulator")
+        File(previews, "Shared.framework").mkdirs()
+        File(previews, "Shared.framework/Shared").writeText("old copy")
+        val kept = tempFolder.newFolder("kept").resolve("text.txt").apply { writeText("kept") }
+        Files.createSymbolicLink(File(previews, "strings.bundle").toPath(), kept.parentFile.toPath())
+
+        PreviewLinkSetup.link(framework, bundles("text"), null, logger)
+
+        assertEquals(framework.toPath(), Files.readSymbolicLink(File(previews, "Shared.framework").toPath()))
+        assertEquals("kept", kept.readText())
+        assertEquals("text", File(previews, "strings.bundle/text.txt").readText())
+    }
+
     private fun framework(derivedData: File, products: String): File =
         File(derivedData, "$products/Shared.framework").apply { mkdirs() }
 

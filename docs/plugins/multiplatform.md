@@ -61,9 +61,10 @@ missing symbols at the Swift link. This setting is independent of the Gradle bui
 ## SwiftUI previews
 
 Xcode builds the SwiftUI previews of a Swift package in a products folder of their own. When
-Xcode builds a simulator framework, `addIosTargetsWithXcFramework` also links the framework in
-that folder and copies its resource bundles there, so the previews of a package can use the
-Kotlin code. Device builds and release archives do not change.
+Xcode builds the framework of the `iosSimulatorArm64` target alone, `addIosTargetsWithXcFramework`
+also links the framework in that folder and copies its resource bundles there, so the previews of
+a package can use the Kotlin code. Builds for a device, a release archive or an Intel simulator
+do not change.
 
 Xcode names its derived data folder after the project or workspace, such as `my-app-abcdef`, and
 the plugin uses the part before the last `-` as the scheme name. With a folder name that has no

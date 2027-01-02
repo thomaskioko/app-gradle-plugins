@@ -100,15 +100,24 @@ final class PreviewLinkSetup {
         File previewDir = new File(buildDir, "Intermediates.noindex/Previews/$platform/$scheme/Products/${productsDir.name}")
         Files.createDirectories(previewDir.toPath())
         File link = new File(previewDir, framework.name)
-        Files.deleteIfExists(link.toPath())
+        delete(link)
         Files.createSymbolicLink(link.toPath(), framework.toPath())
         for (File bundle : frameworkDir.listFiles()) {
             if (FilesKt.getExtension(bundle) != 'bundle') continue
             File copy = new File(previewDir, bundle.name)
-            copy.deleteDir()
+            delete(copy)
             FilesKt.copyRecursively(bundle, copy, true, new RethrowCopyError())
         }
         logger.lifecycle('Preview link: {} -> {}', link, framework)
+    }
+
+    private static void delete(File file) {
+        // deleteDir() follows a link and empties the folder behind it.
+        if (Files.isSymbolicLink(file.toPath()) || !file.directory) {
+            Files.deleteIfExists(file.toPath())
+        } else {
+            file.deleteDir()
+        }
     }
 
     private static final class LinkAction implements Action<Task>, Serializable {
